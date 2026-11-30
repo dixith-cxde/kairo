@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application
         android:name=".KairoApplication"
         android:allowBackup="true"
@@ -27,9 +29,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- A widget's settings (background opacity): a drawer over the home screen. -->
+        <activity
+            android:name=".widgets.WidgetSettingsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kairo.Translucent">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <receiver android:name=".update.InstallReceiver" android:exported="false" />
         <receiver android:name=".reminders.ReminderReceiver" android:exported="false" />
         <receiver android:name=".focus.FocusReceiver" android:exported="false" />
+        <receiver android:name=".focus.TimerAlarmStop" android:exported="false" />
         <receiver android:name=".habits.HabitReminderReceiver" android:exported="false" />
         <receiver android:name=".habits.HabitActionReceiver" android:exported="false" />
         <receiver android:name=".reminders.ReminderActionReceiver" android:exported="false" />

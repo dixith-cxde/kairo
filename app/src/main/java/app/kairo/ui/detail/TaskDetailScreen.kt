@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package app.kairo.ui.detail
 
@@ -48,6 +48,10 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,10 +120,12 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Column(
                 Modifier
                     .fillMaxSize()
+                    // The keyboard pushes the page up, so the field you type in (notes…) stays in view.
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
@@ -201,11 +207,13 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(Modifier.height(140.dp)) // clear the floating toolbar
+                Spacer(Modifier.height(96.dp)) // clear the floating toolbar
             }
 
-            // M3 Expressive floating toolbar + solid Done FAB (canvas TaskDetail board).
-            HorizontalFloatingToolbar(
+            // M3 Expressive floating toolbar + solid Done FAB (canvas TaskDetail board). The app's
+            // floating nav steps aside on this page, so the toolbar sits at the bottom; it hides
+            // while the keyboard is up so it never covers what you type.
+            if (!WindowInsets.isImeVisible) HorizontalFloatingToolbar(
                 expanded = true,
                 floatingActionButton = {
                     FloatingActionButton(
@@ -217,8 +225,7 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
                 colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContainerColor = k.navBg),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 96.dp), // sits above the floating nav
+                    .padding(bottom = 16.dp),
             ) {
                 IconButton(shapes = IconButtonDefaults.shapes(), onClick = { pickDate = true }) { Icon(painterResource(R.drawable.ic_event), "Date") }
                 IconButton(shapes = IconButtonDefaults.shapes(), onClick = { if (!t.reminder) askNotifications(); vm.edit { it.copy(reminder = !it.reminder) } }) {
@@ -255,47 +262,3 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
     }
 }
 
-/** Detail row: icon in a Cookie4 shape (docs/04-screens.md), label, value. */
-@Composable
-private fun DetailRow(
-    index: Int, count: Int, icon: Int, label: String, value: String,
-    trailing: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    val c = MaterialTheme.colorScheme
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = ListItemDefaults.segmentedShapes(index, count),
-        colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),
-        leadingContent = {
-            Box(
-                Modifier.size(40.dp).background(c.secondaryContainer, MaterialShapes.Cookie4Sided.toShape()),
-                contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(icon), null, tint = c.onSecondaryContainer, modifier = Modifier.size(20.dp)) }
-        },
-        supportingContent = { Text(value) },
-        trailingContent = trailing,
-    ) { Text(label, style = MaterialTheme.typography.bodyLarge) }
-}
-
-@Composable private fun Gap() = Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
-
-private val DateFmt = DateTimeFormatter.ofPattern("EEEE, d MMMM")
-private val TimeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-
-/** "Due in 1 h 20 min" / "Due today" / "Overdue · 2 days" pill. */
-private fun dueLabel(t: Task): String? {
-    if (t.done || t.due == null) return null
-    val today = LocalDate.now()
-    if (t.time != null) {
-        val mins = Duration.between(LocalDateTime.now(), LocalDateTime.of(t.due, t.time)).toMinutes()
-        if (mins in 0..(24 * 60)) return "Due in " + (if (mins >= 60) "${mins / 60} h ${mins % 60} min" else "$mins min")
-        if (mins < 0 && t.due == today) return "Overdue"
-    }
-    return when {
-        t.due == today -> "Due today"
-        t.due.isBefore(today) -> "Overdue · ${Duration.between(t.due.atStartOfDay(), today.atStartOfDay()).toDays()} d"
-        t.due == today.plusDays(1) -> "Due tomorrow"
-        else -> null
-    }
-}

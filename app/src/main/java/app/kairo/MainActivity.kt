@@ -101,6 +101,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         current?.let { AppLock.onForeground(it.appLock, it.lockAfterSec) }
+        app.kairo.focus.TimerAlarm.stop() // coming back to the app silences a ringing timer
         // Every open: ask GitHub for a newer release (cheap; see Updater).
         val app = application as KairoApplication
         app.updater.checkOnOpen(app.appScope)

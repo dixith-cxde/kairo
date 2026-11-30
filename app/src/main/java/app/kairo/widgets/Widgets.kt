@@ -106,26 +106,7 @@ import androidx.glance.color.ColorProvider as DayNight
 
 // ───────── shared ─────────
 
-/** Theme for one render: GlanceTheme colors + Kairo's item / itemHigh grays, honoring the app's theme setting. */
-private class WTheme(val colors: ColorProviders, val item: ColorProvider, val itemHigh: ColorProvider)
-
-private suspend fun widgetTheme(context: Context): WTheme {
-    val s = (context.applicationContext as KairoApplication).settings.settings.first()
-    val light = kairoScheme(context, s, false)
-    val dark = kairoScheme(context, s, true)
-    val l = KairoLightColorTokens
-    val d = KairoDarkColorTokens
-    return when (s.theme) {
-        ThemeMode.Dark -> WTheme(androidx.glance.material3.ColorProviders(dark, dark), ColorProvider(d.item), ColorProvider(d.itemHigh))
-        ThemeMode.Light -> WTheme(androidx.glance.material3.ColorProviders(light, light), ColorProvider(l.item), ColorProvider(l.itemHigh))
-        ThemeMode.System -> WTheme(
-            androidx.glance.material3.ColorProviders(light, dark),
-            DayNight(day = l.item, night = d.item), DayNight(day = l.itemHigh, night = d.itemHigh),
-        )
-    }
-}
-
-private fun openApp(context: Context, action: String? = null): Action =
+internal fun openApp(context: Context, action: String? = null): Action =
     actionStartActivity(Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         action?.let { putExtra(MainActivity.EXTRA_ACTION, it) }
@@ -133,14 +114,8 @@ private fun openApp(context: Context, action: String? = null): Action =
 
 private fun openTask(context: Context, id: Long) = openApp(context, MainActivity.taskAction(id))
 
-/** Content widgets: a gray rectangle with the system widget radius (never a custom one). */
-private fun GlanceModifier.card(t: WTheme) = fillMaxSize().appWidgetBackground().background(t.item)
-    .cornerRadius(android.R.dimen.system_app_widget_background_radius)
-
-private fun tint(c: ColorProvider) = ColorFilter.tint(c)
-
 /** A MaterialShapes polygon as a white bitmap (tinted by Glance), fitted into a px × px square. */
-private fun shapeBitmap(poly: RoundedPolygon, px: Int): Bitmap {
+internal fun shapeBitmap(poly: RoundedPolygon, px: Int): Bitmap {
     val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
     val path = poly.toPath(Path())
     val bounds = RectF().also { path.computeBounds(it, true) }
@@ -178,7 +153,7 @@ private fun ringBitmap(px: Int, progress: Float, track: Boolean): Bitmap {
     return b
 }
 
-private fun px(context: Context, dp: Dp) = (dp.value * context.resources.displayMetrics.density).toInt().coerceIn(48, 720)
+internal fun px(context: Context, dp: Dp) = (dp.value * context.resources.displayMetrics.density).toInt().coerceIn(48, 720)
 
 /** A library shape with an icon centered on it (the canvas's `.wsh`). */
 @Composable
@@ -212,40 +187,11 @@ suspend fun updateAllWidgets(context: Context, tasks: Boolean = true, money: Boo
     }
 }
 
-/**
- * Redraws only the widgets placed from [receiver], with ids asked from Android itself. Glance's own
- * updateAll() looks the ids up in its stored receiver map; when that map went stale (reinstalls,
- * moved widgets), a Timer update could draw the timer into a Today or Stats widget, so widgets
- * seemed to "turn into" the timer after a while (owner report, 2026-11-28).
- */
-private suspend fun GlanceAppWidget.redraw(context: Context, receiver: Class<*>) {
-    val ids = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetIds(android.content.ComponentName(context, receiver))
-    if (ids.isEmpty()) return
-    val m = androidx.glance.appwidget.GlanceAppWidgetManager(context)
-    ids.forEach { id -> runCatching { update(context, m.getGlanceIdBy(id)) } }
-}
-
-/** Each widget loads its data once, then renders it for the home screen and for the picker preview. */
-private abstract class KairoWidget<D> : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Exact
-    abstract suspend fun load(context: Context): D
-    @Composable abstract fun Content(context: Context, d: D, t: WTheme)
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) = render(context)
-    override suspend fun providePreview(context: Context, widgetCategory: Int) = render(context)
-
-    private suspend fun render(context: Context) {
-        val t = widgetTheme(context)
-        val d = load(context)
-        provideContent { GlanceTheme(colors = t.colors) { Content(context, d, t) } }
-    }
-}
-
 // ───────── Today · list with working checkboxes (4×2; 2×2 → 4×4) ─────────
 
-private class TodayData(val open: List<Task>, val done: Int, val total: Int, val cookie: Bitmap)
+internal class TodayData(val open: List<Task>, val done: Int, val total: Int, val cookie: Bitmap)
 
-private class TodayWidget : KairoWidget<TodayData>() {
+internal class TodayWidget : KairoWidget<TodayData>() {
     override suspend fun load(context: Context): TodayData {
         val app = context.applicationContext as KairoApplication
         val today = LocalDate.now()
@@ -325,9 +271,9 @@ class CompleteTask : ActionCallback {
 
 // ───────── Progress · shape widget (2×2; 1×1) ─────────
 
-private class ProgressData(val done: Int, val total: Int)
+internal class ProgressData(val done: Int, val total: Int)
 
-private class ProgressWidget : KairoWidget<ProgressData>() {
+internal class ProgressWidget : KairoWidget<ProgressData>() {
     override suspend fun load(context: Context): ProgressData {
         val t = (context.applicationContext as KairoApplication).repository.tasks.first().filter { it.due == LocalDate.now() && !it.archived }
         return ProgressData(t.count { it.done }, t.size)
@@ -361,9 +307,9 @@ private class ProgressWidget : KairoWidget<ProgressData>() {
 // ───────── Money · text + action (2×2; 4×2) ─────────
 
 /** [hidden]: app lock is on, so amounts stay off the home screen. */
-private class MoneyData(val spent: Long, val limit: Long?, val month: String, val hidden: Boolean)
+internal class MoneyData(val spent: Long, val limit: Long?, val month: String, val hidden: Boolean)
 
-private class MoneyWidget : KairoWidget<MoneyData>() {
+internal class MoneyWidget : KairoWidget<MoneyData>() {
     override suspend fun load(context: Context): MoneyData {
         val app = context.applicationContext as KairoApplication
         val ym = YearMonth.now()
@@ -421,7 +367,7 @@ private class MoneyWidget : KairoWidget<MoneyData>() {
 
 // ───────── Quick add · toolbar (4×1; 2×1) ─────────
 
-private class QuickAddWidget : KairoWidget<Unit>() {
+internal class QuickAddWidget : KairoWidget<Unit>() {
     override suspend fun load(context: Context) = Unit
 
     @Composable
@@ -458,9 +404,9 @@ private class QuickAddWidget : KairoWidget<Unit>() {
 // ───────── Next up · text (2×1; 4×1) ─────────
 
 /** The next thing today: a timed task or a calendar event (whichever comes first), else the first untimed task. */
-private class NextData(val time: String?, val title: String?, val detail: String?, val action: Action?, val sunny: Bitmap)
+internal class NextData(val time: String?, val title: String?, val detail: String?, val action: Action?, val sunny: Bitmap)
 
-private class NextUpWidget : KairoWidget<NextData>() {
+internal class NextUpWidget : KairoWidget<NextData>() {
     override suspend fun load(context: Context): NextData {
         val app = context.applicationContext as KairoApplication
         val now = LocalDateTime.now()
@@ -514,7 +460,7 @@ private class NextUpWidget : KairoWidget<NextData>() {
 // ───────── Streak · shape widget (1×1) ─────────
 
 /** Days in a row with at least one task finished (today counts once something's done; same rule as Stats). */
-private class StreakWidget : KairoWidget<Int>() {
+internal class StreakWidget : KairoWidget<Int>() {
     override suspend fun load(context: Context): Int {
         val zone = ZoneId.systemDefault()
         val days = (context.applicationContext as KairoApplication).repository.tasks.first()
@@ -547,11 +493,11 @@ private class StreakWidget : KairoWidget<Int>() {
 // ───────── Stats · week at a glance (4×2; 2×2 → 4×4) ─────────
 
 /** Same rules as the Stats tab (Week): tasks finished per day, change vs the 7 days before, streak, on time. */
-private class StatsData(
+internal class StatsData(
     val total: Int, val change: Int?, val days: List<Pair<String, Int>>, val streak: Int, val onTime: Int?, val badge: Bitmap,
 )
 
-private class StatsWidget : KairoWidget<StatsData>() {
+internal class StatsWidget : KairoWidget<StatsData>() {
     override suspend fun load(context: Context): StatsData {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now()
@@ -635,7 +581,7 @@ private class StatsWidget : KairoWidget<StatsData>() {
 // ───────── Quick actions · buttons only (4×1; 2×1 → 4×2) ─────────
 
 /** Just the create buttons (owner, 2026-11-21): task, expense, income, transfer, focus. No data. */
-private class ActionsWidget : KairoWidget<Unit>() {
+internal class ActionsWidget : KairoWidget<Unit>() {
     override suspend fun load(context: Context) = Unit
 
     @Composable
@@ -674,77 +620,6 @@ private class ActionsWidget : KairoWidget<Unit>() {
     }
 }
 
-// ───────── Timer · the Focus timer with start/pause and stop (2×2) ─────────
-
-/**
- * Same timer as the Focus tab (FocusController). The clock is a native Chronometer inside the
- * widget, so it counts down on the home screen by itself; the widget is only redrawn when the
- * timer starts, pauses, stops or changes phase.
- */
-private class TimerWidget : KairoWidget<app.kairo.focus.FocusState>() {
-    override suspend fun load(context: Context) = (context.applicationContext as KairoApplication).focus.state.value
-
-    @Composable
-    override fun Content(context: Context, d: app.kairo.focus.FocusState, t: WTheme) {
-        val c = GlanceTheme.colors
-        val size = LocalSize.current
-        val label = when (d.phase) {
-            app.kairo.focus.Phase.Idle -> "Focus"
-            app.kairo.focus.Phase.Focus -> "Focus · ${d.session} of ${d.sessions}"
-            app.kairo.focus.Phase.Break -> "Break"
-        }
-        val clock = android.widget.RemoteViews(context.packageName, R.layout.widget_timer_clock).apply {
-            val left = d.leftMs()
-            setChronometer(R.id.clock, android.os.SystemClock.elapsedRealtime() + left, null, d.running)
-            setChronometerCountDown(R.id.clock, true)
-            setTextColor(R.id.clock, (if (d.phase == app.kairo.focus.Phase.Break) c.tertiary else c.onSurface).getColor(context).toArgb())
-            setTextViewTextSize(R.id.clock, android.util.TypedValue.COMPLEX_UNIT_SP, (minOf(size.width.value, size.height.value) / 4f).coerceIn(28f, 56f))
-        }
-        Column(GlanceModifier.card(t).padding(12.dp)) {
-            Text(label, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.onSurfaceVariant), maxLines = 1,
-                modifier = GlanceModifier.clickable(openApp(context, MainActivity.ACTION_FOCUS)))
-            Box(GlanceModifier.fillMaxWidth().defaultWeight().clickable(openApp(context, MainActivity.ACTION_FOCUS)), contentAlignment = Alignment.Center) {
-                androidx.glance.appwidget.AndroidRemoteViews(clock)
-            }
-            Row(GlanceModifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Start / pause: the one solid primary action.
-                Box(
-                    GlanceModifier.defaultWeight().fillMaxHeight().cornerRadius(24.dp).background(c.primary)
-                        .clickable(actionRunCallback<TimerToggle>()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(ImageProvider(if (d.running) R.drawable.ic_pause_filled else R.drawable.ic_play_arrow_filled),
-                        if (d.running) "Pause" else "Start", GlanceModifier.size(26.dp), colorFilter = tint(c.onPrimary))
-                }
-                Spacer(GlanceModifier.width(6.dp))
-                Box(
-                    GlanceModifier.size(48.dp).cornerRadius(24.dp).background(c.secondaryContainer)
-                        .clickable(actionRunCallback<TimerStop>()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(ImageProvider(R.drawable.ic_stop_filled), "Stop", GlanceModifier.size(24.dp), colorFilter = tint(c.onSecondaryContainer))
-                }
-            }
-        }
-    }
-}
-
-class TimerToggle : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val f = (context.applicationContext as KairoApplication).focus
-        if (f.state.value.running) f.pause() else f.start()
-    }
-}
-
-class TimerStop : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        (context.applicationContext as KairoApplication).focus.stop()
-    }
-}
-
-/** Called by FocusController whenever the timer changes. */
-suspend fun updateTimerWidget(context: Context) = TimerWidget().redraw(context, TimerWidgetReceiver::class.java)
-
 // ───────── receivers ─────────
 
 class TodayWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
@@ -762,7 +637,7 @@ class TimerWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWi
  * widget is published once per app version + [PreviewRev]; failures retry on the next launch.
  * Older Androids (and any widget whose call failed) fall back to the XML previewLayout.
  */
-private const val PreviewRev = 2
+private const val PreviewRev = 3
 
 suspend fun publishWidgetPreviews(context: Context) {
     if (android.os.Build.VERSION.SDK_INT < 35) return

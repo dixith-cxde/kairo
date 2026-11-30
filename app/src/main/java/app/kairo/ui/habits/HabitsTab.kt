@@ -132,16 +132,18 @@ fun HabitsTab(
         act(h, msg, completes = !was) { app.habits.tap(h, day) }
     }
     fun onSwipe(h: Habit, done: Boolean) {
+        // Say what the swipe did (owner, 2026-11-30: "Already done today" read as an error).
+        val doneMsg = "Marked as completed" + if (day == today) "" else " for ${day.format(DayFmt)}"
+        val notMsg = "Marked as not completed" + if (day == today) "" else " for ${day.format(DayFmt)}"
         if (if (done) h.done(day) else h.dropped(day)) {
-            scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(if (done) "Already done $when_" else "Already not done $when_") }
+            scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(if (done) doneMsg else notMsg) }
             return
         }
         val msg = when {
-            !done -> "Not done $when_"
+            !done -> notMsg
             h.goal == Goal.Count -> minOf(h.target, (if (h.dropped(day)) 0.0 else h.count(day)) + h.e.step).let { n ->
-                if (n >= h.target) "${h.name} · goal reached" else "${num(n)} of ${num(h.target)} ${h.e.unit}".trim() }
-            day == today && h.perWeek == null -> "${h.name} · ${h.streak(today) + 1}-day streak"
-            else -> "Done $when_"
+                if (n >= h.target) doneMsg else "${num(n)} of ${num(h.target)} ${h.e.unit}".trim() }
+            else -> doneMsg
         }
         act(h, msg, completes = done) { app.habits.swipe(h, day, done) }
     }

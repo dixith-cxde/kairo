@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.kairo.habits.Goal
+import app.kairo.focus.TimerAlarm
 import app.kairo.habits.Habit
 import app.kairo.ui.common.LocalKairoApp
 import app.kairo.ui.theme.KairoTheme
@@ -58,7 +59,7 @@ fun rememberHabitTimer(h: Habit): HabitTimer {
     LaunchedEffect(running) {
         while (startAt != null) {
             now = System.currentTimeMillis()
-            if (base + (now - startAt!!) / 60_000.0 >= habit.target) { save(habit.target); startAt = null }
+            if (base + (now - startAt!!) / 60_000.0 >= habit.target) { save(habit.target); startAt = null; TimerAlarm.ring(app) } // goal reached: alarm
             delay(1000)
         }
     }
@@ -69,8 +70,8 @@ fun rememberHabitTimer(h: Habit): HabitTimer {
     return HabitTimer(
         running = running, value = if (h.goal == Goal.Time) value else h.count(today),
         clock = "${secs / 60}:" + "%02d".format(secs % 60),
-        start = { base = h.count(today); now = System.currentTimeMillis(); startAt = now },
-        pause = { startAt?.let { save(base + (System.currentTimeMillis() - it) / 60_000.0) }; startAt = null },
+        start = { TimerAlarm.buzz(app); base = h.count(today); now = System.currentTimeMillis(); startAt = now },
+        pause = { TimerAlarm.buzz(app); startAt?.let { save(base + (System.currentTimeMillis() - it) / 60_000.0) }; startAt = null },
     )
 }
 

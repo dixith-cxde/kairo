@@ -1,7 +1,6 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package app.kairo.ui.habits
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +32,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,7 +122,7 @@ fun HabitPage(id: Long, onBack: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(k.bg)) {
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 168.dp)) {
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 168.dp)) {
             item(key = "top") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back", tint = c.onSurface) }
@@ -142,11 +142,17 @@ fun HabitPage(id: Long, onBack: () -> Unit) {
                     Stat("$mDone", if (h.perWeek != null) " times" else "/$mDue", "This month", 2, Modifier.weight(1f))
                 }
             }
+            // Details (extra information about the habit, from the Edit drawer); tap to edit.
+            if (h.e.notes.isNotBlank()) item(key = "details") {
+                SegmentedListItem(onClick = { sheet = "edit" }, shapes = ListItemDefaults.shapes(shape = RoundedCornerShape(28.dp)), colors = ListItemDefaults.segmentedColors(containerColor = k.item), modifier = Modifier.padding(top = 8.dp),
+                    leadingContent = { Icon(painterResource(R.drawable.ic_description), null, tint = c.onSurfaceVariant) },
+                    supportingContent = { Text(h.e.notes, style = MaterialTheme.typography.bodyMedium, color = c.onSurface) },
+                ) { Text("Details", style = MaterialTheme.typography.labelLarge, color = c.primary) }
+            }
             // Focus sessions linked to this habit (Focus tab → Focus on… → Habits).
             if (focused > 0) item(key = "focused") {
-                SegmentedListItem(
-                    onClick = {}, enabled = false, shapes = ListItemDefaults.shapes(shape = RoundedCornerShape(28.dp)),
-                    colors = ListItemDefaults.segmentedColors(containerColor = k.item, disabledContentColor = c.onSurface), modifier = Modifier.padding(top = 8.dp),
+                SegmentedListItem(onClick = {}, enabled = false, shapes = ListItemDefaults.shapes(shape = RoundedCornerShape(28.dp)), modifier = Modifier.padding(top = 8.dp),
+                    colors = ListItemDefaults.segmentedColors(containerColor = k.item, disabledContentColor = c.onSurface),
                     leadingContent = { Icon(painterResource(R.drawable.ic_schedule), null, tint = c.onSurfaceVariant) },
                     trailingContent = { Text(minText(focused), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurface) },
                 ) { Text("Focused on this habit") }

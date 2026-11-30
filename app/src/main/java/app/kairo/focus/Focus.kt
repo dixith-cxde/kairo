@@ -83,6 +83,8 @@ class FocusController(private val app: KairoApplication) {
         val s = _state.value
         val phase = if (s.phase == Phase.Idle) Phase.Focus else s.phase
         val ms = if (s.phase == Phase.Idle || s.remainingMs == 0L) (if (phase == Phase.Break) s.breakMin else s.focusMin) * 60_000L else s.remainingMs
+        if (s.phase == Phase.Idle) TimerAlarm.buzz(app) // start: a firm buzz (owner, 2026-11-30)
+        TimerAlarm.stop()
         phaseStartedAt = System.currentTimeMillis()
         set(s.copy(phase = phase, running = true, endAt = System.currentTimeMillis() + ms, remainingMs = 0, taskId = taskId, habitId = if (taskId != null) null else habitId))
     }
@@ -92,6 +94,9 @@ class FocusController(private val app: KairoApplication) {
         if (!s.running) return
         set(s.copy(running = false, remainingMs = s.leftMs()))
     }
+
+    /** Stop button: a firm buzz, silence any alarm, back to idle. */
+    fun stopByUser() { TimerAlarm.buzz(app); TimerAlarm.stop(); stop() }
 
     fun stop() = set(FocusState(sessions = _state.value.sessions, focusMin = _state.value.focusMin, breakMin = _state.value.breakMin, taskId = _state.value.taskId, habitId = _state.value.habitId))
 
@@ -174,6 +179,10 @@ class FocusController(private val app: KairoApplication) {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    private fun stopAlarm() = PendingIntent.getBroadcast(
+        app, 7_000_003, Intent(app, TimerAlarmStop::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun canNotify() = NotificationManagerCompat.from(app).areNotificationsEnabled()
 
     /** Ongoing notification whose clock counts down on its own. */
@@ -191,10 +200,12 @@ class FocusController(private val app: KairoApplication) {
 
     private fun notifyDone(title: String, text: String) {
         NotificationManagerCompat.from(app).cancel(RUNNING_ID)
+        TimerAlarm.ring(app) // alarm tone + long vibration until a key, Stop, or 30 s
         if (!canNotify()) return
         val n = NotificationCompat.Builder(app, DONE_CHANNEL)
             .setSmallIcon(R.drawable.ic_timer).setContentTitle(title).setContentText(text)
             .setAutoCancel(true).setContentIntent(openApp()).setPriority(NotificationCompat.PRIORITY_HIGH)
+            .addAction(R.drawable.ic_close, "Stop", stopAlarm()).setDeleteIntent(stopAlarm())
             .build()
         runCatching { NotificationManagerCompat.from(app).notify(DONE_ID, n) }
     }

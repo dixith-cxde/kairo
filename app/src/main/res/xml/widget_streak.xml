@@ -8,4 +8,6 @@
     android:minResizeWidth="40dp" android:minResizeHeight="40dp"
     android:resizeMode="none"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:configure="app.kairo.widgets.WidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

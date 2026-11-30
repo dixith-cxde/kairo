@@ -49,6 +49,8 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -193,7 +195,16 @@ fun DateSheet(
                             (slideOutHorizontally(motion.defaultSpatialSpec()) { -it * d / 3 } + fadeOut(motion.fastEffectsSpec()))
                     },
                     label = "grid",
-                ) { m -> DayGrid(m, picked, today, taskDays) { date = it.toString() } }
+                ) { m ->
+                    // Swipe left / right for the next / previous month. Firm on purpose: only a
+                    // long, deliberate drag (over 120dp) turns the page, a light touch picks a day.
+                    var dx by remember { mutableStateOf(0f) }
+                    Box(Modifier.pointerInput(Unit) {
+                        detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
+                            if (kotlin.math.abs(dx) > 120.dp.toPx()) month = (if (dx < 0) m.plusMonths(1) else m.minusMonths(1)).toString()
+                        }) { ch, d -> dx += d; ch.consume() }
+                    }) { DayGrid(m, picked, today, taskDays) { date = it.toString() } }
+                }
             }
 
             // Time / Reminder rows: one segmented group (2dp gaps, not the drawer's 14dp).
@@ -253,62 +264,3 @@ fun DateSheet(
     }
 }
 
-/** Big quick pick: full pill at rest; picked = solid primary with corners tightening to 16dp. */
-@Composable
-private fun QuickPick(icon: Int, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
-    val corner by animateDpAsState(if (on) 16.dp else 36.dp, motion.fastSpatialSpec(), label = "qpCorner")
-    val bg by animateColorAsState(if (on) c.primary else KairoTheme.colors.item, motion.defaultEffectsSpec(), label = "qpBg")
-    val fg by animateColorAsState(if (on) c.onPrimary else c.onSurface, motion.defaultEffectsSpec(), label = "qpFg")
-    Column(
-        modifier.height(72.dp).clip(RoundedCornerShape(corner)).background(bg)
-            .clickable(role = Role.RadioButton, onClick = onClick).semantics { selected = on },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(painterResource(icon), null, tint = fg, modifier = Modifier.size(22.dp))
-        Text(label, style = if (on) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium,
-            color = fg, maxLines = 1, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-private fun DayGrid(ym: YearMonth, picked: LocalDate?, today: LocalDate, taskDays: Set<LocalDate>, onPick: (LocalDate) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val lead = ym.atDay(1).dayOfWeek.value % 7 // Sunday first, as on the canvas
-    val cells = List(lead) { null } + (1..ym.lengthOfMonth()).map { ym.atDay(it) }
-    Column {
-        Row {
-            (0..6).forEach { i ->
-                Text(DayOfWeek.SUNDAY.plus(i.toLong()).getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                    style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).padding(vertical = 6.dp))
-            }
-        }
-        cells.chunked(7).forEach { week ->
-            Row {
-                (0 until 7).forEach { i ->
-                    val d = week.getOrNull(i)
-                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
-                        if (d != null) {
-                            val sel = d == picked
-                            Box(
-                                Modifier.size(40.dp).clip(CircleShape)
-                                    .background(if (sel) c.primary else Color.Transparent)
-                                    .clickable(role = Role.Button) { onPick(d) }
-                                    .semantics { contentDescription = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("${d.dayOfMonth}",
-                                    style = if (sel || d == today) MaterialTheme.typography.bodyLargeEmphasized else MaterialTheme.typography.bodyLarge,
-                                    color = when { sel -> c.onPrimary; d == today -> c.primary; d.isBefore(today) -> c.onSurfaceVariant; else -> c.onSurface })
-                                if (d in taskDays && !sel) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(4.dp).background(c.tertiary, CircleShape))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

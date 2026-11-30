@@ -85,7 +85,7 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
     var d by rememberSaveable(stateSaver = DraftSaver) {
         mutableStateOf(habit?.let { h ->
             HabitDraft(h.name, h.icon.ifEmpty { "star" }, h.shapeName, h.color, h.e.goal, h.e.target, h.e.unit, h.e.step, h.weekdays, h.perWeek,
-                h.reminderTime != null, h.reminderTime ?: LocalTime.of(9, 0))
+                h.reminderTime != null, h.reminderTime ?: LocalTime.of(9, 0), h.e.notes)
         } ?: HabitDraft("", "star", HabitLook.shapes.random(), ListColor.entries.random(), "yes", 1.0, "", 1.0, null, null, true, LocalTime.of(9, 0)))
     }
     var iconOpen by rememberSaveable { mutableStateOf(false) }
@@ -105,9 +105,9 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
         val days = if (d.perWeek != null) null else d.days?.sorted()?.joinToString(",")
         app.appScope.launch {
             if (habit == null) app.habits.add(HabitEntity(name = name, shape = ListShape.Square, color = d.color, reminderTime = t, icon = d.icon, hshape = d.shape,
-                goal = d.goal, target = target, unit = unit, step = step, days = days, perWeek = d.perWeek))
+                goal = d.goal, target = target, unit = unit, step = step, days = days, perWeek = d.perWeek, notes = d.details.trim()))
             else app.habits.update(habit.e.copy(name = name, color = d.color, reminderTime = t, icon = d.icon, hshape = d.shape,
-                goal = d.goal, target = target, unit = unit, step = step, days = days, perWeek = d.perWeek))
+                goal = d.goal, target = target, unit = unit, step = step, days = days, perWeek = d.perWeek, notes = d.details.trim()))
         }
         close()
     }
@@ -134,6 +134,14 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
                         keyboardActions = KeyboardActions(onDone = { save() }),
                         modifier = Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
                         decorationBox = { inner -> Box { if (d.name.isEmpty()) Text("e.g. Stretch for 5 minutes", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
+                    )
+                    // Details: extra information about the habit (what counts, links, the plan).
+                    BasicTextField(
+                        d.details, { if (it.length <= 500) d = d.copy(details = it) }, cursorBrush = SolidColor(c.primary), minLines = 2,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.padding(top = 3.dp).fillMaxWidth().background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 16.dp),
+                        decorationBox = { inner -> Box { if (d.details.isEmpty()) Text("Details (optional)", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
                     )
                     if (clash) Row(Modifier.padding(start = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.ic_error), null, Modifier.size(18.dp), tint = c.error)

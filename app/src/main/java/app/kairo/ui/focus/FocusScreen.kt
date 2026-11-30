@@ -202,7 +202,7 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
             // Controls: Stop · Start/Pause (large, morphing) · +5
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FilledTonalIconButton(
-                    onClick = { focus.stop() }, enabled = s.phase != Phase.Idle,
+                    onClick = { focus.stopByUser() }, enabled = s.phase != Phase.Idle,
                     shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(64.dp),
                 ) { Icon(painterResource(R.drawable.ic_stop_filled), "Stop", Modifier.size(32.dp)) }
                 Button(

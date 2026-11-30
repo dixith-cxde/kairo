@@ -60,14 +60,16 @@ internal data class HabitDraft(
     val name: String, val icon: String, val shape: String, val color: ListColor,
     val goal: String, val target: Double, val unit: String, val step: Double,
     val days: Set<Int>?, val perWeek: Int?, val remind: Boolean, val time: LocalTime,
+    /** Extra information about the habit (owner, 2026-11-30), saved in habits.notes. */
+    val details: String = "",
 )
 
 /** Keeps the draft across rotation and process death (a turned phone used to drop what you typed). */
 internal val DraftSaver = androidx.compose.runtime.saveable.listSaver<HabitDraft, Any>(
-    save = { d -> listOf(d.name, d.icon, d.shape, d.color.name, d.goal, d.target, d.unit, d.step, d.days?.sorted()?.joinToString(",") ?: "-", d.perWeek ?: 0, d.remind, d.time.toSecondOfDay()) },
+    save = { d -> listOf(d.name, d.icon, d.shape, d.color.name, d.goal, d.target, d.unit, d.step, d.days?.sorted()?.joinToString(",") ?: "-", d.perWeek ?: 0, d.remind, d.time.toSecondOfDay(), d.details) },
     restore = { v ->
         HabitDraft(v[0] as String, v[1] as String, v[2] as String, ListColor.valueOf(v[3] as String), v[4] as String, v[5] as Double, v[6] as String, v[7] as Double,
-            (v[8] as String).takeIf { it != "-" }?.split(',')?.map { it.toInt() }?.toSet(), (v[9] as Int).takeIf { it > 0 }, v[10] as Boolean, LocalTime.ofSecondOfDay((v[11] as Int).toLong()))
+            (v[8] as String).takeIf { it != "-" }?.split(',')?.map { it.toInt() }?.toSet(), (v[9] as Int).takeIf { it > 0 }, v[10] as Boolean, LocalTime.ofSecondOfDay((v[11] as Int).toLong()), v.getOrNull(12) as? String ?: "")
     },
 )
 
