@@ -8,7 +8,6 @@ import app.kairo.ui.lists.SmartList
 import app.kairo.ui.lists.TRASH_ID
 import app.kairo.ui.lists.TrashScreen
 import app.kairo.ui.lists.EditListsScreen
-
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateDpAsState
@@ -33,6 +32,7 @@ import androidx.compose.material3.SnackbarHostState
 import app.kairo.ui.common.LocalAppSnackbar
 import app.kairo.ui.common.LocalKairoApp
 import app.kairo.ui.common.LocalSelecting
+import app.kairo.ui.common.rememberKeyboardCloser
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -87,7 +87,6 @@ import app.kairo.ui.common.LocalTabVisit
 import app.kairo.ui.theme.KairoTheme
 import app.kairo.ui.update.UpdatePrompt
 import kotlinx.coroutines.launch
-
 /**
  * The app shell: the current screen, with the floating nav drawn on top of tab screens.
  *
@@ -124,8 +123,9 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
             else pager.scrollToPage(tab.ordinal)
         }
     }
-    fun open(route: Route) = backStack.add(route)
-    fun back() { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+    val closeKeyboard = rememberKeyboardCloser() // leaving a page with the keyboard up blanked the app
+    fun open(route: Route) { closeKeyboard(); backStack.add(route) }
+    fun back() { closeKeyboard(); if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
     val listen = rememberVoiceAdd { words -> quickAddText = words; sheet = "task" }
 
     // Widget shortcuts.

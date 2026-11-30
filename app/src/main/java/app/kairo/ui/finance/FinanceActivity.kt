@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.FitText
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -151,7 +153,7 @@ internal fun TypeFilter(kind: TxKind?, onPick: (TxKind?) -> Unit) {
                 colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 modifier = Modifier.weight((o?.name?.length ?: 3) + 4f).height(40.dp),
-            ) { Text(o?.name ?: "All", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+            ) { FitText(o?.name ?: "All", style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -166,7 +168,10 @@ internal fun DayHeader(label: String, net: Long) {
     }
 }
 
-/** Canvas .crw for a transaction: round tinted category icon, title, "Category · Account", signed amount. */
+/**
+ * A transaction row (canvas .crw, made roomier, owner 2026-11-30): 48dp category circle, title,
+ * "Category · Account", then the time, #tags and the description's first line, signed amount.
+ */
 @Composable
 internal fun TxRowV2(
     tx: TransactionEntity, cat: CategoryEntity?, account: AccountEntity?, other: AccountEntity?, i: Int, n: Int,
@@ -180,29 +185,46 @@ internal fun TxRowV2(
         selected = selected, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Select",
         shapes = ListItemDefaults.shapes(shape = seg(i, n), selectedShape = RoundedCornerShape(28.dp), pressedShape = RoundedCornerShape(28.dp)),
         colors = app.kairo.ui.common.selectableRowColors(),
-        contentPadding = PaddingValues(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-        modifier = Modifier.heightIn(min = 64.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
+        modifier = Modifier.heightIn(min = 96.dp),
         leadingContent = {
             if (selecting) app.kairo.ui.common.SelectBadge(selected)
-            else RoundIcon(if (tx.kind == TxKind.Transfer) R.drawable.ic_swap_vert else cat?.let { categoryIcon(it.icon) } ?: R.drawable.ic_category, color)
+            else RoundIcon(if (tx.kind == TxKind.Transfer) R.drawable.ic_swap_vert else cat?.let { categoryIcon(it.icon) } ?: R.drawable.ic_category, color, size = 48.dp)
         },
         supportingContent = {
             val meta = if (tx.kind == TxKind.Transfer) listOfNotNull(if (signed < 0) account?.name else other?.name, if (signed < 0) other?.name else account?.name).joinToString(" → ")
                 else listOfNotNull(cat?.name, account?.name).joinToString(" · ")
-            Text(meta + if (tx.tags.isNotBlank()) " · ${tx.tags}" else "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val time = tx.time?.format(TxTime)
+                val tags = tx.tags.split(' ').filter { it.isNotBlank() }.joinToString(" ") { if (it.startsWith("#")) it else "#$it" }
+                if (time != null || tags.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    time?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1) }
+                    if (tags.isNotEmpty()) Text((if (time != null) "  " else "") + tags, style = MaterialTheme.typography.bodySmall, color = c.primary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                tx.description.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         },
         trailingContent = {
-            Text(Money.format(signed, sign = true), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                color = if (tx.kind == TxKind.Income) k.chartGreen else c.onSurface)
+            Text(Money.format(signed, sign = true), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                color = if (tx.kind == TxKind.Income) k.chartGreen else c.onSurface, maxLines = 1)
         },
-    ) { Text(tx.note.ifBlank { if (tx.kind == TxKind.Transfer) "Transfer" else cat?.name ?: "Transaction" }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    ) {
+        Text(tx.note.ifBlank { if (tx.kind == TxKind.Transfer) "Transfer" else cat?.name ?: "Transaction" }, style = MaterialTheme.typography.titleMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
+
+private val TxTime = DateTimeFormatter.ofPattern("h:mm a")
 
 /** Canvas .fic: a 40dp circle tinted 22% with the colour, icon filled in the colour. */
 @Composable
-internal fun RoundIcon(icon: Int, color: androidx.compose.ui.graphics.Color) {
-    Box(Modifier.size(40.dp).background(color.copy(alpha = 0.22f).compositeOver(KairoTheme.colors.item), CircleShape), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = color)
+internal fun RoundIcon(icon: Int, color: androidx.compose.ui.graphics.Color, size: androidx.compose.ui.unit.Dp = 40.dp) {
+    Box(Modifier.size(size).background(color.copy(alpha = 0.22f).compositeOver(KairoTheme.colors.item), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), null, Modifier.size(size / 2), tint = color)
     }
 }
 

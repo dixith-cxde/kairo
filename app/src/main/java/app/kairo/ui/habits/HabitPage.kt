@@ -84,6 +84,7 @@ fun HabitPage(id: Long, onBack: () -> Unit) {
     var year by rememberSaveable { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<String?>(null) }
     val timer = rememberHabitTimer(h)
+    val focused by remember(id) { app.database.focus().minutesForHabit(id) }.collectAsStateWithLifecycle(initialValue = 0)
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 390
     val streak = h.streak(today)
     val unit = if (h.perWeek != null) "week" else "day"
@@ -140,6 +141,15 @@ fun HabitPage(id: Long, onBack: () -> Unit) {
                     Stat("$best", " $unit" + if (best == 1) "" else "s", "Best streak", 1, Modifier.weight(1f))
                     Stat("$mDone", if (h.perWeek != null) " times" else "/$mDue", "This month", 2, Modifier.weight(1f))
                 }
+            }
+            // Focus sessions linked to this habit (Focus tab → Focus on… → Habits).
+            if (focused > 0) item(key = "focused") {
+                SegmentedListItem(
+                    onClick = {}, enabled = false, shapes = ListItemDefaults.shapes(shape = RoundedCornerShape(28.dp)),
+                    colors = ListItemDefaults.segmentedColors(containerColor = k.item, disabledContentColor = c.onSurface), modifier = Modifier.padding(top = 8.dp),
+                    leadingContent = { Icon(painterResource(R.drawable.ic_schedule), null, tint = c.onSurfaceVariant) },
+                    trailingContent = { Text(minText(focused), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurface) },
+                ) { Text("Focused on this habit") }
             }
             if (h.goal != Goal.Yes) item(key = "log") {
                 SegmentedListItem(

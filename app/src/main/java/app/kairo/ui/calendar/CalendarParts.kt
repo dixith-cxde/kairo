@@ -2,6 +2,8 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.FitText
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,7 +83,7 @@ internal fun ViewRow(view: CalView, onPick: (CalView) -> Unit, onPrev: () -> Uni
                     colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
                     contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier.weight(1f).height(40.dp),
-                ) { Text(v.name, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                ) { FitText(v.name, style = MaterialTheme.typography.labelLarge) }
             }
         }
         val unit = view.name.lowercase()
@@ -188,7 +190,7 @@ internal fun SummaryCard(label: String, big: String, chips: List<Pair<Int, Strin
     val k = KairoTheme.colors
     Column(Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(28.dp)).background(k.item).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-        Text(big, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = c.onSurface)
+        if (big.isNotEmpty()) Text(big, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = c.onSurface)
         if (chips.isNotEmpty()) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             chips.forEach { (icon, t) ->
                 Row(Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).background(k.chip).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {

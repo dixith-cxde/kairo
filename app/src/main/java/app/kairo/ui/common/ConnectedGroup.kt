@@ -66,7 +66,7 @@ fun <T> ConnectedGroup(
                         modifier = Modifier.weight(if (many) label(o).length + 4f else 1f).animateWidth(interaction).semantics { role = Role.RadioButton },
                     ) {
                         icon?.let { Icon(painterResource(it(o)), null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)) }
-                        Text(label(o), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        FitText(label(o))
                     }
                 },
                 menuContent = {},

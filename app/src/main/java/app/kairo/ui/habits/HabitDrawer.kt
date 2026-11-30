@@ -2,6 +2,8 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.rememberKeyboardCloser
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,7 +93,8 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
     val name = d.name.trim()
     val clash = name.isNotEmpty() && all.any { it.id != habit?.id && it.name.equals(name, ignoreCase = true) }
     val ok = name.isNotEmpty() && !clash
-    fun close() = scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+    val closeKeyboard = rememberKeyboardCloser()
+    fun close() = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss() }
     fun save() {
         if (!ok) return
         haptic.performHapticFeedback(HapticFeedbackType.Confirm) // rule 9: save on a sheet
@@ -165,7 +168,7 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
                 }
                 if (habit != null && part == null && onDelete != null) {
                     androidx.compose.material3.TextButton(
-                        onClick = { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); onDelete() } }, shapes = ButtonDefaults.shapes(),
+                        onClick = { scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss(); onDelete() } }, shapes = ButtonDefaults.shapes(),
                         colors = ButtonDefaults.textButtonColors(containerColor = k.item, contentColor = c.error),
                         modifier = Modifier.padding(top = 24.dp).fillMaxWidth().height(56.dp),
                     ) {

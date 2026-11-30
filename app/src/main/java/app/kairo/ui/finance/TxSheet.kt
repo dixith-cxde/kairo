@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.rememberKeyboardCloser
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,14 +104,28 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
     var desc by remember { mutableStateOf(edit?.description ?: "") }
     var pick by remember { mutableStateOf<String?>(null) }
     val kindCats = cats.filter { it.income == (kind == TxKind.Income) }
-    val cat = cats.firstOrNull { it.id == catId }?.takeIf { it.income == (kind == TxKind.Income) } ?: kindCats.firstOrNull()
-    val acc = accounts.firstOrNull { it.id == accId } ?: accounts.firstOrNull()
-    val to = accounts.firstOrNull { it.id == toId && it.id != acc?.id } ?: accounts.firstOrNull { it.id != acc?.id }
+    // Nothing is picked for you (owner, 2026-11-30): category and account start empty; the smart
+    // line or a past transaction with the same title can fill them.
+    val cat = cats.firstOrNull { it.id == catId }?.takeIf { it.income == (kind == TxKind.Income) }
+    val acc = accounts.firstOrNull { it.id == accId }
+    val to = accounts.firstOrNull { it.id == toId && it.id != acc?.id }
+    var smart by remember { mutableStateOf("") }
+    fun applySmart(text: String) {
+        smart = text
+        val p = parseSmart(text, cats, accounts, txs)
+        p.kind?.let { if (kind != TxKind.Transfer) kind = it }
+        amount = p.paise?.let(::amountText) ?: ""
+        title = p.title
+        p.categoryId?.let { catId = it }
+        p.accountId?.let { accId = it }
+        p.date?.let { date = it }
+    }
     val paise = runCatching { Money.parsePaise(amount) }.getOrDefault(0L)
     val ok = paise > 0 && acc != null && (kind != TxKind.Transfer || to != null)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (edit == null) focus.requestFocus() }
-    fun close() = scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+    val closeKeyboard = rememberKeyboardCloser()
+    fun close() = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss() }
     fun save() {
         if (!ok) return
         haptic.performHapticFeedback(HapticFeedbackType.Confirm) // rule 9: save on a sheet
@@ -121,22 +137,17 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
         close()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg,
+        // A slim handle: the default one's 22dp above and below left a gap over the form.
+        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 10.dp).size(32.dp, 4.dp).background(c.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp))) },
+    ) {
         Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 16.dp).imePadding()) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                // Quick: one line fills the form (new transactions only); the form stays for the details.
+                if (edit == null) SmartLine(smart, ::applySmart, Modifier.padding(bottom = 12.dp))
                 TypeGroup(kind) { kind = it }
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp, start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("₹", style = MaterialTheme.typography.displaySmall, color = c.onSurfaceVariant)
-                    BasicTextField(
-                        amount, { v -> if (v.count { it == '.' } <= 1 && v.all { it.isDigit() || it == '.' } && v.substringAfter('.', "").length <= 2) amount = v },
-                        singleLine = true, cursorBrush = SolidColor(c.primary),
-                        textStyle = MaterialTheme.typography.displayMedium.copy(fontSize = 48.sp, fontWeight = FontWeight.Medium, color = c.onSurface, fontFeatureSettings = "tnum"),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.padding(start = 12.dp).weight(1f).focusRequester(focus),
-                        decorationBox = { inner -> Box { if (amount.isEmpty()) Text("0", style = MaterialTheme.typography.displayMedium.copy(fontSize = 48.sp), color = c.onSurfaceVariant); inner() } },
-                    )
-                }
-                HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 12.dp), thickness = 2.dp, color = c.primary)
+                Box(Modifier.padding(top = 12.dp, bottom = 12.dp)) { AmountField(amount, kind, focus) { amount = it } }
                 BasicTextField(
                     title, { title = it }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -144,16 +155,16 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
                     decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
                 )
                 if (kind != TxKind.Transfer) {
-                    PickRow("Category", cat?.name ?: "None", cat?.let { categoryIcon(it.icon) }, cat?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(0, 9),
+                    PickRow("Category", cat?.name ?: "Choose", cat?.let { categoryIcon(it.icon) }, cat?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(0, 9),
                         kindCats, cat, { it.name }, { categoryIcon(it.icon) }, { k.accent(it.color) }) { catId = it.id }
-                    PickRow("Account", acc?.name ?: "None", acc?.let { accountIcon(it.type) }, acc?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(1, 4),
+                    PickRow("Account", acc?.name ?: "Choose", acc?.let { accountIcon(it.type) }, acc?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(1, 4),
                         accounts, acc, { it.name }, { accountIcon(it.type) }, { k.accent(it.color) }) { accId = it.id }
                 } else {
                     Box {
                         Column {
-                            PickRow("From", acc?.name ?: "None", acc?.let { accountIcon(it.type) }, acc?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(0, 4),
+                            PickRow("From", acc?.name ?: "Choose", acc?.let { accountIcon(it.type) }, acc?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(0, 4),
                                 accounts, acc, { it.name }, { accountIcon(it.type) }, { k.accent(it.color) }) { accId = it.id }
-                            PickRow("To", to?.name ?: "None", to?.let { accountIcon(it.type) }, to?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(1, 4),
+                            PickRow("To", to?.name ?: "Choose", to?.let { accountIcon(it.type) }, to?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(1, 4),
                                 accounts.filter { it.id != acc?.id }, to, { it.name }, { accountIcon(it.type) }, { k.accent(it.color) }) { toId = it.id }
                         }
                         IconButton(onClick = { val a = acc?.id; accId = to?.id; toId = a }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterStart).padding(start = 72.dp)) {

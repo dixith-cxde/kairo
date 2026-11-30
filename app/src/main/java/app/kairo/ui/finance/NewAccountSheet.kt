@@ -2,6 +2,10 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.rememberKeyboardCloser
+
+import app.kairo.ui.common.FitText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,7 +71,8 @@ fun NewAccountSheet(money: MoneyRepository, onDismiss: () -> Unit, onDone: (Stri
     var type by rememberSaveable { mutableStateOf(AccountType.Bank) }
     var balance by rememberSaveable { mutableStateOf("") }
     val types = listOf(AccountType.Bank, AccountType.UPI, AccountType.Cash, AccountType.Card, AccountType.Wallet)
-    fun close() = scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+    val closeKeyboard = rememberKeyboardCloser()
+    fun close() = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding()) {
             Text("New account", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
@@ -81,7 +86,7 @@ fun NewAccountSheet(money: MoneyRepository, onDismiss: () -> Unit, onDone: (Stri
             FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 types.forEach { t ->
                     FilterChip(
-                        selected = t == type, onClick = { type = t }, label = { Text(t.name) },
+                        selected = t == type, onClick = { type = t }, label = { FitText(t.name) },
                         leadingIcon = { Icon(painterResource(accountIcon(t)), null, Modifier.size(18.dp)) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.primary, selectedLabelColor = c.onPrimary, selectedLeadingIconColor = c.onPrimary),
                     )

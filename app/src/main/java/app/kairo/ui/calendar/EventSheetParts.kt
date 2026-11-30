@@ -2,6 +2,10 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.rememberKeyboardCloser
+
+import app.kairo.ui.common.FitText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -82,7 +86,7 @@ internal fun <T> ChipLine(label: String?, options: List<Pair<T, String>>, picked
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { (v, t) ->
             FilterChip(
-                selected = v == picked, onClick = { onPick(v) }, label = { Text(t) },
+                selected = v == picked, onClick = { onPick(v) }, label = { FitText(t) },
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.secondaryContainer, selectedLabelColor = c.onSecondaryContainer),
             )
         }
@@ -131,7 +135,8 @@ internal fun TimeSheet(initial: LocalTime, onDismiss: () -> Unit, onPick: (Local
     val scope = rememberCoroutineScope()
     var h by remember { mutableIntStateOf(initial.hour) }
     var m by remember { mutableIntStateOf(initial.minute) }
-    fun close(then: () -> Unit = {}) = scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
+    val closeKeyboard = rememberKeyboardCloser()
+    fun close(then: () -> Unit = {}) = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = KairoTheme.colors.bg) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             ExpressiveTimePicker(h, m, { hh, mm -> h = hh; m = mm })

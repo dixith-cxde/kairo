@@ -64,7 +64,8 @@ fun RepeatSheet(current: Repeat?, due: LocalDate?, onDismiss: () -> Unit, onPick
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val day = (due ?: LocalDate.now()).dayOfWeek
-    fun close(r: Repeat?) = scope.launch { sheet.hide() }.invokeOnCompletion { onPick(r) }
+    val closeKeyboard = rememberKeyboardCloser()
+    fun close(r: Repeat?) = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onPick(r) }
 
     val quick: List<Pair<String, Repeat?>> = listOf(
         "Doesn't repeat" to null,
@@ -133,7 +134,7 @@ fun RepeatSheet(current: Repeat?, due: LocalDate?, onDismiss: () -> Unit, onPick
                                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                                 },
                                 modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                            ) { Text(if (interval == 1) word else word + "s") }
+                            ) { FitText(if (interval == 1) word else word + "s") }
                         }
                     }
                     // Weekdays (weeks only): seven connected toggles, several can be on.
@@ -151,7 +152,7 @@ fun RepeatSheet(current: Repeat?, due: LocalDate?, onDismiss: () -> Unit, onPick
                                     },
                                     contentPadding = PaddingValues(0.dp),
                                     modifier = Modifier.weight(1f).semantics { contentDescription = d.long() },
-                                ) { Text(d.long().take(1)) }
+                                ) { FitText(d.long().take(1)) }
                             }
                         }
                     }

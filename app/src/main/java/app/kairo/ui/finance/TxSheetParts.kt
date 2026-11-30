@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.FitText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +74,7 @@ internal fun TypeGroup(kind: TxKind, onPick: (TxKind) -> Unit) {
                 Icon(painterResource(if (t == TxKind.Transfer) R.drawable.ic_swap_vert else R.drawable.ic_arrow_forward), null,
                     Modifier.size(18.dp).rotate(when (t) { TxKind.Expense -> -45f; TxKind.Income -> 135f; TxKind.Transfer -> 90f }))
                 Spacer(Modifier.width(6.dp))
-                Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                FitText(t.name, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

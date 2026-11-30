@@ -7,6 +7,7 @@ import app.kairo.data.share
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.LocalTime
@@ -53,6 +54,18 @@ class HabitRepository(private val app: KairoApplication, scope: CoroutineScope) 
     suspend fun clear(id: Long, date: LocalDate) = dao.clear(id, date)
     suspend fun log(id: Long, date: LocalDate, value: Double) =
         if (value <= 0.0) dao.clear(id, date) else dao.put(HabitCheckEntity(id, date, 1, round1(value)))
+    /**
+     * A finished focus session linked to this habit: a Time habit gets the minutes added to today,
+     * a Count habit one step, a Yes habit is marked done. The minutes are also kept on the session.
+     */
+    suspend fun addFocus(id: Long, minutes: Int, d: LocalDate = LocalDate.now()) {
+        val h = all.first().firstOrNull { it.id == id } ?: return
+        when (h.goal) {
+            Goal.Time -> log(id, d, h.count(d) + minutes)
+            Goal.Count -> log(id, d, h.count(d) + h.e.step)
+            Goal.Yes -> if (!h.done(d)) dao.put(HabitCheckEntity(id, d))
+        }
+    }
     suspend fun notDone(id: Long, date: LocalDate) = dao.put(HabitCheckEntity(id, date, 0, 0.0))
 
     /**

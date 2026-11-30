@@ -2,6 +2,8 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.FitText
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -218,7 +220,7 @@ internal fun <T> Connected(options: List<T>, isOn: (T) -> Boolean, label: (T) ->
                 modifier = Modifier.weight(1f).height(height.dp),
             ) {
                 icon(o)?.let { Icon(painterResource(it), null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)) }
-                Text(label(o), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
+                FitText(label(o), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
             }
         }
     }
@@ -232,7 +234,7 @@ internal fun <T> Chips(options: List<T>, isOn: (T) -> Boolean, label: (T) -> Str
         lead?.invoke()
         options.forEach { o ->
             FilterChip(
-                selected = isOn(o), onClick = { onPick(o) }, label = { Text(label(o)) },
+                selected = isOn(o), onClick = { onPick(o) }, label = { FitText(label(o)) },
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.primary, selectedLabelColor = c.onPrimary),
             )
         }

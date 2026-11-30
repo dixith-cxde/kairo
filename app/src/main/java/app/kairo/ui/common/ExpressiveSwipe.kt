@@ -21,6 +21,12 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +40,8 @@ import kotlinx.coroutines.launch
  * M3 Expressive swipe, as in Gmail and Android 16's shade: the row rounds into a pill as it moves,
  * and the action is its own full-round pill growing from the edge, 8dp clear of the row
  * (right on primaryContainer, left on errorContainer). Past the threshold the pill turns
- * solid and its icon springs bigger. Used by task rows and habit rows.
+ * solid and its icon springs bigger. Rows above and below follow a little ([SwipeField]).
+ * Used by task, habit and transaction rows.
  */
 @Composable
 fun ExpressiveSwipe(
@@ -53,7 +60,19 @@ fun ExpressiveSwipe(
     val gap = with(density) { 8.dp.toPx() }
     val roundBy = with(density) { 56.dp.toPx() } // fully round after 56dp of travel
     fun offset() = runCatching { state.requireOffset() }.getOrDefault(0f)
+    // Neighbours: tell the field while this row moves; follow (springy) when another one does.
+    val me = remember { Any() }
+    val mine = remember { arrayOf(Rect.Zero) }
+    LaunchedEffect(state) {
+        snapshotFlow { offset() }.collect { o ->
+            if (o != 0f) { if (SwipeField.active !== me) { SwipeField.bounds = mine[0]; SwipeField.active = me }; SwipeField.offset = o }
+            else if (SwipeField.active === me) { SwipeField.offset = 0f; SwipeField.active = null }
+        }
+    }
+    val near = with(density) { 12.dp.toPx() }
+    val follow by animateFloatAsState(SwipeField.pull(me, mine[0], near), motion.fastSpatialSpec(), label = "swipeNeighbour")
     SwipeToDismissBox(
+        modifier = Modifier.onGloballyPositioned { mine[0] = it.boundsInWindow() }.graphicsLayer { translationX = follow },
         state = state,
         enableDismissFromStartToEnd = enabled && rightEnabled,
         enableDismissFromEndToStart = enabled,

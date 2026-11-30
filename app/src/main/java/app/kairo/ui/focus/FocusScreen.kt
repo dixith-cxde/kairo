@@ -93,6 +93,7 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
     val focus = app.focus
     val s by focus.state.collectAsStateWithLifecycle()
     val tasks by app.repository.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val habits by app.habits.habits.collectAsStateWithLifecycle(initialValue = emptyList())
     val since = remember { LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
     // remember: the 1 s timer recomposes this screen; a fresh Flow each time re-ran the query every second.
     val todayMin by remember(since) { app.database.focus().minutesSince(since) }.collectAsStateWithLifecycle(initialValue = 0)
@@ -115,6 +116,7 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
     val progress = 1f - left / s.phaseMs.toFloat().coerceAtLeast(1f)
     val ring by animateFloatAsState(progress.coerceIn(0f, 1f), MaterialTheme.motionScheme.slowEffectsSpec(), label = "ring")
     val task = tasks.firstOrNull { it.id == s.taskId }
+    val habit = habits.firstOrNull { it.id == s.habitId }
     val isBreak = s.phase == Phase.Break
     val ringBg by animateColorAsState(if (isBreak) c.tertiaryContainer else c.primaryContainer, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "ringBg")
     val onRing = if (isBreak) c.onTertiaryContainer else c.onPrimaryContainer
@@ -137,8 +139,8 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
         ) {
             AssistChip(
                 onClick = { pickTask = true },
-                label = { Text(task?.title ?: "Pick a task (optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_task_alt), null, Modifier.size(18.dp)) },
+                label = { Text(task?.title ?: habit?.name ?: "Pick a task or habit (optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(painterResource(if (habit != null) R.drawable.ic_local_fire_department else R.drawable.ic_task_alt), null, Modifier.size(18.dp)) },
                 shape = CircleShape,
                 colors = AssistChipDefaults.assistChipColors(containerColor = c.secondaryContainer, labelColor = c.onSecondaryContainer, leadingIconContentColor = c.onSecondaryContainer),
                 border = null,
@@ -235,22 +237,7 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
         }
     }
 
-    if (pickTask) ModalBottomSheet(onDismissRequest = { pickTask = false }) {
-        val open = tasks.filter { !it.done }.take(20)
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text("Focus on…", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
-            val rows = listOf<Task?>(null) + open
-            rows.forEachIndexed { i, t ->
-                SegmentedListItem(
-                    selected = t?.id == s.taskId,
-                    onClick = { focus.setTask(t?.id); pickTask = false },
-                    shapes = ListItemDefaults.segmentedShapes(i, rows.size),
-                    colors = selectableRowColors(),
-                ) { Text(t?.title ?: "No task", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                if (i < rows.lastIndex) Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
-            }
-        }
-    }
+    if (pickTask) FocusPickSheet(s, tasks, habits, onDismiss = { pickTask = false })
 
     if (tune) FocusSettingsSheet(s.focusMin, s.breakMin, s.sessions, onDismiss = { tune = false }) { f, b, n -> focus.configure(f, b, n) }
 }

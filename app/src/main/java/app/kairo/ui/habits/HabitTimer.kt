@@ -2,6 +2,8 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.FitText
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -85,7 +87,7 @@ fun ViewToggle(year: Boolean, onPick: (Boolean) -> Unit) {
                 colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
                 contentPadding = PaddingValues(horizontal = 8.dp),
                 modifier = Modifier.weight(1f).height(40.dp),
-            ) { Text(label, style = MaterialTheme.typography.labelLarge) }
+            ) { FitText(label, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }

@@ -2,6 +2,10 @@
 
 package app.kairo.ui.quickadd
 
+import app.kairo.ui.common.rememberKeyboardCloser
+
+import app.kairo.ui.common.FitText
+
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -110,7 +114,8 @@ fun QuickAddSheet(
     val time = dateOverride?.let { it.time } ?: parsed.time
     val priority = priorityOverride ?: parsed.priority ?: Priority.None
 
-    fun close() = scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    val closeKeyboard = rememberKeyboardCloser()
+    fun close() = scope.launch { closeKeyboard(); sheetState.hide() }.invokeOnCompletion { onDismiss() }
     fun submit() {
         if (parsed.title.isBlank()) return
         haptic.performHapticFeedback(HapticFeedbackType.Confirm) // rule 9: save on a sheet
@@ -210,19 +215,19 @@ fun QuickAddSheet(
             FilterChip(
                 selected = due != null,
                 onClick = { dateSheet = true },
-                label = { Text(describe(due, time)) },
+                label = { FitText(describe(due, time)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_event), null, Modifier.size(18.dp)) },
             )
             FilterChip(
                 selected = reminder,
                 onClick = { if (!reminder) askNotifications(); reminder = !reminder },
-                label = { Text("Remind") },
+                label = { FitText("Remind") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_notifications), null, Modifier.size(18.dp)) },
             )
             FilterChip(
                 selected = repeat != null,
                 onClick = { repeatSheet = true },
-                label = { Text(repeat?.label() ?: "Repeat") },
+                label = { FitText(repeat?.label() ?: "Repeat") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_repeat), null, Modifier.size(18.dp)) },
             )
         }

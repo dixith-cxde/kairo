@@ -78,7 +78,8 @@ fun TaskOptionsSheet(task: Task, onOpen: (Task) -> Unit, onToggle: (Task) -> Uni
     var reschedule by remember { mutableStateOf(false) }
     var move by remember { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    fun close(then: () -> Unit = {}) = scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
+    val closeKeyboard = rememberKeyboardCloser()
+    fun close(then: () -> Unit = {}) = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {

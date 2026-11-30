@@ -45,6 +45,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.mutableIntStateOf
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -172,15 +177,22 @@ private fun CreateButton(open: Boolean, big: Boolean, onClick: () -> Unit, menu:
     )
     val turn by animateFloatAsState(if (open) 90f else 0f, motion.defaultSpatialSpec(), label = "fabTurn")
     val slot = rest // the row always reserves the resting size
+    // Open, the menu moves out to the screen's edge (16dp margin) instead of hanging off the
+    // centred group, which left it near the middle on phones wider than 360dp (owner, 2026-11-30).
+    val winW = LocalWindowInfo.current.containerSize.width
+    val margin = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() } // + the ×'s own 4dp inset = 16dp
+    var toEdge by remember { mutableIntStateOf(0) }
+    val shift by animateFloatAsState(if (open) toEdge.toFloat() else 0f, motion.defaultSpatialSpec(), label = "fabEdge")
     Box(
-        Modifier.layout { m, _ ->
+        Modifier.onGloballyPositioned { toEdge = (winW - it.boundsInRoot().right.roundToInt() - margin).coerceAtLeast(0) }
+            .layout { m, _ ->
             val p = m.measure(Constraints())
             val s = slot.roundToPx()
             // Bottom-right of the menu (where its button sits) lines up with the slot's bottom-right,
             // centred vertically on the 64dp bar.
             // FloatingActionButtonMenu pads its button by 16dp at the end and bottom; cancel that.
             val extra = (side.roundToPx() - s) / 2 + 16.dp.roundToPx()
-            layout(s, s) { p.place(s - p.width + extra, s - p.height + extra) }
+            layout(s, s) { p.place(s - p.width + extra + shift.roundToInt(), s - p.height + extra) }
         },
     ) {
         FloatingActionButtonMenu(

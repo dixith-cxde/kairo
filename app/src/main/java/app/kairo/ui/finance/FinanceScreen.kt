@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.FitText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +38,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -124,12 +129,19 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 168.dp)) {
                 item(key = "head") {
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(monthName, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
-                        Text("${month.year}", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp).weight(1f))
-                        IconButton(onClick = onReports, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_bar_chart), "Reports", tint = c.onSurfaceVariant) }
+                        // "September" + three buttons must fit 360dp: the month shrinks a step rather than wrap.
+                        FitText(monthName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
+                        Text("${month.year}", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp))
+                        Spacer(Modifier.weight(1f))
+                        // ‹ › sit by the month they change, left of Reports (owner, 2026-11-30).
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { monthOff-- }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous month", tint = c.onSurface) }
+                            IconButton(onClick = { if (monthOff < 0) monthOff++ }, enabled = monthOff < 0, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next month") }
+                            IconButton(onClick = onReports, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_bar_chart), "Reports", tint = c.onSurfaceVariant) }
+                        }
                     }
                 }
-                item(key = "views") { Views(accountsView, { accountsView = it }, { monthOff-- }, { if (monthOff < 0) monthOff++ }) }
+                item(key = "views") { Views(accountsView) { accountsView = it } }
                 if (accountsView) {
                     item(key = "total") { TotalCard(balances, prefs.finExcluded) }
                     val rows = balances.chunked(2)
@@ -190,28 +202,26 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
     }
 }
 
-/** Activity | Accounts (connected toggle buttons with icons), then ‹ › for the month. */
+/** Activity | Accounts: a full-width connected pair, the two tabs of Finance. */
 @Composable
-private fun Views(accounts: Boolean, onPick: (Boolean) -> Unit, onPrev: () -> Unit, onNext: () -> Unit) {
+private fun Views(accounts: Boolean, onPick: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
     val k = KairoTheme.colors
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
             listOf(false to ("Activity" to R.drawable.ic_receipt_long), true to ("Accounts" to R.drawable.ic_account_balance_wallet)).forEachIndexed { i, (v, lt) ->
                 ToggleButton(
                     checked = accounts == v, onCheckedChange = { onPick(v) },
                     shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
                     colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
                     contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.weight(1f).height(40.dp),
+                    modifier = Modifier.weight(1f).height(48.dp).semantics { role = Role.Tab },
                 ) {
                     Icon(painterResource(lt.second), null, Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text(lt.first, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                    FitText(lt.first, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
-        IconButton(onClick = onPrev, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous month", tint = c.onSurface) }
-        IconButton(onClick = onNext, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next month", tint = c.onSurface) }
     }
 }

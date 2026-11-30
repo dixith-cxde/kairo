@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.FitText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +74,7 @@ internal fun ShowGroup(income: Boolean, onPick: (Boolean) -> Unit) {
                 shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
                 colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
                 modifier = Modifier.weight(1f).height(44.dp),
-            ) { Text(t, style = MaterialTheme.typography.labelLarge) }
+            ) { FitText(t, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -91,7 +93,7 @@ internal fun ChipCard(title: String, i: Int, n: Int, content: @Composable () -> 
 internal fun Pick(label: String, on: Boolean, dot: Color? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     FilterChip(
-        selected = on, onClick = onClick, label = { Text(label) },
+        selected = on, onClick = onClick, label = { FitText(label) },
         leadingIcon = dot?.let { { Box(Modifier.size(8.dp).background(it, CircleShape)) } },
         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.secondaryContainer, selectedLabelColor = c.onSecondaryContainer),
     )

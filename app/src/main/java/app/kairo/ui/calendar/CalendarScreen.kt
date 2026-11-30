@@ -107,7 +107,7 @@ fun CalendarScreen(
     val nowMin = LocalTime.now().toSecondOfDay() / 60
     val next = if (day == today) dE.mapNotNull { e -> span(e, day)?.let { e to it.first } }.filter { it.second > nowMin }.minByOrNull { it.second } else null
     val label = when (day) { today -> "Today"; today.plusDays(1) -> "Tomorrow"; today.minusDays(1) -> "Yesterday"; else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) }
-    val big = if (dE.isNotEmpty()) "${dE.size} event" + (if (dE.size == 1) "" else "s") else if (open > 0) "No events" else "Free day"
+    val big = if (dE.isNotEmpty()) "${dE.size} event" + (if (dE.size == 1) "" else "s") else if (open > 0) "No events" else "" // a free day shows just the day; the empty state below says it (owner, 2026-11-30)
     val chips = listOfNotNull(
         if (dT.isNotEmpty()) R.drawable.ic_task_alt to ("$open task" + (if (open == 1) "" else "s") + (if (dT.size > open) " · ${dT.size - open} done" else "")) else null,
         if (busy > 0) R.drawable.ic_hourglass_bottom to (hoursMinutes(busy) + " booked") else null,

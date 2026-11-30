@@ -31,6 +31,8 @@ data class FocusSessionEntity(
     val taskId: Long? = null,
     val startedAt: Long,
     val minutes: Int,
+    /** v13: the habit this session counted for (a Time habit gets the minutes, a Yes habit is done). */
+    @androidx.room.ColumnInfo(defaultValue = "NULL") val habitId: Long? = null,
 )
 
 @Dao
@@ -38,6 +40,9 @@ interface FocusDao {
     @Insert suspend fun insert(s: FocusSessionEntity)
     @Query("SELECT COALESCE(SUM(minutes), 0) FROM focus_sessions WHERE startedAt >= :since")
     fun minutesSince(since: Long): Flow<Int>
+    /** All focus time spent on one habit (the habit page shows it). */
+    @Query("SELECT COALESCE(SUM(minutes), 0) FROM focus_sessions WHERE habitId = :habitId")
+    fun minutesForHabit(habitId: Long): Flow<Int>
 }
 
 enum class Phase { Idle, Focus, Break }
@@ -52,6 +57,8 @@ data class FocusState(
     val focusMin: Int = 25,
     val breakMin: Int = 5,
     val taskId: Long? = null,
+    /** A focus session can count for a task or a habit (owner, 2026-11-30), not both. */
+    val habitId: Long? = null,
 ) {
     val phaseMs get() = (if (phase == Phase.Break) breakMin else focusMin) * 60_000L
     fun leftMs(now: Long = System.currentTimeMillis()) = when {
@@ -72,12 +79,12 @@ class FocusController(private val app: KairoApplication) {
     val state: StateFlow<FocusState> = _state.asStateFlow()
     private var phaseStartedAt = prefs.getLong("phaseStartedAt", 0)
 
-    fun start(taskId: Long? = _state.value.taskId) {
+    fun start(taskId: Long? = _state.value.taskId, habitId: Long? = _state.value.habitId) {
         val s = _state.value
         val phase = if (s.phase == Phase.Idle) Phase.Focus else s.phase
         val ms = if (s.phase == Phase.Idle || s.remainingMs == 0L) (if (phase == Phase.Break) s.breakMin else s.focusMin) * 60_000L else s.remainingMs
         phaseStartedAt = System.currentTimeMillis()
-        set(s.copy(phase = phase, running = true, endAt = System.currentTimeMillis() + ms, remainingMs = 0, taskId = taskId))
+        set(s.copy(phase = phase, running = true, endAt = System.currentTimeMillis() + ms, remainingMs = 0, taskId = taskId, habitId = if (taskId != null) null else habitId))
     }
 
     fun pause() {
@@ -86,14 +93,15 @@ class FocusController(private val app: KairoApplication) {
         set(s.copy(running = false, remainingMs = s.leftMs()))
     }
 
-    fun stop() = set(FocusState(sessions = _state.value.sessions, focusMin = _state.value.focusMin, breakMin = _state.value.breakMin, taskId = _state.value.taskId))
+    fun stop() = set(FocusState(sessions = _state.value.sessions, focusMin = _state.value.focusMin, breakMin = _state.value.breakMin, taskId = _state.value.taskId, habitId = _state.value.habitId))
 
     fun addFive() {
         val s = _state.value
         if (s.running) set(s.copy(endAt = s.endAt + 5 * 60_000)) else if (s.phase != Phase.Idle) set(s.copy(remainingMs = s.remainingMs + 5 * 60_000))
     }
 
-    fun setTask(id: Long?) = set(_state.value.copy(taskId = id))
+    fun setTask(id: Long?) = set(_state.value.copy(taskId = id, habitId = null))
+    fun setHabit(id: Long?) = set(_state.value.copy(habitId = id, taskId = null))
     /**
      * New timing. While paused, the current phase restarts with the new length (that's what
      * "change the timer" means when you tap the clock); while running it applies from the next phase.
@@ -109,8 +117,10 @@ class FocusController(private val app: KairoApplication) {
         if (s.phase == Phase.Idle) return
         if (s.running && s.endAt > System.currentTimeMillis() + 1000) return // not actually done
         if (s.phase == Phase.Focus) {
+            val minutes = (s.phaseMs / 60_000).toInt()
             app.appScope.launch {
-                app.database.focus().insert(FocusSessionEntity(taskId = s.taskId, startedAt = phaseStartedAt.takeIf { it > 0 } ?: (s.endAt - s.phaseMs), minutes = (s.phaseMs / 60_000).toInt()))
+                app.database.focus().insert(FocusSessionEntity(taskId = s.taskId, habitId = s.habitId, startedAt = phaseStartedAt.takeIf { it > 0 } ?: (s.endAt - s.phaseMs), minutes = minutes))
+                s.habitId?.let { app.habits.addFocus(it, minutes) }
             }
             if (s.session >= s.sessions) { notifyDone("All ${s.sessions} sessions done", "Nice work."); stop(); return }
             notifyDone("Focus session ${s.session} done", "Time for a ${s.breakMin}-minute break")
@@ -129,7 +139,7 @@ class FocusController(private val app: KairoApplication) {
         prefs.edit()
             .putString("phase", s.phase.name).putBoolean("running", s.running).putLong("endAt", s.endAt)
             .putLong("remainingMs", s.remainingMs).putInt("session", s.session).putInt("sessions", s.sessions)
-            .putInt("focusMin", s.focusMin).putInt("breakMin", s.breakMin).putLong("taskId", s.taskId ?: -1)
+            .putInt("focusMin", s.focusMin).putInt("breakMin", s.breakMin).putLong("taskId", s.taskId ?: -1).putLong("habitId", s.habitId ?: -1)
             .putLong("phaseStartedAt", phaseStartedAt)
             .apply()
         app.appScope.launch { runCatching { updateTimerWidget(app) } }
@@ -151,6 +161,7 @@ class FocusController(private val app: KairoApplication) {
         session = prefs.getInt("session", 1), sessions = prefs.getInt("sessions", 4),
         focusMin = prefs.getInt("focusMin", 25), breakMin = prefs.getInt("breakMin", 5),
         taskId = prefs.getLong("taskId", -1).takeIf { it >= 0 },
+        habitId = prefs.getLong("habitId", -1).takeIf { it >= 0 },
     )
 
     private fun alarmIntent() = PendingIntent.getBroadcast(

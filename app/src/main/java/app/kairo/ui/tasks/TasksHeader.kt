@@ -2,6 +2,8 @@
 
 package app.kairo.ui.tasks
 
+import app.kairo.ui.common.FitText
+
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.Animatable
@@ -83,7 +85,7 @@ internal fun ViewGroup(view: TaskView, onPick: (TaskView) -> Unit) {
                 ),
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 modifier = Modifier.weight(v.name.length + 2f).height(40.dp).semantics { role = Role.RadioButton },
-            ) { Text(v.name, maxLines = 1, style = MaterialTheme.typography.labelLarge) }
+            ) { FitText(v.name, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -169,7 +171,7 @@ internal fun ListRow(lists: List<TaskList>, picked: Long?, onPick: (Long?) -> Un
                     else -> Box(Modifier.size(12.dp).background(k.accent(l.color), l.shape.polygon.toShape()))
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(l?.name ?: "Inbox", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                FitText(l?.name ?: "Inbox", style = MaterialTheme.typography.labelLarge)
             }
         }
         if (picked != null) item(key = "clear") {

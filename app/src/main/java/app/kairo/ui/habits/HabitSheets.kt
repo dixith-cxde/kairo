@@ -2,6 +2,10 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.rememberKeyboardCloser
+
+import app.kairo.ui.common.FitText
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +52,8 @@ private fun Drawer(title: String, onDismiss: () -> Unit, action: String, danger:
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val c = MaterialTheme.colorScheme
-    fun close(then: () -> Unit = {}) = scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
+    val closeKeyboard = rememberKeyboardCloser()
+    fun close(then: () -> Unit = {}) = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = KairoTheme.colors.bg) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp))
@@ -101,7 +106,7 @@ fun PauseSheet(onDismiss: () -> Unit, onPause: (Int?) -> Unit) {
                     shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() },
                     modifier = Modifier.weight(if (i == 3) 1.6f else 1f),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
-                ) { Text(label, maxLines = 1, style = MaterialTheme.typography.labelLarge) }
+                ) { FitText(label, style = MaterialTheme.typography.labelLarge) }
             }
         }
     }

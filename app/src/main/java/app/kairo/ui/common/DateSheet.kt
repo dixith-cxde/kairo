@@ -116,7 +116,8 @@ fun DateSheet(
     val picked = date?.let(LocalDate::parse)
     val pickedTime = time?.let(LocalTime::parse)
 
-    fun close(after: () -> Unit) = scope.launch { sheet.hide() }.invokeOnCompletion { after() }
+    val closeKeyboard = rememberKeyboardCloser()
+    fun close(after: () -> Unit) = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { after() }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
@@ -135,7 +136,7 @@ fun DateSheet(
                     ) {
                         Icon(painterResource(if (mode) R.drawable.ic_timelapse else R.drawable.ic_event), null, Modifier.size(18.dp))
                         Spacer(Modifier.size(6.dp))
-                        Text(label)
+                        FitText(label)
                     }
                 }
             }
