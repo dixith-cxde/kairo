@@ -142,16 +142,9 @@ fun DateSheet(
             }
 
             AnimatedContent(durationMode, label = "mode") { dur ->
-                if (!dur) {
-                    // Four big quick picks.
-                    val nextMon = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuickPick(R.drawable.ic_wb_sunny, "Today", picked == today, Modifier.weight(1f)) { date = today.toString() }
-                        QuickPick(R.drawable.ic_wb_twilight, "Tomorrow", picked == today.plusDays(1), Modifier.weight(1f)) { date = today.plusDays(1).toString() }
-                        QuickPick(R.drawable.ic_next_week, "Next Mon", picked == nextMon, Modifier.weight(1f)) { date = nextMon.toString() }
-                        QuickPick(R.drawable.ic_event_busy, "No date", picked == null, Modifier.weight(1f)) { date = null; time = null }
-                    }
-                } else {
+                // Date mode: just the calendar below (Today / Tomorrow / Next Mon removed, owner
+                // 2026-11-30; "No date" moved into the calendar's header).
+                if (!dur) Spacer(Modifier.height(0.dp)) else {
                     // Duration: "from now" picks that set both date and time.
                     val now = LocalDateTime.now().withSecond(0).withNano(0)
                     val opts = listOf(
@@ -176,12 +169,19 @@ fun DateSheet(
             Column(Modifier.clip(RoundedCornerShape(28.dp)).background(k.item).padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
                 Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(ym.format(DateTimeFormatter.ofPattern("MMMM yyyy")), style = MaterialTheme.typography.titleMediumEmphasized,
-                        modifier = Modifier.weight(1f).padding(start = 12.dp))
+                        modifier = Modifier.padding(start = 12.dp))
                     IconButton(onClick = { month = ym.minusMonths(1).toString() }, shapes = IconButtonDefaults.shapes()) {
                         Icon(painterResource(R.drawable.ic_chevron_left), "Previous month")
                     }
                     IconButton(onClick = { month = ym.plusMonths(1).toString() }, shapes = IconButtonDefaults.shapes()) {
                         Icon(painterResource(R.drawable.ic_chevron_right), "Next month")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    androidx.compose.material3.ToggleButton(
+                        checked = picked == null, onCheckedChange = { date = null; time = null },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), modifier = Modifier.height(36.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_event_busy), null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); FitText("No date")
                     }
                 }
                 val motion = MaterialTheme.motionScheme
@@ -196,7 +196,8 @@ fun DateSheet(
                 ) { m -> DayGrid(m, picked, today, taskDays) { date = it.toString() } }
             }
 
-            // Time / Reminder rows (segmented list).
+            // Time / Reminder rows: one segmented group (2dp gaps, not the drawer's 14dp).
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             SegmentedListItem(
                 onClick = { editingTime = !editingTime },
                 shapes = ListItemDefaults.segmentedShapes(0, 2),
@@ -215,18 +216,15 @@ fun DateSheet(
                 val init = pickedTime ?: LocalTime.of(9, 0)
                 var th by remember { mutableStateOf(init.hour) }
                 var tm by remember { mutableStateOf(init.minute) }
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(k.item).padding(12.dp),
+                // Turning the dial sets the time straight away (no "Set time" step); "No time" clears it.
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(k.item).padding(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    ExpressiveTimePicker(th, tm, { h, m -> th = h; tm = m }, is24 = android.text.format.DateFormat.is24HourFormat(ctx))
-                    Row {
-                        TextButton(onClick = { time = null; editingTime = false }, shapes = ButtonDefaults.shapes()) { Text("No time") }
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = {
-                            time = LocalTime.of(th, tm).toString()
-                            if (date == null) date = today.toString()
-                            editingTime = false
-                        }, shapes = ButtonDefaults.shapes()) { Text("Set time") }
-                    }
+                    ExpressiveTimePicker(th, tm, { h, m ->
+                        th = h; tm = m
+                        time = LocalTime.of(h, m).toString()
+                        if (date == null) date = today.toString()
+                    }, is24 = android.text.format.DateFormat.is24HourFormat(ctx))
+                    TextButton(onClick = { time = null; editingTime = false }, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.Start)) { Text("No time") }
                 }
             }
             SegmentedListItem(
@@ -237,6 +235,7 @@ fun DateSheet(
                 supportingContent = { Text(if (pickedTime != null) "At the due time" else "At 9:00 AM on the day") },
                 trailingContent = { Switch(reminder, onCheckedChange = { reminder = it }) },
             ) { Text("Reminder") }
+            }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { close { onDone(DateChoice(null, null, false)) } }, shapes = ButtonDefaults.shapes()) { Text("Clear") }

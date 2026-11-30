@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -195,7 +196,14 @@ internal fun TxRowV2(
             val meta = if (tx.kind == TxKind.Transfer) listOfNotNull(if (signed < 0) account?.name else other?.name, if (signed < 0) other?.name else account?.name).joinToString(" → ")
                 else listOfNotNull(cat?.name, account?.name).joinToString(" · ")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Category and account as small chips: the category in its colour, the account in grey.
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)) {
+                    if (tx.kind == TxKind.Transfer) MiniChip(meta, c.secondaryContainer, c.onSecondaryContainer)
+                    else {
+                        cat?.let { MiniChip(it.name, color.copy(alpha = 0.22f).compositeOver(k.item), color) }
+                        account?.let { MiniChip(it.name, k.chip, c.onSurfaceVariant) }
+                    }
+                }
                 val time = tx.time?.format(TxTime)
                 val tags = tx.tags.split(' ').filter { it.isNotBlank() }.joinToString(" ") { if (it.startsWith("#")) it else "#$it" }
                 if (time != null || tags.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -209,7 +217,7 @@ internal fun TxRowV2(
             }
         },
         trailingContent = {
-            Text(Money.format(signed, sign = true), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+            Text(Money.format(signed, sign = true), style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                 color = if (tx.kind == TxKind.Income) k.chartGreen else c.onSurface, maxLines = 1)
         },
     ) {
@@ -219,6 +227,13 @@ internal fun TxRowV2(
 }
 
 private val TxTime = DateTimeFormatter.ofPattern("h:mm a")
+
+/** A small label chip inside a row (category, account). */
+@Composable
+private fun MiniChip(text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {
+    Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.widthIn(max = 140.dp).background(bg, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+}
 
 /** Canvas .fic: a 40dp circle tinted 22% with the colour, icon filled in the colour. */
 @Composable

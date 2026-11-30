@@ -8,31 +8,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 
 /**
- * The row being swiped right now (one at a time, app-wide) and how far it has moved. Rows close
- * above and below read this and get pulled along a little, then spring back: the M3 Expressive
- * "surrounding elements react" motion, as in Android 16's notification stack. Neighbours are found
- * by position on screen, so every list gets it without passing indexes around.
+ * The row being swiped right now (one at a time, app-wide) and how far it has moved. Rows of the
+ * same group (the segmented rows touching it, 3dp apart; a section header breaks the group) get
+ * pulled along and spring back with it: the M3 Expressive "surrounding elements react" motion.
+ * They only follow while the swiped row is within the first 35% of its width, both ways and on the
+ * way back (owner, 2026-11-30); past that they let go and settle.
  */
 @Stable
 internal object SwipeField {
+    /** Every swipeable row on screen and where it is (plain map: positions change on every scroll). */
+    val rows = HashMap<Any, Rect>()
     var active by mutableStateOf<Any?>(null)
-    var bounds by mutableStateOf(Rect.Zero)
+    /** Rows of the active row's group → how many rows away they are (1 = right next to it). */
+    var ranks by mutableStateOf<Map<Any, Int>>(emptyMap())
     var offset by mutableFloatStateOf(0f)
+    var width = 1f
 
-    /** How much of the active row's travel a row at [mine] follows: 0.14 next to it, 0.05 one further. */
-    fun pull(me: Any, mine: Rect, gapPx: Float): Float {
-        val a = bounds
-        if (active == null || active === me || offset == 0f || mine == Rect.Zero) return 0f
-        if (mine.right < a.left + 1f || mine.left > a.right - 1f) return 0f // another tab / column
-        val gap = when {
-            mine.top >= a.bottom - 1f -> mine.top - a.bottom
-            mine.bottom <= a.top + 1f -> a.top - mine.bottom
-            else -> return 0f
+    fun start(me: Any, joinPx: Float) {
+        val a = rows[me] ?: return
+        width = a.width.coerceAtLeast(1f)
+        val found = HashMap<Any, Int>()
+        // Walk up and down the chain of touching rows (same column).
+        for (dir in listOf(-1, 1)) {
+            var edge = a; var rank = 1
+            while (rank <= 3) {
+                val next = rows.entries.firstOrNull { (k, r) ->
+                    k !== me && k !in found && r.left < edge.right && r.right > edge.left &&
+                        (if (dir > 0) r.top - edge.bottom else edge.top - r.bottom) in -1f..joinPx
+                } ?: break
+                found[next.key] = rank; edge = next.value; rank++
+            }
         }
-        return when {
-            gap <= gapPx -> 0.14f
-            gap <= gapPx * 2 + a.height -> 0.05f
-            else -> 0f
-        } * offset
+        ranks = found; active = me
+    }
+
+    fun end(me: Any) { if (active === me) { offset = 0f; active = null; ranks = emptyMap() } }
+
+    /** How far a row follows: 22% next to the swiped row, 9% one further, 3% after that; within 35%. */
+    fun pull(me: Any): Float {
+        val r = ranks[me] ?: return 0f
+        val o = offset
+        if (kotlin.math.abs(o) > width * 0.35f) return 0f
+        return o * when (r) { 1 -> 0.22f; 2 -> 0.09f; else -> 0.03f }
     }
 }

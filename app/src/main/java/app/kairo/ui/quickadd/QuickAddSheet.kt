@@ -39,6 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -237,8 +240,17 @@ fun QuickAddSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = { listMenu = true }) {
-                    Icon(painterResource(R.drawable.ic_drive_file_move), contentDescription = "Choose list")
+                // Says where the task goes ("No list" = Inbox); tap to pick a list.
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { listMenu = true }, shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(40.dp),
+                ) {
+                    val l = list
+                    if (l == null) Icon(painterResource(R.drawable.ic_inbox), null, Modifier.size(18.dp))
+                    else Box(Modifier.size(12.dp).background(KairoTheme.colors.accent(l.color), l.shape.polygon.toShape()))
+                    Spacer(Modifier.width(8.dp))
+                    FitText(l?.name ?: "No list", Modifier.widthIn(max = 160.dp), style = MaterialTheme.typography.labelLarge)
+                    Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.padding(start = 4.dp).size(18.dp))
                 }
                 ListPickerMenu(listMenu, lists, list?.id, onDismiss = { listMenu = false }) { pickedList = it }
             }

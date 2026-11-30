@@ -134,7 +134,7 @@ internal fun Hero(title: String, next: String, done: Int, total: Int, modifier: 
 
 /**
  * List filter (canvas .lcg, owner option A): Inbox and every list in one scrolling connected row.
- * One tap picks a list (secondaryContainer pill with a check); tap again, or ✕, shows all lists.
+ * One tap picks a list (secondaryContainer pill with a check); tap it again to show all lists (no ✕, owner 2026-11-30).
  */
 @Composable
 internal fun ListRow(lists: List<TaskList>, picked: Long?, onPick: (Long?) -> Unit) {
@@ -173,12 +173,6 @@ internal fun ListRow(lists: List<TaskList>, picked: Long?, onPick: (Long?) -> Un
                 Spacer(Modifier.width(8.dp))
                 FitText(l?.name ?: "Inbox", style = MaterialTheme.typography.labelLarge)
             }
-        }
-        if (picked != null) item(key = "clear") {
-            IconButton(
-                onClick = { onPick(null) }, shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.padding(start = 6.dp).size(40.dp).border(1.dp, c.outlineVariant, CircleShape),
-            ) { Icon(painterResource(R.drawable.ic_close), "Clear list filter", Modifier.size(18.dp)) }
         }
     }
 }

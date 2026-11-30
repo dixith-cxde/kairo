@@ -34,6 +34,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,37 +59,40 @@ import java.util.Locale
 
 /** Canvas .chd: "November 2026" (month large, year small) and Go to today on the right. */
 @Composable
-internal fun CalHeader(title: String, year: Int, onToday: (() -> Unit)?) {
+internal fun CalHeader(title: String, year: Int, unit: String, onToday: (() -> Unit)?, onPrev: () -> Unit, onNext: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
-        Text("$year", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp).weight(1f))
-        IconButton(onClick = { onToday?.invoke() }, enabled = onToday != null, shapes = IconButtonDefaults.shapes()) {
-            Icon(painterResource(R.drawable.ic_today), "Go to today", tint = c.onSurfaceVariant.copy(alpha = if (onToday != null) 1f else 0.38f))
+        FitText(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
+        Text("$year", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp))
+        Spacer(Modifier.weight(1f))
+        // ‹ › by the month they change (as in Finance), then Today.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onPrev, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous $unit", tint = c.onSurface) }
+            IconButton(onClick = onNext, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next $unit", tint = c.onSurface) }
+            IconButton(onClick = { onToday?.invoke() }, enabled = onToday != null, shapes = IconButtonDefaults.shapes()) {
+                Icon(painterResource(R.drawable.ic_today), "Go to today", tint = c.onSurfaceVariant.copy(alpha = if (onToday != null) 1f else 0.38f))
+            }
         }
     }
 }
 
-/** Canvas .crow: Month / Week / Day (real connected toggle buttons), then ‹ ›. */
+/** Canvas .crow: Month / Week / Day, real connected toggle buttons across the full width. */
 @Composable
-internal fun ViewRow(view: CalView, onPick: (CalView) -> Unit, onPrev: () -> Unit, onNext: () -> Unit) {
+internal fun ViewRow(view: CalView, onPick: (CalView) -> Unit) {
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
             CalView.entries.forEachIndexed { i, v ->
                 ToggleButton(
                     checked = v == view, onCheckedChange = { onPick(v) },
                     shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); 2 -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() },
-                    colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
+                    colors = ToggleButtonDefaults.colors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
                     contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.weight(1f).height(40.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                 ) { FitText(v.name, style = MaterialTheme.typography.labelLarge) }
             }
         }
-        val unit = view.name.lowercase()
-        IconButton(onClick = onPrev, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous $unit", tint = c.onSurface) }
-        IconButton(onClick = onNext, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next $unit", tint = c.onSurface) }
     }
 }
 

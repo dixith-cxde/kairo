@@ -23,8 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.setValue
@@ -62,17 +62,17 @@ fun ExpressiveSwipe(
     fun offset() = runCatching { state.requireOffset() }.getOrDefault(0f)
     // Neighbours: tell the field while this row moves; follow (springy) when another one does.
     val me = remember { Any() }
-    val mine = remember { arrayOf(Rect.Zero) }
+    val join = with(density) { 6.dp.toPx() }
+    DisposableEffect(me) { onDispose { SwipeField.rows.remove(me); SwipeField.end(me) } }
     LaunchedEffect(state) {
         snapshotFlow { offset() }.collect { o ->
-            if (o != 0f) { if (SwipeField.active !== me) { SwipeField.bounds = mine[0]; SwipeField.active = me }; SwipeField.offset = o }
-            else if (SwipeField.active === me) { SwipeField.offset = 0f; SwipeField.active = null }
+            if (o != 0f) { if (SwipeField.active !== me) SwipeField.start(me, join); SwipeField.offset = o }
+            else SwipeField.end(me)
         }
     }
-    val near = with(density) { 12.dp.toPx() }
-    val follow by animateFloatAsState(SwipeField.pull(me, mine[0], near), motion.fastSpatialSpec(), label = "swipeNeighbour")
+    val follow by animateFloatAsState(SwipeField.pull(me), motion.fastSpatialSpec(), label = "swipeNeighbour")
     SwipeToDismissBox(
-        modifier = Modifier.onGloballyPositioned { mine[0] = it.boundsInWindow() }.graphicsLayer { translationX = follow },
+        modifier = Modifier.onGloballyPositioned { SwipeField.rows[me] = it.boundsInWindow() }.graphicsLayer { translationX = follow },
         state = state,
         enableDismissFromStartToEnd = enabled && rightEnabled,
         enableDismissFromEndToStart = enabled,

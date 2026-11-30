@@ -133,16 +133,14 @@ fun CalendarScreen(
     }
     val list = rememberLazyListState()
     val density = LocalDensity.current
-    // Week and Day open on the hours, an hour before now (canvas calScroll).
-    LaunchedEffect(view) {
-        if (view != CalView.Month) list.scrollToItem(6, with(density) { (HourHeight * (maxOf(0, LocalTime.now().hour - 1)).toFloat()).roundToPx() })
-    }
+    // Switching Month / Week / Day starts at the top (owner, 2026-11-30: it used to jump to the hours).
+    LaunchedEffect(view) { list.scrollToItem(0) }
     Column(Modifier.fillMaxSize().background(k.bg)) {
         TabSearchBar("Search in calendar", onSearch = onSearch, onVoice = onVoice, onMenu = onMenu, onAccount = onAccount)
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 168.dp)) {
             item(key = "banner") { if (!granted && !later) CalAccessBanner(onAllow = { ask.launch(Manifest.permission.READ_CALENDAR) }, onLater = { later = true }) }
-            item(key = "head") { CalHeader(title, day.year, onToday = if (day != today) ({ picked = today.toEpochDay() }) else null) }
-            item(key = "row") { ViewRow(view, onPick = { viewName = it.name }, onPrev = { go(-1) }, onNext = { go(1) }) }
+            item(key = "head") { CalHeader(title, day.year, view.name.lowercase(), onToday = if (day != today) ({ picked = today.toEpochDay() }) else null, onPrev = { go(-1) }, onNext = { go(1) }) }
+            item(key = "row") { ViewRow(view, onPick = { viewName = it.name }) }
             item(key = "top") {
                 when (view) {
                     CalView.Month -> androidx.compose.foundation.layout.Box(swipe) {

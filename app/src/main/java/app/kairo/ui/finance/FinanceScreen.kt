@@ -213,7 +213,7 @@ private fun Views(accounts: Boolean, onPick: (Boolean) -> Unit) {
                 ToggleButton(
                     checked = accounts == v, onCheckedChange = { onPick(v) },
                     shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                    colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
+                    colors = ToggleButtonDefaults.colors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
                     contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier.weight(1f).height(48.dp).semantics { role = Role.Tab },
                 ) {
