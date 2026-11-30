@@ -136,7 +136,7 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                         // ‹ › sit by the month they change, left of Reports (owner, 2026-11-30).
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { monthOff-- }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous month", tint = c.onSurface) }
-                            IconButton(onClick = { if (monthOff < 0) monthOff++ }, enabled = monthOff < 0, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next month") }
+                            IconButton(onClick = { monthOff++ }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next month", tint = c.onSurface) }
                             IconButton(onClick = onReports, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_bar_chart), "Reports", tint = c.onSurfaceVariant) }
                         }
                     }

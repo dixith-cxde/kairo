@@ -183,7 +183,7 @@ suspend fun updateAllWidgets(context: Context, tasks: Boolean = true, money: Boo
     if (theme) {
         QuickAddWidget().redraw(context, QuickAddWidgetReceiver::class.java)
         ActionsWidget().redraw(context, ActionsWidgetReceiver::class.java)
-        TimerWidget().redraw(context, TimerWidgetReceiver::class.java)
+        updateTimerWidget(context)
     }
 }
 
@@ -630,7 +630,6 @@ class NextUpWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppW
 class StreakWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StreakWidget() }
 class StatsWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StatsWidget() }
 class ActionsWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ActionsWidget() }
-class TimerWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TimerWidget() }
 
 /**
  * Picker previews from real content (Android 15+). The system rate-limits these calls, so each
@@ -647,7 +646,6 @@ suspend fun publishWidgetPreviews(context: Context) {
     listOf(
         TodayWidgetReceiver::class, ProgressWidgetReceiver::class, MoneyWidgetReceiver::class, QuickAddWidgetReceiver::class,
         NextUpWidgetReceiver::class, StreakWidgetReceiver::class, StatsWidgetReceiver::class, ActionsWidgetReceiver::class,
-        TimerWidgetReceiver::class,
     ).forEach { r ->
         val key = "preview-${r.simpleName}"
         if (prefs.getLong(key, -1) == version) return@forEach

@@ -32,7 +32,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.layout.imePadding
+import app.kairo.ui.common.imeSpace
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,7 +122,7 @@ fun HabitPage(id: Long, onBack: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(k.bg)) {
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 168.dp)) {
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imeSpace(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 168.dp)) {
             item(key = "top") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back", tint = c.onSurface) }

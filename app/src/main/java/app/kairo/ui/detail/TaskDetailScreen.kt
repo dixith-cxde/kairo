@@ -51,7 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.imePadding
+import app.kairo.ui.common.imeSpace
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,7 +125,7 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
                 Modifier
                     .fillMaxSize()
                     // The keyboard pushes the page up, so the field you type in (notes…) stays in view.
-                    .imePadding()
+                    .imeSpace()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
@@ -141,7 +141,7 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
 
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                     Checkbox(checked = t.done, onCheckedChange = {
-                        if (it) haptic.performHapticFeedback(HapticFeedbackType.ToggleOn) // rule 9
+                        haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff) // check / uncheck
                         vm.toggleDone()
                     })
                     BasicTextField(
@@ -171,7 +171,7 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
 
                 Spacer(Modifier.height(20.dp))
                 val rows = 5
-                DetailRow(0, rows, R.drawable.ic_event, "Date", t.due?.format(DateFmt) ?: "No date") { pickDate = true }
+                DetailRow(0, rows, R.drawable.ic_event, "Date", t.due?.format(DateFmt) ?: "Not set · tap to add") { pickDate = true }
                 Gap()
                 DetailRow(1, rows, R.drawable.ic_schedule, "Time", t.time?.format(TimeFmt) ?: "No time") { pickTime = true }
                 Gap()
@@ -182,11 +182,23 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
                     trailing = { Switch(checked = t.reminder, onCheckedChange = { on -> if (on) askNotifications(); vm.edit { it.copy(reminder = on) } }) },
                 ) { if (!t.reminder) askNotifications(); vm.edit { it.copy(reminder = !it.reminder) } }
                 Gap()
-                DetailRow(
-                    4, rows,
-                    if (t.priority == Priority.High) R.drawable.ic_flag_filled else R.drawable.ic_flag,
-                    "Priority", if (t.priority == Priority.None) "None" else t.priority.name,
-                ) { vm.edit { it.copy(priority = Priority.entries[(it.priority.ordinal + 1) % Priority.entries.size]) } }
+                // Priority: a grouped dropdown (owner, 2026-11-30), not tap-to-cycle.
+                Box {
+                    var prioMenu by remember { mutableStateOf(false) }
+                    DetailRow(4, rows, if (t.priority == Priority.High) R.drawable.ic_flag_filled else R.drawable.ic_flag,
+                        "Priority", if (t.priority == Priority.None) "None" else t.priority.name,
+                        trailing = { Icon(painterResource(R.drawable.ic_expand_more), null) }) { prioMenu = true }
+                    androidx.compose.material3.DropdownMenuPopup(expanded = prioMenu, onDismissRequest = { prioMenu = false }, modifier = Modifier.align(Alignment.TopEnd)) {
+                        androidx.compose.material3.DropdownMenuGroup(shapes = androidx.compose.material3.MenuDefaults.groupShape(0, 1)) {
+                            Priority.entries.reversed().forEach { p ->
+                                androidx.compose.material3.SelectableDropdownMenuItem(
+                                    selected = t.priority == p, onClick = { vm.edit { it.copy(priority = p) }; prioMenu = false },
+                                    text = { Text(if (p == Priority.None) "None" else p.name) }, shapes = androidx.compose.material3.MenuDefaults.itemShapes(),
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Text(
                     "Notes", style = MaterialTheme.typography.titleSmallEmphasized, color = c.primary,

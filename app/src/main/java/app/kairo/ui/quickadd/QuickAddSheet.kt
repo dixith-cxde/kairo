@@ -286,7 +286,7 @@ private val DayFmt = DateTimeFormatter.ofPattern("EEE, d MMM")
 private val TimeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 
 private fun describe(due: LocalDate?, time: java.time.LocalTime?): String {
-    if (due == null) return "No date"
+    if (due == null) return "Add date"
     val today = LocalDate.now()
     val day = when (due) {
         today -> "Today"

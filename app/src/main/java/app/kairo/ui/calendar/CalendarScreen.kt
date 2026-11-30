@@ -124,7 +124,11 @@ fun CalendarScreen(
     val allDay = dE.filter { span(it, day) == null }.map { e -> Block("e${e.eventId}${e.start}", e.title, "All day", 0, 0, c.tertiaryContainer, c.onTertiaryContainer, null, e, false) } +
         dT.filter { it.time == null }.map { t -> val (bg, fg) = taskColors(t); Block("t${t.id}", t.title, "", 0, 0, bg, fg, t, null, t.done) }
     val openBlock: (Block) -> Unit = { b -> b.task?.let(onOpenTask) ?: b.event?.let(onOpenEvent) }
-    val toggle: (Task) -> Unit = { t -> scope.launch { repo.setDone(t, !t.done) } }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val toggle: (Task) -> Unit = { t ->
+        haptic.performHapticFeedback(if (!t.done) androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn else androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOff)
+        scope.launch { repo.setDone(t, !t.done) }
+    }
 
     val title = when (view) {
         CalView.Day -> "${day.dayOfMonth} " + day.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())

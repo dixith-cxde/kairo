@@ -179,11 +179,12 @@ fun DateSheet(
                         Icon(painterResource(R.drawable.ic_chevron_right), "Next month")
                     }
                     Spacer(Modifier.weight(1f))
-                    androidx.compose.material3.ToggleButton(
-                        checked = picked == null, onCheckedChange = { date = null; time = null },
+                    // "Remove date": an action, only when a date is picked ("No date" as a toggle read as a state).
+                    if (picked != null) TextButton(
+                        onClick = { date = null; time = null }, shapes = ButtonDefaults.shapes(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), modifier = Modifier.height(36.dp),
                     ) {
-                        Icon(painterResource(R.drawable.ic_event_busy), null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); FitText("No date")
+                        Icon(painterResource(R.drawable.ic_event_busy), null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); FitText("Remove date")
                     }
                 }
                 val motion = MaterialTheme.motionScheme

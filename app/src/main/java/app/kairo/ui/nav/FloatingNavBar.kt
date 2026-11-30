@@ -129,15 +129,13 @@ private fun NavItem(tab: Tab, selected: Boolean, enabled: Boolean, onClick: () -
     val corner by animateDpAsState(if (pressed) 8.dp else IndHeight / 2, motion.fastSpatialSpec(), label = "navCorner")
     // The icon pops when it becomes selected.
     val pop = remember { Animatable(1f) }
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(selected) { if (selected) { pop.snapTo(0.8f); pop.animateTo(1f, motion.fastSpatialSpec()) } }
     Box(
         Modifier
             .height(BarHeight)
             .selectable(
-                // A very light tick on every tab change (Pixel-like; owner, 2026-11-30).
-                selected = selected, enabled = enabled, role = Role.Tab,
-                onClick = { if (!selected) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); onClick() },
+                // No vibration on tab change (owner, 2026-11-30: tiring in the long run).
+                selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick,
                 interactionSource = interaction, indication = ripple(bounded = false, radius = 24.dp),
             )
             .semantics { contentDescription = tab.label },

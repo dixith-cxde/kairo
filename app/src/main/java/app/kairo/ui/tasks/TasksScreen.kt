@@ -95,7 +95,7 @@ fun TasksScreen(
 
     // Complete / not done with Undo (rule 9: haptic on complete and undo).
     val toggle: (Task) -> Unit = { t ->
-        if (!t.done) haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+        haptic.performHapticFeedback(if (!t.done) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff) // check / uncheck
         scope.launch { app.repository.setDone(t, !t.done) }
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()

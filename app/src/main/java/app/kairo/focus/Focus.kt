@@ -147,7 +147,7 @@ class FocusController(private val app: KairoApplication) {
             .putInt("focusMin", s.focusMin).putInt("breakMin", s.breakMin).putLong("taskId", s.taskId ?: -1).putLong("habitId", s.habitId ?: -1)
             .putLong("phaseStartedAt", phaseStartedAt)
             .apply()
-        app.appScope.launch { runCatching { updateTimerWidget(app) } }
+        runCatching { updateTimerWidget(app) } // instant RemoteViews redraw (no Glance)
         val alarms = app.getSystemService(AlarmManager::class.java)
         if (s.running) {
             if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, s.endAt, alarmIntent())
@@ -206,6 +206,7 @@ class FocusController(private val app: KairoApplication) {
             .setSmallIcon(R.drawable.ic_timer).setContentTitle(title).setContentText(text)
             .setAutoCancel(true).setContentIntent(openApp()).setPriority(NotificationCompat.PRIORITY_HIGH)
             .addAction(R.drawable.ic_close, "Stop", stopAlarm()).setDeleteIntent(stopAlarm())
+            .setSilent(true) // the alarm tone plays; the notification itself makes no sound
             .build()
         runCatching { NotificationManagerCompat.from(app).notify(DONE_ID, n) }
     }

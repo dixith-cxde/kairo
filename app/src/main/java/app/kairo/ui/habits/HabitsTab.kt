@@ -109,7 +109,7 @@ fun HabitsTab(
     /** Runs a change to one day and offers Undo (rule 9: haptics on complete and undo). */
     fun act(h: Habit, message: String, completes: Boolean, change: suspend () -> Unit) {
         val before = h.logs[day]
-        if (completes) haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+        haptic.performHapticFeedback(if (completes) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
         scope.launch {
             change()
             snackbar.currentSnackbarData?.dismiss()

@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import app.kairo.data.settings.AppSettings
 import app.kairo.lock.AppLock
 import app.kairo.lock.LockScreen
+import app.kairo.ui.common.KairoHaptics
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.ui.Modifier
@@ -84,7 +85,10 @@ class MainActivity : FragmentActivity() {
                     // windows that would draw above the lock screen, so a widget's "add" could be
                     // used without unlocking (auth bypass). The widget's action waits in
                     // pendingAction and runs once unlocked.
-                    if (!locked) KairoApp(action = pendingAction, onActionHandled = { pendingAction = null })
+                    val haptics = remember { KairoHaptics(this@MainActivity) }
+                    if (!locked) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalHapticFeedback provides haptics) {
+                        KairoApp(action = pendingAction, onActionHandled = { pendingAction = null })
+                    }
                     // Ask as soon as the lock shows (only while we're in front).
                     LaunchedEffect(AppLock.locked) { if (AppLock.locked && s.appLock) AppLock.unlock(this@MainActivity) }
                     LockScreen(locked) { AppLock.unlock(this@MainActivity) }

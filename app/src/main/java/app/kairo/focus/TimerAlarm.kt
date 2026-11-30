@@ -52,8 +52,9 @@ object TimerAlarm {
         }
         runCatching {
             val v = vib(ctx)
-            // Long buzzes: 0.8 s on, 0.4 s off, repeating.
-            val wave = VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 1)
+            // Four long buzzes, about 4 s in all, then it stops (owner, 2026-11-30: a repeating
+            // pattern felt like a phone call; keep it to 3–5 s). The tone still plays until stopped.
+            val wave = VibrationEffect.createWaveform(longArrayOf(0, 800, 300, 800, 300, 800, 300, 900), -1)
             if (android.os.Build.VERSION.SDK_INT >= 33) v.vibrate(wave, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
             else @Suppress("DEPRECATION") v.vibrate(wave, alarm)
             vibrator = v

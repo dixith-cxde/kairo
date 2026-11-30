@@ -39,6 +39,7 @@ internal fun CreateSheets(
     val app = LocalContext.current.applicationContext as KairoApplication
     val scope = rememberCoroutineScope()
     val snackbar = LocalAppSnackbar.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     when (val sh = sheet) {
         null, "habit" -> {}
         "list" -> ListSheet(null, 0, onDismiss = onClose)
@@ -60,6 +61,7 @@ internal fun CreateSheets(
             defaultListId = inList?.takeIf { it > 0 },
             initialText = quickAddText,
             onAdd = { task ->
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm) // added
                 scope.launch {
                     app.repository.add(task)
                     // Say where it went: a task for another day isn't on Today's main view.

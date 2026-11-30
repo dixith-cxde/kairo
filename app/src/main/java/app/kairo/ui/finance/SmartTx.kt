@@ -107,7 +107,7 @@ internal fun SmartLine(text: String, onChange: (String) -> Unit, modifier: Modif
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 56.dp)) {
                 Icon(painterResource(R.drawable.ic_bolt), null, Modifier.size(20.dp), tint = c.primary)
                 Box(Modifier.padding(start = 12.dp).weight(1f)) {
-                    if (text.isEmpty()) Text("250 swiggy upi yesterday", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+                    if (text.isEmpty()) Text("Enter amount, name, account", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
                     inner()
                 }
             }
@@ -116,7 +116,8 @@ internal fun SmartLine(text: String, onChange: (String) -> Unit, modifier: Modif
 }
 
 /**
- * The amount: a big tinted block (green for income, blue otherwise), ₹ and the number centred.
+ * The amount: a tinted block (green for income, blue otherwise) with "Spent" / "Received" in the
+ * top-left corner and ₹ + the number left-aligned under it (owner, 2026-11-30: not centred).
  * Focus thickens its outline; long numbers step the size down instead of scrolling sideways.
  */
 @Composable
@@ -127,29 +128,23 @@ internal fun AmountField(amount: String, kind: TxKind, focus: FocusRequester, on
     val bg by animateColorAsState(if (kind == TxKind.Income) c.tertiaryContainer else c.primaryContainer, motion.defaultEffectsSpec(), label = "amtBg")
     val fg = if (kind == TxKind.Income) c.onTertiaryContainer else c.onPrimaryContainer
     val ring by animateDpAsState(if (focused) 3.dp else 0.dp, motion.fastSpatialSpec(), label = "amtRing")
-    val size = when { amount.length > 10 -> 36.sp; amount.length > 7 -> 44.sp; else -> 56.sp }
-    val shape = RoundedCornerShape(32.dp)
-    Column(
-        Modifier.fillMaxWidth().background(bg, shape).border(ring, c.primary, shape).padding(vertical = 20.dp, horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val size = when { amount.length > 10 -> 36.sp; amount.length > 7 -> 44.sp; else -> 52.sp }
+    val shape = RoundedCornerShape(28.dp)
+    Column(Modifier.fillMaxWidth().background(bg, shape).border(ring, c.primary, shape).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp)) {
         Text(if (kind == TxKind.Income) "Received" else if (kind == TxKind.Transfer) "Moving" else "Spent", style = MaterialTheme.typography.labelLarge, color = fg.copy(alpha = 0.8f))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             Text("₹", style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Medium), color = fg.copy(alpha = 0.7f))
             BasicTextField(
                 amount, { v -> if (v.count { it == '.' } <= 1 && v.all { it.isDigit() || it == '.' } && v.substringAfter('.', "").length <= 2 && v.length <= 12) onChange(v) },
                 singleLine = true, cursorBrush = SolidColor(fg),
-                textStyle = MaterialTheme.typography.displayLarge.copy(fontSize = size, fontWeight = FontWeight.SemiBold, color = fg, fontFeatureSettings = "tnum", textAlign = TextAlign.Center),
+                textStyle = MaterialTheme.typography.displayLarge.copy(fontSize = size, fontWeight = FontWeight.SemiBold, color = fg, fontFeatureSettings = "tnum"),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.padding(start = 6.dp).width(IntrinsicWidth(amount, size.value)).focusRequester(focus).onFocusChanged { focused = it.isFocused },
-                decorationBox = { inner -> Box(contentAlignment = Alignment.Center) { if (amount.isEmpty()) Text("0", style = MaterialTheme.typography.displayLarge.copy(fontSize = size, fontWeight = FontWeight.SemiBold), color = fg.copy(alpha = 0.4f)); inner() } },
+                modifier = Modifier.padding(start = 6.dp).weight(1f).focusRequester(focus).onFocusChanged { focused = it.isFocused },
+                decorationBox = { inner -> Box { if (amount.isEmpty()) Text("0", style = MaterialTheme.typography.displayLarge.copy(fontSize = size, fontWeight = FontWeight.SemiBold), color = fg.copy(alpha = 0.4f)); inner() } },
             )
         }
     }
 }
-
-/** Roughly the width of the typed digits, so ₹ stays snug against the number while it's centred. */
-private fun IntrinsicWidth(amount: String, sp: Float) = ((amount.length.coerceAtLeast(1) + 0.5f) * sp * 0.62f).dp
 
 /** Paise back to the text the amount field holds ("1250.5"). */
 internal fun amountText(paise: Long): String = Money.format(paise).filter { it.isDigit() || it == '.' }

@@ -2,196 +2,147 @@
 
 package app.kairo.widgets
 
-import android.content.ContentUris
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.provider.CalendarContract
-import android.text.format.DateFormat
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.SizeF
+import android.util.TypedValue
+import android.widget.RemoteViews
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.glance.ButtonDefaults
-import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.LocalSize
-import androidx.glance.action.Action
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.CheckBox
-import androidx.glance.appwidget.CheckboxDefaults
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.components.CircleIconButton
-import androidx.glance.appwidget.components.FilledButton
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
-import androidx.glance.background
-import androidx.glance.color.ColorProviders
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxHeight
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
-import androidx.glance.layout.padding
-import androidx.glance.layout.size
-import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
-import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import app.kairo.KairoApplication
 import app.kairo.MainActivity
 import app.kairo.R
-import app.kairo.data.db.TxKind
-import app.kairo.data.model.Task
-import app.kairo.data.money.Money
 import app.kairo.data.settings.ThemeMode
-import app.kairo.ui.theme.KairoDarkColorTokens
-import app.kairo.ui.theme.KairoLightColorTokens
+import app.kairo.focus.FocusState
+import app.kairo.focus.Phase
 import app.kairo.ui.theme.kairoScheme
 import kotlinx.coroutines.flow.first
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.YearMonth
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle as JTextStyle
-import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.sin
-import androidx.glance.color.ColorProvider as DayNight
-
-// ───────── Timer · the Focus timer with start/pause and stop (2×2) ─────────
+import kotlinx.coroutines.runBlocking
 
 /**
- * A bold pill (owner, 2026-11-30): wide 2×1, tall 1×2 / 2×3, or square 2×2. Same timer as the Focus tab (FocusController). The clock is a native Chronometer inside the
- * widget, so it counts down on the home screen by itself; the widget is only redrawn when the
- * timer starts, pauses, stops or changes phase.
+ * The Focus timer on the home screen: the slanted M3 Expressive "Pill" (MaterialShapes.Pill,
+ * stretched to the widget) with the clock and round Start/Pause and Stop buttons.
+ *
+ * A plain AppWidgetProvider, not Glance (owner, 2026-11-30: taps did nothing, time didn't sync).
+ * Glance redraws through WorkManager, which battery-strict phones delay for minutes; here a tap is
+ * a broadcast straight to this receiver, and the widget is redrawn on the spot with RemoteViews.
+ * The clock is a native Chronometer, so it counts down by itself.
  */
-internal class TimerWidget : KairoWidget<app.kairo.focus.FocusState>() {
-    override suspend fun load(context: Context) = (context.applicationContext as KairoApplication).focus.state.value
+class TimerWidgetReceiver : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = TimerWidgets.draw(context, ids)
 
-    @Composable
-    override fun Content(context: Context, d: app.kairo.focus.FocusState, t: WTheme) {
-        val c = GlanceTheme.colors
-        val size = LocalSize.current
-        val w = size.width; val h = size.height
-        val short = minOf(w, h)
-        val isBreak = d.phase == app.kairo.focus.Phase.Break
-        val label = when (d.phase) {
-            app.kairo.focus.Phase.Idle -> "Focus"
-            app.kairo.focus.Phase.Focus -> "Focus ${d.session}/${d.sessions}"
-            app.kairo.focus.Phase.Break -> "Break"
-        }
-        val wide = w >= h * 1.6f
-        val tall = h >= w * 1.4f
-        // The clock: a native Chronometer counting down on its own; base = now + time left, taken at
-        // every redraw, so it matches the app (Glance itself can't tick).
-        val clockSp = when {
-            wide -> (h.value * 0.42f).coerceIn(20f, 44f)
-            tall -> (w.value * 0.30f).coerceIn(18f, 48f)
-            else -> (short.value * 0.26f).coerceIn(24f, 60f)
-        }
-        val clock = android.widget.RemoteViews(context.packageName, R.layout.widget_timer_clock).apply {
-            setChronometer(R.id.clock, android.os.SystemClock.elapsedRealtime() + d.leftMs(), null, d.running)
-            setChronometerCountDown(R.id.clock, true)
-            setTextColor(R.id.clock, (if (isBreak) c.onTertiaryContainer else c.onPrimaryContainer).getColor(context).toArgb())
-            setTextViewTextSize(R.id.clock, android.util.TypedValue.COMPLEX_UNIT_SP, clockSp)
-        }
-        val open = openApp(context, MainActivity.ACTION_FOCUS)
-        val bg = if (isBreak) c.tertiaryContainer else c.primaryContainer
-        val fg = if (isBreak) c.onTertiaryContainer else c.onPrimaryContainer
-        val btn = (short.value * if (wide) 0.62f else 0.30f).coerceIn(36f, 64f).dp
-        // A bold pill on any size (owner, 2026-11-30): radius = half the short side.
-        val shell = GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(if (wide || tall) pillRadius(w, h) else short * 0.34f).background(bg)
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
+        TimerWidgets.draw(context, intArrayOf(id))
 
-        @Composable fun Play() = Box(
-            GlanceModifier.size(btn).cornerRadius(btn / 2).background(c.primary).clickable(actionRunCallback<TimerToggle>()),
-            contentAlignment = Alignment.Center,
-        ) { Image(ImageProvider(if (d.running) R.drawable.ic_pause_filled else R.drawable.ic_play_arrow_filled), if (d.running) "Pause" else "Start", GlanceModifier.size(btn * 0.5f), colorFilter = tint(c.onPrimary)) }
-        @Composable fun Stop() = Box(
-            GlanceModifier.size(btn).cornerRadius(btn / 2).background(c.surface).clickable(actionRunCallback<TimerStop>()),
-            contentAlignment = Alignment.Center,
-        ) { Image(ImageProvider(R.drawable.ic_stop_filled), "Stop", GlanceModifier.size(btn * 0.45f), colorFilter = tint(c.onSurface)) }
-        @Composable fun Label() = Text(label, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg), maxLines = 1)
-
-        when {
-            wide -> Row(shell.padding(start = h * 0.38f, end = h * 0.18f), verticalAlignment = Alignment.CenterVertically) {
-                Column(GlanceModifier.defaultWeight().clickable(open)) {
-                    if (h >= 64.dp) Label()
-                    androidx.glance.appwidget.AndroidRemoteViews(clock)
-                }
-                Play()
-                if (d.phase != app.kairo.focus.Phase.Idle) { Spacer(GlanceModifier.width(6.dp)); Stop() }
-            }
-            tall -> Column(shell.padding(vertical = w * 0.22f, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Label()
-                Box(GlanceModifier.fillMaxWidth().defaultWeight().clickable(open), contentAlignment = Alignment.Center) {
-                    androidx.glance.appwidget.AndroidRemoteViews(clock)
-                }
-                Play()
-                if (d.phase != app.kairo.focus.Phase.Idle) { Spacer(GlanceModifier.height(6.dp)); Stop() }
-            }
-            else -> Column(shell.padding(short * 0.12f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Label()
-                Box(GlanceModifier.fillMaxWidth().defaultWeight().clickable(open), contentAlignment = Alignment.Center) {
-                    androidx.glance.appwidget.AndroidRemoteViews(clock)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Play()
-                    if (d.phase != app.kairo.focus.Phase.Idle) { Spacer(GlanceModifier.width(8.dp)); Stop() }
-                }
-            }
+    override fun onReceive(context: Context, intent: Intent) {
+        val focus = (context.applicationContext as KairoApplication).focus
+        when (intent.action) {
+            ACTION_TOGGLE -> { if (focus.state.value.running) focus.pause() else focus.start(); TimerWidgets.draw(context) }
+            ACTION_STOP -> { focus.stopByUser(); TimerWidgets.draw(context) }
+            else -> super.onReceive(context, intent)
         }
     }
-}
 
-class TimerToggle : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val f = (context.applicationContext as KairoApplication).focus
-        if (f.state.value.running) f.pause() else f.start()
-    }
-}
-
-class TimerStop : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        (context.applicationContext as KairoApplication).focus.stopByUser()
+    companion object {
+        const val ACTION_TOGGLE = "app.kairo.timer.TOGGLE"
+        const val ACTION_STOP = "app.kairo.timer.STOP"
     }
 }
 
 /** Called by FocusController whenever the timer changes. */
-suspend fun updateTimerWidget(context: Context) = TimerWidget().redraw(context, TimerWidgetReceiver::class.java)
+fun updateTimerWidget(context: Context) = TimerWidgets.draw(context)
 
+internal object TimerWidgets {
+    fun draw(context: Context, only: IntArray? = null) {
+        val mgr = AppWidgetManager.getInstance(context)
+        val ids = only ?: mgr.getAppWidgetIds(ComponentName(context, TimerWidgetReceiver::class.java))
+        if (ids.isEmpty()) return
+        val app = context.applicationContext as KairoApplication
+        val s = app.focus.state.value
+        val settings = runCatching { runBlocking { app.settings.settings.first() } }.getOrNull()
+        val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val dark = when (settings?.theme) { ThemeMode.Light -> false; ThemeMode.Dark -> true; else -> night }
+        val scheme = settings?.let { kairoScheme(context, it, dark) } ?: return
+        ids.forEach { id ->
+            val alpha = WidgetPrefs.alpha(context, id)
+            val o = mgr.getAppWidgetOptions(id)
+            @Suppress("DEPRECATION")
+            val sizes: List<SizeF> = o.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().ifEmpty {
+                listOf(SizeF(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160).toFloat(), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160).toFloat()))
+            }
+            val views = RemoteViews(sizes.associateWith { sz -> build(context, s, sz.width, sz.height, scheme, alpha) })
+            runCatching { mgr.updateAppWidget(id, views) }
+        }
+    }
+
+    private fun build(context: Context, s: FocusState, w: Float, h: Float, scheme: androidx.compose.material3.ColorScheme, alpha: Float): RemoteViews {
+        val wide = w >= h * 1.6f
+        val tall = h >= w * 1.4f
+        val layout = when { wide -> R.layout.widget_timer_wide; tall -> R.layout.widget_timer_tall; else -> R.layout.widget_timer_square }
+        val isBreak = s.phase == Phase.Break
+        val bg = (if (isBreak) scheme.tertiaryContainer else scheme.primaryContainer).toArgb()
+        val fg = (if (isBreak) scheme.onTertiaryContainer else scheme.onPrimaryContainer).toArgb()
+        val v = RemoteViews(context.packageName, layout)
+
+        v.setImageViewBitmap(R.id.bg, pill(context, w, h, bg, alpha))
+        v.setTextViewText(R.id.label, when (s.phase) { Phase.Idle -> "Focus"; Phase.Focus -> "Focus ${s.session}/${s.sessions}"; Phase.Break -> "Break" })
+        v.setTextColor(R.id.label, fg)
+        v.setChronometer(R.id.clock, SystemClock.elapsedRealtime() + s.leftMs(), null, s.running)
+        v.setChronometerCountDown(R.id.clock, true)
+        v.setTextColor(R.id.clock, fg)
+        val sp = when { wide -> h * 0.30f; tall -> w * 0.26f; else -> minOf(w, h) * 0.22f }.coerceIn(20f, 56f)
+        v.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP, sp)
+
+        v.setImageViewResource(R.id.play, if (s.running) R.drawable.ic_pause_filled else R.drawable.ic_play_arrow_filled)
+        v.setColorStateList(R.id.play, "setBackgroundTintList", ColorStateList.valueOf(scheme.primary.toArgb()))
+        v.setColorStateList(R.id.play, "setImageTintList", ColorStateList.valueOf(scheme.onPrimary.toArgb()))
+        v.setImageViewResource(R.id.stop, R.drawable.ic_stop_filled)
+        v.setColorStateList(R.id.stop, "setBackgroundTintList", ColorStateList.valueOf(scheme.surface.toArgb()))
+        v.setColorStateList(R.id.stop, "setImageTintList", ColorStateList.valueOf(scheme.onSurface.toArgb()))
+        v.setViewVisibility(R.id.stop, if (s.phase == Phase.Idle) android.view.View.GONE else android.view.View.VISIBLE)
+
+        v.setOnClickPendingIntent(R.id.play, broadcast(context, TimerWidgetReceiver.ACTION_TOGGLE, 1))
+        v.setOnClickPendingIntent(R.id.stop, broadcast(context, TimerWidgetReceiver.ACTION_STOP, 2))
+        v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(
+            context, 3, Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ACTION, MainActivity.ACTION_FOCUS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        ))
+        return v
+    }
+
+    private fun broadcast(context: Context, action: String, code: Int) = PendingIntent.getBroadcast(
+        context, code, Intent(context, TimerWidgetReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** MaterialShapes.Pill (the slanted, diagonal pill) filling a w × h dp box, in [color] at [alpha]. */
+    private fun pill(context: Context, wDp: Float, hDp: Float, color: Int, alpha: Float): Bitmap {
+        val d = context.resources.displayMetrics.density
+        val scale = minOf(d, 600f / maxOf(wDp, hDp)) // keep the bitmap small for RemoteViews
+        val w = (wDp * scale).toInt().coerceAtLeast(1); val h = (hDp * scale).toInt().coerceAtLeast(1)
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val path = MaterialShapes.Pill.toPath(Path())
+        val bounds = RectF().also { path.computeBounds(it, true) }
+        path.transform(Matrix().apply { setRectToRect(bounds, RectF(0f, 0f, w.toFloat(), h.toFloat()), Matrix.ScaleToFit.FILL) })
+        val a = (android.graphics.Color.alpha(color) * alpha.coerceIn(0f, 1f)).toInt()
+        Canvas(b).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; this.alpha = a })
+        return b
+    }
+}

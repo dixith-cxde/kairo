@@ -70,6 +70,11 @@ fun ExpressiveSwipe(
             else SwipeField.end(me)
         }
     }
+    // A row's swipe state is saved per list key; a task that moved section and came back (done,
+    // then undone) restored a half-dismissed state and drew only the action pill, no text
+    // (owner report, 2026-11-30). Always settle when the row appears or lands on a side.
+    LaunchedEffect(state) { if (state.currentValue != SwipeToDismissBoxValue.Settled) state.snapTo(SwipeToDismissBoxValue.Settled) }
+    LaunchedEffect(state.currentValue) { if (state.currentValue != SwipeToDismissBoxValue.Settled) state.reset() }
     val follow by animateFloatAsState(SwipeField.pull(me), motion.fastSpatialSpec(), label = "swipeNeighbour")
     SwipeToDismissBox(
         modifier = Modifier.onGloballyPositioned { SwipeField.rows[me] = it.boundsInWindow() }.graphicsLayer { translationX = follow },

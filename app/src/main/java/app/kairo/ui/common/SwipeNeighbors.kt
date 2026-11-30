@@ -11,8 +11,8 @@ import androidx.compose.ui.geometry.Rect
  * The row being swiped right now (one at a time, app-wide) and how far it has moved. Rows of the
  * same group (the segmented rows touching it, 3dp apart; a section header breaks the group) get
  * pulled along and spring back with it: the M3 Expressive "surrounding elements react" motion.
- * They only follow while the swiped row is within the first 35% of its width, both ways and on the
- * way back (owner, 2026-11-30); past that they let go and settle.
+ * They only follow while the swiped row is within the first 28% of its width, both ways and on the
+ * way back, and only a little: subtle but noticeable (owner, 2026-11-30); past that they settle.
  */
 @Stable
 internal object SwipeField {
@@ -44,11 +44,11 @@ internal object SwipeField {
 
     fun end(me: Any) { if (active === me) { offset = 0f; active = null; ranks = emptyMap() } }
 
-    /** How far a row follows: 22% next to the swiped row, 9% one further, 3% after that; within 35%. */
+    /** How far a row follows: 10% next to the swiped row, 4% one further, 1.5% after that; within 28%. */
     fun pull(me: Any): Float {
         val r = ranks[me] ?: return 0f
         val o = offset
-        if (kotlin.math.abs(o) > width * 0.35f) return 0f
-        return o * when (r) { 1 -> 0.22f; 2 -> 0.09f; else -> 0.03f }
+        if (kotlin.math.abs(o) > width * 0.28f) return 0f
+        return o * when (r) { 1 -> 0.10f; 2 -> 0.04f; else -> 0.015f }
     }
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Timer widget (wide): the slanted M3 Pill (drawn from code into @id/bg) with the clock and buttons on it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="horizontal" android:paddingStart="40dp" android:paddingEnd="28dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+            <Chronometer android:id="@+id/clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" android:textSize="32sp" />
+        </LinearLayout>
+        <ImageView android:id="@+id/play" android:layout_width="48dp" android:layout_height="48dp" android:padding="12dp" android:background="@drawable/widget_round" android:contentDescription="Start or pause" />
+        <ImageView android:id="@+id/stop" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginStart="6dp" android:padding="13dp" android:background="@drawable/widget_round" android:contentDescription="Stop" />
+    </LinearLayout>
+</FrameLayout>
