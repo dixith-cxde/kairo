@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.ExpressiveGroup
+import app.kairo.ui.onboarding.tourTarget
 import app.kairo.ui.common.FitText
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -29,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.widthIn
@@ -66,7 +66,7 @@ internal fun SpentCard(month: String, spent: Long, income: Long, budget: Long?) 
     val k = KairoTheme.colors
     val over = budget != null && spent > budget
     val p by animateFloatAsState(if (budget == null || budget == 0L) 0f else (spent.toFloat() / budget).coerceIn(0f, 1f), MaterialTheme.motionScheme.slowSpatialSpec(), label = "budget")
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(28.dp)).background(k.item).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).tourTarget("fin.spent", 28.dp).clip(RoundedCornerShape(28.dp)).background(k.item).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Spent in $month", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
         Text(Money.format(spent), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = c.onSurface)
         if (budget != null) {
@@ -140,23 +140,19 @@ internal fun BillsBlock(bills: List<RecurringEntity>, today: LocalDate, open: Bo
     }
 }
 
-/** All / Expense / Income / Transfer, the real connected toggle buttons. */
+/** All / Expense / Income / Transfer, the shared Expressive connected group. */
 @Composable
 internal fun TypeFilter(kind: TxKind?, onPick: (TxKind?) -> Unit) {
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
     val opts = listOf<TxKind?>(null) + TxKind.entries
-    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        opts.forEachIndexed { i, o ->
-            ToggleButton(
-                checked = o == kind, onCheckedChange = { onPick(o) },
-                shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); opts.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() },
-                colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.weight((o?.name?.length ?: 3) + 4f).height(40.dp),
-            ) { FitText(o?.name ?: "All", style = MaterialTheme.typography.labelLarge) }
-        }
-    }
+    ExpressiveGroup(
+        opts, { it == kind }, onPick, Modifier.padding(top = 16.dp),
+        height = 40.dp,
+        weight = { (it?.name?.length ?: 3) + 4f },
+        colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
+        contentPadding = PaddingValues(horizontal = 4.dp),
+    ) { o, _ -> FitText(o?.name ?: "All", style = MaterialTheme.typography.labelLarge) }
 }
 
 /** Day header: "Today" on the left, the day's net on the right. */

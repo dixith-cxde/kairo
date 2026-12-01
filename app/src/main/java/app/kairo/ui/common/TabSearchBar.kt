@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kairo.R
+import app.kairo.ui.onboarding.tourTarget
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairo.ui.theme.KairoTheme
 /** Canvas .top, on every tab: a 64dp search bar (menu · hint · mic) and the account button on a Cookie-9. */
 @Composable
@@ -51,7 +53,7 @@ fun TabSearchBar(hint: String, onSearch: () -> Unit, onVoice: () -> Unit, onMenu
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
-            Modifier.weight(1f).height(64.dp).clip(CircleShape).background(k.searchBg)
+            Modifier.weight(1f).tourTarget("search", 32.dp).height(64.dp).clip(CircleShape).background(k.searchBg)
                 .clickable(role = Role.Button, onClickLabel = "Search", onClick = onSearch),
             contentAlignment = Alignment.Center,
         ) {
@@ -60,7 +62,7 @@ fun TabSearchBar(hint: String, onSearch: () -> Unit, onVoice: () -> Unit, onMenu
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 56.dp),
             )
-            if (onMenu != null) IconButton(onClick = onMenu, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp)) {
+            if (onMenu != null) IconButton(onClick = onMenu, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp).tourTarget("lists", 24.dp)) {
                 Icon(painterResource(R.drawable.ic_menu), "Lists", tint = c.onSurface)
             }
             IconButton(onClick = onVoice, shapes = IconButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) {
@@ -76,14 +78,14 @@ fun AccountButton(onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(52.dp).clip(CircleShape)
+        Modifier.size(52.dp).tourTarget("account", 26.dp).clip(CircleShape)
             .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(bounded = false, radius = 26.dp),
                 role = Role.Button, onClickLabel = "Your account and stats", onClick = onClick)
             .semantics { contentDescription = "Your account and stats" },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(44.dp).background(c.tertiaryContainer, MaterialShapes.Cookie9Sided.toShape()))
-        Icon(painterResource(R.drawable.ic_person_filled), null, tint = c.onTertiaryContainer)
+        val prefs by LocalKairoApp.current.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+        app.kairo.ui.profile.Avatar(prefs?.name.orEmpty(), prefs?.avatar ?: 0, 44.dp)
     }
 }
 

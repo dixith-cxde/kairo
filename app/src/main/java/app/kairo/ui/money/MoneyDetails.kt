@@ -171,23 +171,19 @@ fun AccountScreen(money: MoneyRepository, accountId: Long, onBack: () -> Unit) {
             }
             item(key = "actions") {
                 // Add to this account: connected button group (Expense is the solid one).
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                    listOf(TxKind.Expense to R.drawable.ic_payments, TxKind.Income to R.drawable.ic_savings, TxKind.Transfer to R.drawable.ic_swap_vert)
-                        .forEachIndexed { i, (kd, icon) ->
-                            val shapes = when (i) {
-                                0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                2 -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            }
-                            androidx.compose.material3.ToggleButton(
-                                checked = i == 0, onCheckedChange = { adding = kd.name }, shapes = shapes,
-                                modifier = Modifier.weight(1f).height(56.dp),
-                            ) {
-                                Icon(painterResource(icon), null, Modifier.size(20.dp))
-                                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                                Text(kd.name)
-                            }
-                        }
+                app.kairo.ui.common.ExpressiveGroup(
+                    listOf(TxKind.Expense to R.drawable.ic_payments, TxKind.Income to R.drawable.ic_savings, TxKind.Transfer to R.drawable.ic_swap_vert),
+                    isOn = { it.first == TxKind.Expense },
+                    onPick = { adding = it.first.name },
+                    modifier = Modifier.padding(top = 12.dp),
+                    height = 56.dp,
+                    colors = androidx.compose.material3.ToggleButtonDefaults.colors(),
+                    contentPadding = androidx.compose.material3.ToggleButtonDefaults.contentPaddingFor(androidx.compose.material3.ToggleButtonDefaults.MinHeight),
+                    role = androidx.compose.ui.semantics.Role.Button,
+                ) { (kd, icon), _ ->
+                    Icon(painterResource(icon), null, Modifier.size(20.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                    Text(kd.name)
                 }
             }
             if (myBills.isNotEmpty()) {

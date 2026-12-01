@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -45,7 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -65,11 +64,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.kairo.R
@@ -128,19 +122,15 @@ fun DateSheet(
         ) {
             Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 4.dp))
             // Date / Duration: M3 Expressive connected button group.
-            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                listOf(false to "Date", true to "Duration").forEachIndexed { i, (mode, label) ->
-                    ToggleButton(
-                        checked = durationMode == mode,
-                        onCheckedChange = { durationMode = mode },
-                        shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                        modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                    ) {
-                        Icon(painterResource(if (mode) R.drawable.ic_timelapse else R.drawable.ic_event), null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(6.dp))
-                        FitText(label)
-                    }
-                }
+            ExpressiveGroup(
+                listOf(false, true), { it == durationMode }, { durationMode = it },
+                height = 40.dp,
+                colors = ToggleButtonDefaults.colors(),
+                contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
+            ) { mode, _ ->
+                Icon(painterResource(if (mode) R.drawable.ic_timelapse else R.drawable.ic_event), null, Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                FitText(if (mode) "Duration" else "Date")
             }
 
             AnimatedContent(durationMode, label = "mode") { dur ->

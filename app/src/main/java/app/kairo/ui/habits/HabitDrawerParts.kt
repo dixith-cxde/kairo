@@ -2,6 +2,7 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.FitText
 
 import androidx.compose.animation.AnimatedVisibility
@@ -25,15 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,14 +60,18 @@ internal data class HabitDraft(
     val days: Set<Int>?, val perWeek: Int?, val remind: Boolean, val time: LocalTime,
     /** Extra information about the habit (owner, 2026-11-30), saved in habits.notes. */
     val details: String = "",
+    /** Remind again every this many minutes (0 = once) until [until] (v14). */
+    val every: Int = 0,
+    val until: LocalTime = LocalTime.of(21, 0),
 )
 
 /** Keeps the draft across rotation and process death (a turned phone used to drop what you typed). */
 internal val DraftSaver = androidx.compose.runtime.saveable.listSaver<HabitDraft, Any>(
-    save = { d -> listOf(d.name, d.icon, d.shape, d.color.name, d.goal, d.target, d.unit, d.step, d.days?.sorted()?.joinToString(",") ?: "-", d.perWeek ?: 0, d.remind, d.time.toSecondOfDay(), d.details) },
+    save = { d -> listOf(d.name, d.icon, d.shape, d.color.name, d.goal, d.target, d.unit, d.step, d.days?.sorted()?.joinToString(",") ?: "-", d.perWeek ?: 0, d.remind, d.time.toSecondOfDay(), d.details, d.every, d.until.toSecondOfDay()) },
     restore = { v ->
         HabitDraft(v[0] as String, v[1] as String, v[2] as String, ListColor.valueOf(v[3] as String), v[4] as String, v[5] as Double, v[6] as String, v[7] as Double,
-            (v[8] as String).takeIf { it != "-" }?.split(',')?.map { it.toInt() }?.toSet(), (v[9] as Int).takeIf { it > 0 }, v[10] as Boolean, LocalTime.ofSecondOfDay((v[11] as Int).toLong()), v.getOrNull(12) as? String ?: "")
+            (v[8] as String).takeIf { it != "-" }?.split(',')?.map { it.toInt() }?.toSet(), (v[9] as Int).takeIf { it > 0 }, v[10] as Boolean, LocalTime.ofSecondOfDay((v[11] as Int).toLong()), v.getOrNull(12) as? String ?: "",
+            v.getOrNull(13) as? Int ?: 0, (v.getOrNull(14) as? Int)?.let { LocalTime.ofSecondOfDay(it.toLong()) } ?: LocalTime.of(21, 0))
     },
 )
 
@@ -97,7 +99,7 @@ private fun shortClock(t: LocalTime) = ((t.hour % 12).takeIf { it != 0 } ?: 12).
 
 /** "20 pages · Weekdays · 9:00 PM" under the preview's name. */
 internal fun draftMeta(d: HabitDraft) = (when (d.goal) { "count" -> num(d.target) + " " + d.unit.ifBlank { "times" } + " · "; "time" -> minText(d.target.toInt()) + " · "; else -> "" }) +
-    scheduleText(d.perWeek, d.days) + if (d.remind) " · " + clock(d.time) else ""
+    scheduleText(d.perWeek, d.days) + if (d.remind) " · " + clock(d.time) + (if (d.every > 0) " · every " + minText(d.every) else "") else ""
 
 /** Canvas .hgi: one item of a grouped card (28dp outer, 8dp inner corners, 3dp apart). */
 @Composable
@@ -207,24 +209,13 @@ internal fun ColorSwatches(picked: ListColor, onPick: (ListColor) -> Unit) {
     }
 }
 
-/** A connected button group (Goal, days, times a week, reminder times): picked = solid primary. */
+/** A connected button group (Goal, days, times a week, reminder times) on the shared [ExpressiveGroup]: picked = solid primary. */
 @Composable
 internal fun <T> Connected(options: List<T>, isOn: (T) -> Boolean, label: (T) -> String, icon: (T) -> Int? = { null }, height: Int = 48, onPick: (T) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val k = KairoTheme.colors
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        options.forEachIndexed { i, o ->
-            ToggleButton(
-                checked = isOn(o), onCheckedChange = { onPick(o) },
-                shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() },
-                colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurface, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.weight(1f).height(height.dp),
-            ) {
-                icon(o)?.let { Icon(painterResource(it), null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)) }
-                FitText(label(o), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
-            }
-        }
+    // Checkbox role, as before: some callers allow several at once (weekdays).
+    ExpressiveGroup(options, isOn, onPick, height = height.dp, contentPadding = PaddingValues(horizontal = 4.dp), role = Role.Checkbox) { o, _ ->
+        icon(o)?.let { Icon(painterResource(it), null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)) }
+        FitText(label(o), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
     }
 }
 

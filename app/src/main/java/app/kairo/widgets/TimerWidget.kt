@@ -36,8 +36,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
 /**
- * The Focus timer on the home screen: the slanted M3 Expressive "Pill" (MaterialShapes.Pill,
- * stretched to the widget) with the clock and round Start/Pause and Stop buttons.
+ * The Focus timer on the home screen: the slanted M3 Expressive "Pill" (MaterialShapes.Pill) with
+ * the clock and round Start/Pause and Stop buttons. A fixed 2x2 (owner, 2026-12-01): it can't be
+ * resized, and the pill keeps its own proportions, centred in the cell (never stretched or squashed).
  *
  * A plain AppWidgetProvider, not Glance (owner, 2026-11-30: taps did nothing, time didn't sync).
  * Glance redraws through WorkManager, which battery-strict phones delay for minutes; here a tap is
@@ -92,21 +93,19 @@ internal object TimerWidgets {
     }
 
     private fun build(context: Context, s: FocusState, w: Float, h: Float, scheme: androidx.compose.material3.ColorScheme, alpha: Float): RemoteViews {
-        val wide = w >= h * 1.6f
-        val tall = h >= w * 1.4f
-        val layout = when { wide -> R.layout.widget_timer_wide; tall -> R.layout.widget_timer_tall; else -> R.layout.widget_timer_square }
+        val side = minOf(w, h) // the pill is drawn square-boxed and centred, whatever the cell's shape
         val isBreak = s.phase == Phase.Break
         val bg = (if (isBreak) scheme.tertiaryContainer else scheme.primaryContainer).toArgb()
         val fg = (if (isBreak) scheme.onTertiaryContainer else scheme.onPrimaryContainer).toArgb()
-        val v = RemoteViews(context.packageName, layout)
+        val v = RemoteViews(context.packageName, R.layout.widget_timer_square)
 
-        v.setImageViewBitmap(R.id.bg, pill(context, w, h, bg, alpha))
+        v.setImageViewBitmap(R.id.bg, pill(context, side, bg, alpha))
         v.setTextViewText(R.id.label, when (s.phase) { Phase.Idle -> "Focus"; Phase.Focus -> "Focus ${s.session}/${s.sessions}"; Phase.Break -> "Break" })
         v.setTextColor(R.id.label, fg)
         v.setChronometer(R.id.clock, SystemClock.elapsedRealtime() + s.leftMs(), null, s.running)
         v.setChronometerCountDown(R.id.clock, true)
         v.setTextColor(R.id.clock, fg)
-        val sp = when { wide -> h * 0.30f; tall -> w * 0.26f; else -> minOf(w, h) * 0.22f }.coerceIn(20f, 56f)
+        val sp = (side * 0.22f).coerceIn(20f, 44f)
         v.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP, sp)
 
         v.setImageViewResource(R.id.play, if (s.running) R.drawable.ic_pause_filled else R.drawable.ic_play_arrow_filled)
@@ -132,15 +131,16 @@ internal object TimerWidgets {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    /** MaterialShapes.Pill (the slanted, diagonal pill) filling a w × h dp box, in [color] at [alpha]. */
-    private fun pill(context: Context, wDp: Float, hDp: Float, color: Int, alpha: Float): Bitmap {
+    /** MaterialShapes.Pill (the slanted, diagonal pill) at its own proportions in a side × side dp square, in [color] at [alpha]. */
+    private fun pill(context: Context, sideDp: Float, color: Int, alpha: Float): Bitmap {
         val d = context.resources.displayMetrics.density
-        val scale = minOf(d, 600f / maxOf(wDp, hDp)) // keep the bitmap small for RemoteViews
-        val w = (wDp * scale).toInt().coerceAtLeast(1); val h = (hDp * scale).toInt().coerceAtLeast(1)
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val scale = minOf(d, 600f / sideDp) // keep the bitmap small for RemoteViews
+        val n = (sideDp * scale).toInt().coerceAtLeast(1)
+        val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         val path = MaterialShapes.Pill.toPath(Path())
         val bounds = RectF().also { path.computeBounds(it, true) }
-        path.transform(Matrix().apply { setRectToRect(bounds, RectF(0f, 0f, w.toFloat(), h.toFloat()), Matrix.ScaleToFit.FILL) })
+        // CENTER keeps the shape's aspect ratio: no stretching, whatever the launcher's cell size.
+        path.transform(Matrix().apply { setRectToRect(bounds, RectF(0f, 0f, n.toFloat(), n.toFloat()), Matrix.ScaleToFit.CENTER) })
         val a = (android.graphics.Color.alpha(color) * alpha.coerceIn(0f, 1f)).toInt()
         Canvas(b).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; this.alpha = a })
         return b

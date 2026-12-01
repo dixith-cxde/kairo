@@ -17,17 +17,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.kairo.R
 import app.kairo.ui.theme.KairoTheme
 
 /** What the Finance drawer can open (canvas `finDrawer`). */
-enum class FinanceAction { Bills, Reports, AddAccount, Import, Export }
+enum class FinanceAction { Bills, Reports, AddAccount, AddCategory }
 
 /**
- * Canvas "Finance drawer": Bills & subscriptions, Reports, Add account; then Data: import from and
- * export to an Ivy Wallet CSV.
+ * Canvas "Finance drawer": Bills & subscriptions, Reports, Add account, Add category. Ivy Wallet
+ * import/export live only in Settings → Data (owner, 2026-12-01).
  */
 @Composable
 fun FinanceDrawerContent(onAction: (FinanceAction) -> Unit) {
@@ -37,15 +36,10 @@ fun FinanceDrawerContent(onAction: (FinanceAction) -> Unit) {
             Text("Kairo", style = MaterialTheme.typography.headlineSmall, color = c.onSurface, modifier = Modifier.padding(start = 12.dp))
             Text("Finance", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 24.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Item(R.drawable.ic_event_repeat, "Bills & subscriptions", 0, 3) { onAction(FinanceAction.Bills) }
-                Item(R.drawable.ic_bar_chart, "Reports", 1, 3) { onAction(FinanceAction.Reports) }
-                Item(R.drawable.ic_add_card, "Add account", 2, 3) { onAction(FinanceAction.AddAccount) }
-            }
-            Text("Data", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = c.primary,
-                modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Item(R.drawable.ic_download, "Import from Ivy Wallet", 0, 2) { onAction(FinanceAction.Import) }
-                Item(R.drawable.ic_upload, "Export as Ivy Wallet CSV", 1, 2) { onAction(FinanceAction.Export) }
+                Item(R.drawable.ic_event_repeat, "Bills & subscriptions", 0, 4) { onAction(FinanceAction.Bills) }
+                Item(R.drawable.ic_bar_chart, "Reports", 1, 4) { onAction(FinanceAction.Reports) }
+                Item(R.drawable.ic_add_card, "Add account", 2, 4) { onAction(FinanceAction.AddAccount) }
+                Item(R.drawable.ic_category, "Add category", 3, 4) { onAction(FinanceAction.AddCategory) }
             }
         }
     }

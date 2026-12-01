@@ -71,7 +71,6 @@ import app.kairo.navigation.Route
 import app.kairo.navigation.Tab
 import app.kairo.ui.detail.TaskDetailScreen
 import app.kairo.ui.detail.TaskDetailViewModel
-import app.kairo.ui.onboarding.WelcomeScreen
 import app.kairo.ui.focus.FocusScreen
 import app.kairo.ui.search.SearchScreen
 import app.kairo.ui.common.LocalOpenSearch
@@ -85,7 +84,6 @@ import app.kairo.ui.lists.ListDetailScreen
 import app.kairo.ui.lists.ListDetailViewModel
 import app.kairo.ui.common.LocalTabVisit
 import app.kairo.ui.theme.KairoTheme
-import app.kairo.ui.update.UpdatePrompt
 import kotlinx.coroutines.launch
 /**
  * The app shell: the current screen, with the floating nav drawn on top of tab screens.
@@ -233,7 +231,7 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
                             )
                             TaskDetailScreen(vm, lists = lists, onBack = ::back)
                         }
-                        Route.SettingsRoute -> SettingsScreen(app.settings, onBack = ::back)
+                        Route.SettingsRoute -> SettingsScreen(app.settings, onBack = ::back, onReplayTour = { scope.launch { app.settings.resetTours() }; select(Tab.Tasks) })
                         is Route.AccountRoute -> AccountScreen(app.money, route.accountId, onBack = ::back)
                         Route.BudgetsRoute -> BudgetsScreen(app.money, onBack = ::back)
                         Route.InsightsRoute -> InsightsScreen(app.money, onBack = ::back)
@@ -283,16 +281,9 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
         // One snackbar for the app, above the floating nav (64dp + 20dp + gap).
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp))
 
-        // First run: welcome pages, then the spotlight tour on Today (Stash's pattern).
-        val prefs by app.settings.settings.collectAsStateWithLifecycle(initialValue = null)
-        prefs?.let { p ->
-            // The v1 spotlight tour pointed at v1 controls; v2 onboarding is still to be designed.
-            if (!p.onboarded) WelcomeScreen { scope.launch { app.settings.setOnboarded(true) } }
-        }
-
         CreateSheets(sheet, top, onTab, currentTab, lists, quickAddText) { sheet = null }
-        // A newer GitHub release (checked on every open): offered once the welcome is done and no other sheet is up.
-        if (prefs?.onboarded == true && sheet == null) UpdatePrompt()
+        // Welcome, tour, update offer (over the nav, so the tour can point at it).
+        FirstRun(app, homeTab = currentTab.takeIf { onTab && !createMenu && drawer.isClosed && !pager.isScrollInProgress }, sheetOpen = sheet != null, onShowNav = { navVisible = true })
     }
     }
     }

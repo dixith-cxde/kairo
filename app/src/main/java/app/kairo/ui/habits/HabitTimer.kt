@@ -2,19 +2,13 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.FitText
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -75,20 +69,14 @@ fun rememberHabitTimer(h: Habit): HabitTimer {
     )
 }
 
-/** History view: Month | Year, the real connected toggle buttons. */
+/** History view: Month | Year, the shared Expressive connected group. */
 @Composable
 fun ViewToggle(year: Boolean, onPick: (Boolean) -> Unit) {
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        listOf(false to "Month", true to "Year").forEachIndexed { i, (v, label) ->
-            ToggleButton(
-                checked = year == v, onCheckedChange = { onPick(v) },
-                shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier.weight(1f).height(40.dp),
-            ) { FitText(label, style = MaterialTheme.typography.labelLarge) }
-        }
-    }
+    ExpressiveGroup(
+        listOf(false, true), { it == year }, onPick, Modifier.padding(bottom = 12.dp),
+        height = 40.dp,
+        colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
+    ) { v, _ -> FitText(if (v) "Year" else "Month", style = MaterialTheme.typography.labelLarge) }
 }

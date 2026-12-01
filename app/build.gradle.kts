@@ -25,8 +25,8 @@ android {
         applicationId = "app.kairo"
         minSdk = 31   // Android 12: dynamic color, widget checkboxes
         targetSdk = 37
-        versionCode = 10
-        versionName = "2.4.0"
+        versionCode = 11
+        versionName = "2.5.0"
     }
 
     signingConfigs {

@@ -71,6 +71,7 @@ import app.kairo.ui.money.categoryIcon
 import app.kairo.ui.money.dayLabel
 import app.kairo.ui.theme.KairoTheme
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -102,7 +103,7 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
     var monthly by remember { mutableStateOf(false) }
     var tags by remember { mutableStateOf(edit?.tags?.split(' ')?.map { it.removePrefix("#") }?.filter { it.isNotBlank() } ?: emptyList()) }
     var desc by remember { mutableStateOf(edit?.description ?: "") }
-    var pick by remember { mutableStateOf<String?>(null) }
+    var pick by remember { mutableStateOf<String?>(null) } // "date", "time", "category", "account"
     val kindCats = cats.filter { it.income == (kind == TxKind.Income) }
     // Nothing is picked for you (owner, 2026-11-30): category and account start empty; the smart
     // line or a past transaction with the same title can fill them.
@@ -156,14 +157,17 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
                 )
                 if (kind != TxKind.Transfer) {
                     PickRow("Category", cat?.name ?: "Choose", cat?.let { categoryIcon(it.icon) }, cat?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(0, 9),
-                        kindCats, cat, { it.name }, { categoryIcon(it.icon) }, { k.accent(it.color) }) { catId = it.id }
-                    PickRow("Account", acc?.name ?: "Choose", acc?.let { accountIcon(it.type) }, acc?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(1, 4),
-                        accounts, acc, { it.name }, { accountIcon(it.type) }, { k.accent(it.color) }) { accId = it.id }
+                        kindCats, cat, { it.name }, { categoryIcon(it.icon) }, { k.accent(it.color) },
+                        newLabel = "New category", onNew = { pick = "category" }) { catId = it.id }
+                    PickRow("Account", acc?.name ?: if (accounts.isEmpty()) "Add one" else "Choose", acc?.let { accountIcon(it.type) }, acc?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(1, 4),
+                        accounts, acc, { it.name }, { accountIcon(it.type) }, { k.accent(it.color) },
+                        newLabel = "New account", onNew = { pick = "account" }) { accId = it.id }
                 } else {
                     Box {
                         Column {
-                            PickRow("From", acc?.name ?: "Choose", acc?.let { accountIcon(it.type) }, acc?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(0, 4),
-                                accounts, acc, { it.name }, { accountIcon(it.type) }, { k.accent(it.color) }) { accId = it.id }
+                            PickRow("From", acc?.name ?: if (accounts.isEmpty()) "Add one" else "Choose", acc?.let { accountIcon(it.type) }, acc?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(0, 4),
+                                accounts, acc, { it.name }, { accountIcon(it.type) }, { k.accent(it.color) },
+                                newLabel = "New account", onNew = { pick = "account" }) { accId = it.id }
                             PickRow("To", to?.name ?: "Choose", to?.let { accountIcon(it.type) }, to?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(1, 4),
                                 accounts.filter { it.id != acc?.id }, to, { it.name }, { accountIcon(it.type) }, { k.accent(it.color) }) { toId = it.id }
                         }
@@ -201,5 +205,11 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
     when (pick) {
         "date" -> DateSheet(initial = DateChoice(date, null, false), title = "Date", onDismiss = { pick = null }) { ch -> ch.date?.let { date = it }; pick = "time" }
         "time" -> TimeSheet(time ?: LocalTime.now(), onDismiss = { pick = null }) { time = it; pick = null }
+        "category" -> NewCategorySheet(money, income = kind == TxKind.Income, onDismiss = { pick = null }) { id, _ -> catId = id; pick = null }
+        // The new account is the one with the highest id; pick it for this transaction.
+        "account" -> NewAccountSheet(money, onDismiss = { pick = null }) { _ ->
+            pick = null
+            scope.launch { money.accounts.first().maxByOrNull { it.id }?.let { a -> if (kind == TxKind.Transfer && acc != null) toId = a.id else accId = a.id } }
+        }
     }
 }

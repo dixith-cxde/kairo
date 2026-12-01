@@ -2,6 +2,8 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.ExpressiveGroup
+import app.kairo.ui.onboarding.tourTarget
 import app.kairo.ui.common.FitText
 
 import androidx.compose.animation.core.animateDpAsState
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,7 +30,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -76,23 +75,15 @@ internal fun CalHeader(title: String, year: Int, unit: String, onToday: (() -> U
     }
 }
 
-/** Canvas .crow: Month / Week / Day, real connected toggle buttons across the full width. */
+/** Canvas .crow: Month / Week / Day, the shared Expressive connected group across the full width. */
 @Composable
 internal fun ViewRow(view: CalView, onPick: (CalView) -> Unit) {
-    val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            CalView.entries.forEachIndexed { i, v ->
-                ToggleButton(
-                    checked = v == view, onCheckedChange = { onPick(v) },
-                    shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); 2 -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() },
-                    colors = ToggleButtonDefaults.colors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) { FitText(v.name, style = MaterialTheme.typography.labelLarge) }
-            }
-        }
+        ExpressiveGroup(
+            CalView.entries, { it == view }, onPick, Modifier.weight(1f).tourTarget("cal.views", 24.dp),
+            colors = ToggleButtonDefaults.colors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
+        ) { v, _ -> FitText(v.name, style = MaterialTheme.typography.labelLarge) }
     }
 }
 
@@ -119,9 +110,10 @@ private fun Dots(task: Boolean, event: Boolean, onFill: Boolean, modifier: Modif
 /** Canvas .ccal: six weeks, Monday first, in an item card; dots for open tasks (primary) and events (tertiary). */
 @Composable
 internal fun MonthGrid(month: YearMonth, today: LocalDate, picked: LocalDate, hasTask: (LocalDate) -> Boolean, hasEvent: (LocalDate) -> Boolean, onPick: (LocalDate) -> Unit) {
+    // Tour target after the top gap, so the outline hugs the card.
     val c = MaterialTheme.colorScheme
     val first = month.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(28.dp)).background(KairoTheme.colors.item).padding(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).tourTarget("cal.month", 28.dp).clip(RoundedCornerShape(28.dp)).background(KairoTheme.colors.item).padding(8.dp)) {
         Row(Modifier.fillMaxWidth()) {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach {
                 Text(it, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, modifier = Modifier.weight(1f).height(24.dp).padding(top = 4.dp),
@@ -192,7 +184,7 @@ internal fun WeekStrip(monday: LocalDate, today: LocalDate, picked: LocalDate, l
 internal fun SummaryCard(label: String, big: String, chips: List<Pair<Int, String>>) {
     val c = MaterialTheme.colorScheme
     val k = KairoTheme.colors
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(28.dp)).background(k.item).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).tourTarget("cal.summary", 28.dp).clip(RoundedCornerShape(28.dp)).background(k.item).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
         if (big.isNotEmpty()) Text(big, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = c.onSurface)
         if (chips.isNotEmpty()) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

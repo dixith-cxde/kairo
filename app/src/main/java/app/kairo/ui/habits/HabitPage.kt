@@ -185,7 +185,7 @@ fun HabitPage(id: Long, onBack: () -> Unit) {
             item(key = "set") { SectionTitle("Settings") }
             item(key = "rows") {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    SettingRow(R.drawable.ic_notifications, "Reminder", h.reminderTime?.format(Clock) ?: "Off", top = true) { sheet = "remind" }
+                    SettingRow(R.drawable.ic_notifications, "Reminder", h.reminderTime?.format(Clock)?.let { it + if (h.e.remindEvery > 0) " · every " + minText(h.e.remindEvery) else "" } ?: "Off", top = true) { sheet = "remind" }
                     SettingRow(R.drawable.ic_repeat, "Repeat on", schedule(h), top = false) { sheet = "repeat" }
                 }
                 Text("Started ${h.createdAt.format(Started)} · ${h.total()} check-ins in all", style = MaterialTheme.typography.labelMedium,
@@ -251,7 +251,7 @@ private fun Hero(h: Habit, streak: Int, unit: String, timer: HabitTimer, today: 
             val status = when {
                 h.archived -> "Archived · no reminders"
                 h.paused(today) -> "Paused" + (h.e.pauseTo?.let { " until " + it.format(DayFmt) } ?: "") + " · streak kept"
-                else -> (h.reminderTime?.let { "Reminder at " + it.format(Clock) } ?: "No reminder") + " · " + when {
+                else -> (h.reminderTime?.let { "Reminder at " + it.format(Clock) + if (h.e.remindEvery > 0) ", every " + minText(h.e.remindEvery) else "" } ?: "No reminder") + " · " + when {
                     h.goal == Goal.Time && !h.done(today) -> if (timer.running) "timer running · " + timer.clock else "${timer.value.toInt()} of ${num(h.target)} min today"
                     h.goal == Goal.Count && !h.done(today) -> "${num(h.count(today))} of ${num(h.target)} ${h.e.unit} today".replace("  ", " ")
                     h.done(today) -> "done today"

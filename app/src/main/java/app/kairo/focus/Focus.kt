@@ -79,6 +79,11 @@ class FocusController(private val app: KairoApplication) {
     val state: StateFlow<FocusState> = _state.asStateFlow()
     private var phaseStartedAt = prefs.getLong("phaseStartedAt", 0)
 
+    // An app update or a restart clears every alarm Kairo set; a running timer re-arms its end alarm
+    // (and its live notification) when the app starts again. Past its end, the alarm fires at once.
+    // Posted, not called: set() redraws the widget, which reads app.focus, still being created here.
+    init { android.os.Handler(android.os.Looper.getMainLooper()).post { _state.value.takeIf { it.running }?.let { set(it) } } }
+
     fun start(taskId: Long? = _state.value.taskId, habitId: Long? = _state.value.habitId) {
         val s = _state.value
         val phase = if (s.phase == Phase.Idle) Phase.Focus else s.phase

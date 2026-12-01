@@ -19,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -29,7 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -50,11 +49,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kairo.R
 import app.kairo.data.db.AccountEntity
@@ -62,6 +60,7 @@ import app.kairo.data.db.AccountType
 import app.kairo.data.model.ListColor
 import app.kairo.data.money.Money
 import app.kairo.data.money.MoneyRepository
+import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.theme.KairoTheme
 import kotlinx.coroutines.launch
 
@@ -119,20 +118,12 @@ fun AccountSheet(
                 KairoField(name, { name = it }, "Name · e.g. HDFC savings", KeyboardCapitalization.Words, ImeAction.Next) {}
             }
             Text("Type", style = MaterialTheme.typography.titleSmallEmphasized, color = c.primary)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                AccountType.entries.forEachIndexed { i, t ->
-                    ToggleButton(
-                        checked = t == type,
-                        onCheckedChange = { type = t },
-                        shapes = when (i) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            AccountType.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                    ) { Text(t.name, maxLines = 1, softWrap = false) }
-                }
-            }
+            ExpressiveGroup(
+                AccountType.entries, isOn = { it == type }, onPick = { type = it },
+                height = Dp.Unspecified,
+                colors = ToggleButtonDefaults.colors(),
+                contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
+            ) { t, _ -> Text(t.name, maxLines = 1, softWrap = false) }
             Text("Color", style = MaterialTheme.typography.titleSmallEmphasized, color = c.primary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 ListColor.entries.forEach { co ->

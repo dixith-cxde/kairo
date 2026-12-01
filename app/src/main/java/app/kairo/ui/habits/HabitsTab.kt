@@ -3,6 +3,7 @@
 package app.kairo.ui.habits
 
 import androidx.compose.foundation.lazy.rememberLazyListState
+import app.kairo.ui.onboarding.tourTarget
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import app.kairo.ui.common.SelectionTopBar
@@ -177,6 +178,8 @@ fun HabitsTab(
                     val motion = MaterialTheme.motionScheme
                     val key = "h${h.id}"
                     Column((if (reorder.dragging == key) Modifier.reorderItem(reorder, key) else Modifier.animateItem(placementSpec = motion.defaultSpatialSpec(), fadeInSpec = motion.defaultEffectsSpec(), fadeOutSpec = motion.fastEffectsSpec()))) {
+                        // The first row is the tour's "check it off" target.
+                        androidx.compose.foundation.layout.Box(if (i == 0) Modifier.tourTarget("habits.row", 28.dp) else Modifier) {
                         HabitRow(h, day, today, if (h.scheduled(day)) RowKind.Due else RowKind.Rest, i, list.size,
                             onTap = { onTap(h) }, onSwipe = { onSwipe(h, it) }, onOpen = { onOpenHabit(h.id) },
                             selected = h.id in selection, selecting = selection.active, onSelect = { selection.toggle(h.id) },
@@ -186,6 +189,7 @@ fun HabitsTab(
                                     if (a >= 0 && b >= 0) order.add(b, order.removeAt(a))
                                 },
                                 onDone = { val ids = order.toList(); scope.launch { app.habits.reorder(ids, habits) } }))
+                        }
                         if (i < list.lastIndex) Spacer(Modifier.height(3.dp))
                     }
                 }

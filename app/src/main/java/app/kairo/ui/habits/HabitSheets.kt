@@ -4,10 +4,12 @@ package app.kairo.ui.habits
 
 import app.kairo.ui.common.rememberKeyboardCloser
 
+import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.FitText
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,8 +27,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -99,16 +100,13 @@ fun PauseSheet(onDismiss: () -> Unit, onPause: (Int?) -> Unit) {
     val choices = listOf<Pair<String, Int?>>("3 days" to 3, "1 week" to 7, "2 weeks" to 14, "Until I resume" to null)
     var pick by rememberSaveable { mutableStateOf(1) }
     Drawer("Pause habit", onDismiss, "Pause", onAction = { onPause(choices[pick].second) }) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            choices.forEachIndexed { i, (label, _) ->
-                ToggleButton(
-                    checked = pick == i, onCheckedChange = { pick = i },
-                    shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() },
-                    modifier = Modifier.weight(if (i == 3) 1.6f else 1f),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
-                ) { FitText(label, style = MaterialTheme.typography.labelLarge) }
-            }
-        }
+        ExpressiveGroup(
+            choices.indices.toList(), { it == pick }, { pick = it },
+            height = 40.dp,
+            weight = { if (it == 3) 1.6f else 1f },
+            colors = ToggleButtonDefaults.colors(),
+            contentPadding = PaddingValues(horizontal = 4.dp),
+        ) { i, _ -> FitText(choices[i].first, style = MaterialTheme.typography.labelLarge) }
     }
 }
 

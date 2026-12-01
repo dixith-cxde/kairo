@@ -133,13 +133,12 @@ private fun DrawerHost(
     content = content,
 )
 
-/** Finance drawer → a page or a sheet ("account", "ivy", "export" in [CreateSheets]). */
+/** Finance drawer → a page or a sheet ("account", "category" in [CreateSheets]). */
 internal fun financeAction(a: FinanceAction, open: (Route) -> Unit, sheet: (String) -> Unit) = when (a) {
     FinanceAction.Bills -> open(Route.RecurringRoute)
     FinanceAction.Reports -> open(Route.ReportRoute)
     FinanceAction.AddAccount -> sheet("account")
-    FinanceAction.Import -> sheet("ivy")
-    FinanceAction.Export -> sheet("export")
+    FinanceAction.AddCategory -> sheet("category")
 }
 
 /** v2 pages with their own bottom toolbar or main button: the floating nav steps aside on these. */

@@ -50,6 +50,10 @@ data class HabitEntity(
     val pauseFrom: LocalDate? = null,
     val pauseTo: LocalDate? = null,
     @ColumnInfo(defaultValue = "''") val notes: String = "",
+    /** v14: remind again every this many minutes after [reminderTime] (0 = once a day)… */
+    @ColumnInfo(defaultValue = "0") val remindEvery: Int = 0,
+    /** …until this minute of the day (default 9 PM). */
+    @ColumnInfo(defaultValue = "1260") val remindUntil: Int = 21 * 60,
 )
 
 /**

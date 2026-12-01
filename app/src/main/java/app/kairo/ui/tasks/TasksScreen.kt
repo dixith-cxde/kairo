@@ -40,6 +40,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairo.R
+import app.kairo.ui.onboarding.tourTarget
 import app.kairo.data.model.Task
 import app.kairo.ui.common.DateChoice
 import app.kairo.ui.common.DateSheet
@@ -150,8 +151,9 @@ fun TasksScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 168.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                item(key = "views") { ViewGroup(view) { view = it; selection.clear() } }
-                item(key = "hero") { with(entrance) { Hero(heroTitle, nextLine, heroDone, heroTotal, Modifier.enter("hero", 0)) } }
+                // The bottom gap sits outside the tour target, so the outline hugs the 40dp group.
+                item(key = "views") { ViewGroup(view, Modifier.padding(bottom = 12.dp).tourTarget("views", 20.dp)) { view = it; selection.clear() } }
+                item(key = "hero") { with(entrance) { Hero(heroTitle, nextLine, heroDone, heroTotal, Modifier.enter("hero", 0).tourTarget("hero", 28.dp)) } }
                 item(key = "lists") { ListRow(lists, pickedList) { pickedList = it; selection.clear() } }
                 sections.forEachIndexed { si, s ->
                     item(key = "h-${s.key}") {

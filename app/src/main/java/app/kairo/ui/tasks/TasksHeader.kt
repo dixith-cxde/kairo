@@ -2,6 +2,7 @@
 
 package app.kairo.ui.tasks
 
+import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.FitText
 
 import androidx.compose.runtime.setValue
@@ -64,30 +65,21 @@ import app.kairo.ui.common.fullBleed
 import app.kairo.ui.common.slowSpin
 import app.kairo.ui.shapes.polygon
 import app.kairo.ui.theme.KairoTheme
-/** Canvas .cg: real connected ToggleButtons, chip grey; the picked one is solid primary. */
+/** Canvas .cg: the shared Expressive connected group, chip grey; the picked one is solid primary. */
 @Composable
-internal fun ViewGroup(view: TaskView, onPick: (TaskView) -> Unit) {
+internal fun ViewGroup(view: TaskView, modifier: Modifier = Modifier, onPick: (TaskView) -> Unit) {
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        TaskView.entries.forEachIndexed { i, v ->
-            ToggleButton(
-                checked = v == view,
-                onCheckedChange = { onPick(v) },
-                shapes = when (i) {
-                    0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    TaskView.entries.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = k.chip, contentColor = c.onSurfaceVariant,
-                    checkedContainerColor = c.primary, checkedContentColor = c.onPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.weight(v.name.length + 2f).height(40.dp).semantics { role = Role.RadioButton },
-            ) { FitText(v.name, style = MaterialTheme.typography.labelLarge) }
-        }
-    }
+    ExpressiveGroup(
+        TaskView.entries, { it == view }, onPick, modifier,
+        height = 40.dp,
+        weight = { it.name.length + 2f },
+        colors = ToggleButtonDefaults.colors(
+            containerColor = k.chip, contentColor = c.onSurfaceVariant,
+            checkedContainerColor = c.primary, checkedContentColor = c.onPrimary,
+        ),
+        contentPadding = PaddingValues(horizontal = 4.dp),
+    ) { v, _ -> FitText(v.name, style = MaterialTheme.typography.labelLarge) }
 }
 
 /** Compact hero (canvas .hero): wavy ring on a slowly turning Cookie-12, title and the next task. */

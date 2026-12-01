@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.kairo.R
+import app.kairo.ui.onboarding.tourTarget
 import app.kairo.navigation.Tab
 import app.kairo.ui.theme.KairoTheme
 
@@ -105,6 +106,7 @@ fun FloatingNavBar(
             Modifier
                 .graphicsLayer { translationY = hide * 120.dp.toPx(); alpha = (1f - hide * 1.4f).coerceIn(0f, 1f) }
                 .height(BarHeight)
+                .tourTarget("nav", BarHeight / 2)
                 .floatShadow(barShape, k.floatShadow)
                 .background(k.navBg, barShape)
                 .padding(horizontal = 8.dp)
@@ -207,7 +209,7 @@ private fun CreateButton(open: Boolean, big: Boolean, onClick: () -> Unit, menu:
                     contentColor = c.onPrimary,
                     elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
                     interactionSource = interaction,
-                    modifier = Modifier.size(side).floatShadow(shape, KairoTheme.colors.floatShadow),
+                    modifier = Modifier.size(side).tourTarget("add", corner).floatShadow(shape, KairoTheme.colors.floatShadow),
                 ) {
                     Icon(
                         painterResource(if (open) R.drawable.ic_close else R.drawable.ic_add_bold),

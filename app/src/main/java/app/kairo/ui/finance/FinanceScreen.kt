@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.ExpressiveGroup
+import app.kairo.ui.onboarding.tourTarget
 import app.kairo.ui.common.FitText
 
 import androidx.compose.foundation.background
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,8 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -93,7 +91,10 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
     val month = YearMonth.from(today).plusMonths(monthOff.toLong())
 
     val txs by money.transactions.collectAsStateWithLifecycle(initialValue = emptyList())
-    val accounts by money.accounts.collectAsStateWithLifecycle(initialValue = emptyList())
+    val accounts0 by money.accounts.collectAsStateWithLifecycle(initialValue = null)
+    val accounts = accounts0.orEmpty()
+    val noAccounts = accounts0?.isEmpty() == true
+    var newAccount by rememberSaveable { mutableStateOf(false) }
     val cats by money.categories.collectAsStateWithLifecycle(initialValue = emptyList())
     val balances by money.balances.collectAsStateWithLifecycle(initialValue = emptyList())
     val budgets by money.budgets.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -134,7 +135,7 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                         Text("${month.year}", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp))
                         Spacer(Modifier.weight(1f))
                         // ‹ › sit by the month they change, left of Reports (owner, 2026-11-30).
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.tourTarget("fin.month", 24.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { monthOff-- }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous month", tint = c.onSurface) }
                             IconButton(onClick = { monthOff++ }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Next month", tint = c.onSurface) }
                             IconButton(onClick = onReports, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_bar_chart), "Reports", tint = c.onSurfaceVariant) }
@@ -142,8 +143,9 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                     }
                 }
                 item(key = "views") { Views(accountsView) { accountsView = it } }
+                if (noAccounts) item(key = "noacc") { NoAccountCard(onAdd = { newAccount = true }) }
                 if (accountsView) {
-                    item(key = "total") { TotalCard(balances, prefs.finExcluded) }
+                    if (!noAccounts) item(key = "total") { TotalCard(balances, prefs.finExcluded) }
                     val rows = balances.chunked(2)
                     itemsIndexed(rows, key = { _, r -> "acc" + r.first().account.id }) { _, pair ->
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,7 +173,7 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                             trailingIcon = { Icon(painterResource(R.drawable.ic_close), "Show all accounts", Modifier.size(18.dp)) })
                     } }
                     item(key = "filter") { TypeFilter(kind) { kindName = it?.name } }
-                    if (days.isEmpty()) item(key = "empty") {
+                    if (days.isEmpty() && !noAccounts) item(key = "empty") {
                         EmptyState("No transactions", "", size = 120.dp, color = c.tertiaryContainer, icon = R.drawable.ic_receipt_long, modifier = Modifier.padding(top = 16.dp))
                     }
                     days.forEach { (d, list) ->
@@ -200,28 +202,22 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
         SelectionTopBar(selection, shown.map { it.id }, Modifier.align(Alignment.TopCenter))
         MoneySelectionToolbar(selection, txs, Modifier.align(Alignment.BottomCenter))
     }
+    if (newAccount) NewAccountSheet(money, onDismiss = { newAccount = false }) { msg -> newAccount = false; scope.launch { snackbar.showSnackbar(msg) } }
 }
 
 /** Activity | Accounts: a full-width connected pair, the two tabs of Finance. */
 @Composable
 private fun Views(accounts: Boolean, onPick: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
-    val k = KairoTheme.colors
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            listOf(false to ("Activity" to R.drawable.ic_receipt_long), true to ("Accounts" to R.drawable.ic_account_balance_wallet)).forEachIndexed { i, (v, lt) ->
-                ToggleButton(
-                    checked = accounts == v, onCheckedChange = { onPick(v) },
-                    shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                    colors = ToggleButtonDefaults.colors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.weight(1f).height(48.dp).semantics { role = Role.Tab },
-                ) {
-                    Icon(painterResource(lt.second), null, Modifier.size(18.dp))
-                    Spacer(Modifier.size(6.dp))
-                    FitText(lt.first, style = MaterialTheme.typography.labelLarge)
-                }
-            }
+        ExpressiveGroup(
+            listOf(false, true), { it == accounts }, onPick, Modifier.weight(1f).tourTarget("fin.views", 24.dp),
+            colors = ToggleButtonDefaults.colors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
+            role = Role.Tab,
+        ) { v, _ ->
+            Icon(painterResource(if (v) R.drawable.ic_account_balance_wallet else R.drawable.ic_receipt_long), null, Modifier.size(18.dp))
+            Spacer(Modifier.size(6.dp))
+            FitText(if (v) "Accounts" else "Activity", style = MaterialTheme.typography.labelLarge)
         }
     }
 }

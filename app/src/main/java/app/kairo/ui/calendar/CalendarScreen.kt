@@ -61,7 +61,9 @@ fun CalendarScreen(
     onSearch: () -> Unit = {}, onVoice: () -> Unit = {}, onAccount: () -> Unit = {}, onOpenEvent: (CalEvent) -> Unit = {}, onMenu: (() -> Unit)? = null,
 ) {
     val today = LocalDate.now()
-    var viewName by rememberSaveable { mutableStateOf(CalView.Month.name) }
+    // Month / Week / Day is remembered across launches (owner, 2026-12-01), like Focus's clock view.
+    val calPrefs = androidx.compose.ui.platform.LocalContext.current.let { remember { it.getSharedPreferences("calendar", android.content.Context.MODE_PRIVATE) } }
+    var viewName by rememberSaveable { mutableStateOf(calPrefs.getString("view", null)?.takeIf { v -> CalView.entries.any { it.name == v } } ?: CalView.Month.name) }
     val view = CalView.valueOf(viewName)
     var picked by rememberSaveable { mutableStateOf(today.toEpochDay()) }
     val day = LocalDate.ofEpochDay(picked)
@@ -144,7 +146,7 @@ fun CalendarScreen(
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 168.dp)) {
             item(key = "banner") { if (!granted && !later) CalAccessBanner(onAllow = { ask.launch(Manifest.permission.READ_CALENDAR) }, onLater = { later = true }) }
             item(key = "head") { CalHeader(title, day.year, view.name.lowercase(), onToday = if (day != today) ({ picked = today.toEpochDay() }) else null, onPrev = { go(-1) }, onNext = { go(1) }) }
-            item(key = "row") { ViewRow(view, onPick = { viewName = it.name }) }
+            item(key = "row") { ViewRow(view, onPick = { viewName = it.name; calPrefs.edit().putString("view", it.name).apply() }) }
             item(key = "top") {
                 when (view) {
                     CalView.Month -> androidx.compose.foundation.layout.Box(swipe) {

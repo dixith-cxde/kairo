@@ -78,3 +78,16 @@ Then, roughly in order:
 - Ivy planned payments always become *monthly* bills (Kairo bills are monthly only).
 - Old 1.3.1 files over 300 lines still exist (CalendarScreen was rewritten; `ui/money/MoneyDetails.kt`, `MoneyScreen.kt`, `Widgets.kt`, `FocusScreen.kt`, `SettingsScreen.kt`, `StatsScreen.kt`…): split them when a step touches them. Unused 1.3.1 money screens (`MoneyScreen`, Insights) can be removed once Finance is complete.
 - CLAUDE.md §1 still describes the design phase in places; the owner started the build on 2026-11-28.
+
+## Session 2026-12-01 (uncommitted)
+
+- **Onboarding v2**: `ui/onboarding/Welcome.kt` (4 pages + "What should we call you?" with photo and name), `Tour.kt` (8-step spotlight over v2 controls: views, hero, lists ☰, search, avatar, nav, +, swipe tip). New DataStore keys `onboardedV2` / `tourDoneV2`, so v1 users see it once. Settings → Help → Replay the tour. `FirstRun.kt` hosts welcome, tour and the update offer.
+- **Profile**: name + photo (`data/settings/ProfilePhoto.kt`, 512px JPEG in app files; system photo picker, no permission). `ui/profile/Avatar.kt` on Cookie-9 everywhere the account button was; Settings top card opens `ProfileSheet`.
+- **Greeting splash**: built, then dropped by the owner the same day ("not really working").
+- **Finance**: "New category" (+) at the end of the Category menu in the amount drawer, and "New account" on the Account menu; `NewCategorySheet.kt`. `NoAccountCard.kt` on Activity and Accounts while there's no account. Finance drawer: Bills, Reports, Add account, Add category (Ivy import/export only in Settings → Data; Settings import now uses the preview drawer).
+- **Habits**: reminders repeat through the day (Once · 2 h · 3 h · Custom 30 min–6 h, until 6–11 PM). DB v14 `habits.remindEvery` / `remindUntil`; one alarm per habit always set for the next slot (`HabitReminders.nextReminder`). UI in `ui/habits/HabitRemind.kt`.
+- **Timer widget**: fixed 2x2, `resizeMode="none"`; the Pill keeps its proportions (ScaleToFit.CENTER). Wide/tall layouts removed. An already-placed widget may keep its old size until re-added.
+- **Native button groups (owner, 2026-12-01)**: every connected choice row now goes through `ui/common/ConnectedGroup.kt` → `ExpressiveGroup` (real `ButtonGroup` + `animateWidth`: press springs the button wider and squeezes neighbours; connected shapes morph). Never hand-roll a Row of ToggleButtons again. Exception: the Tasks list filter (`ListRow`, a scrolling LazyRow) — ButtonGroup can't scroll; still hand-rolled, open question for the owner. Focus view switcher is capped at 280dp wide (estimate, not checked on screen).
+- **Tour outline**: 8dp even gap, corners concentric with each control, 3dp ring drawn outside the hole; targets measure the control itself (views group's bottom gap moved outside the target).
+- **Focus Ring view**: drawn by `ui/common/WavyRing.kt` (Canvas), not `CircularWavyProgressIndicator`: the M3 one's wave depth is locked to its wavelength (a fractional `amplitude` drew flat in material3 1.5.0), so at 284dp it was either packed tight or too squiggly. 6dp line, 2.5dp waves 24dp apart, 3dp gap, flat track, drifting waves. Owner approved look by iteration on 2026-12-01. Everywhere else keeps the real indicator.
+- **Focus alarm re-arm**: `FocusController` re-sets the end alarm on app start (updates/reboots clear alarms).

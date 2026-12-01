@@ -3,6 +3,7 @@
 package app.kairo.ui.habits
 
 import androidx.compose.animation.animateColorAsState
+import app.kairo.ui.onboarding.tourTarget
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -75,7 +76,7 @@ fun WeekCard(habits: List<Habit>, monday: LocalDate, picked: LocalDate, today: L
         else -> monday.format(Short) + " – " + monday.plusDays(6).format(Short)
     }
     val thisWeek = monday == today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(KairoTheme.colors.item).padding(horizontal = 8.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().tourTarget("habits.week", 28.dp).clip(RoundedCornerShape(28.dp)).background(KairoTheme.colors.item).padding(horizontal = 8.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = c.onSurface)

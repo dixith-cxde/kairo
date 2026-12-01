@@ -39,9 +39,10 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * One daily alarm per habit with a reminder time (request code 8,000,000 + id). It's set for the
- * next time that hasn't passed; when it fires it shows the notification and sets tomorrow's.
- * A habit already checked today is skipped for today.
+ * One alarm per habit with a reminder time (request code 8,000,000 + id), always set for the next
+ * reminder that hasn't passed. A habit can remind once a day, or from its time every N minutes
+ * until its end time (v14). When it fires it notifies and sets the next one. A habit already
+ * checked today skips the rest of today.
  */
 class HabitReminders(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -51,10 +52,7 @@ class HabitReminders(private val context: Context) {
     }
 
     fun schedule(h: Habit) {
-        val t = h.reminderTime ?: return
-        val now = LocalDateTime.now()
-        var at = LocalDateTime.of(LocalDate.now(), t)
-        if (!at.isAfter(now) || h.doneOn(LocalDate.now())) at = at.plusDays(1)
+        val at = nextReminder(h, LocalDateTime.now()) ?: return
         val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val pi = PendingIntent.getBroadcast(
             context, CODE + h.id.toInt(),
@@ -73,6 +71,23 @@ class HabitReminders(private val context: Context) {
     }
 
     companion object {
+        /** Today's reminder times: the start, then every [HabitEntity.remindEvery] minutes up to the end. */
+        fun times(h: Habit): List<LocalTime> {
+            val start = h.reminderTime ?: return emptyList()
+            val every = h.e.remindEvery
+            if (every <= 0) return listOf(start)
+            val first = start.toSecondOfDay() / 60
+            return (first..h.e.remindUntil.coerceAtLeast(first) step every).map { LocalTime.of(it / 60 % 24, it % 60) }
+        }
+
+        /** The next reminder strictly after [now]: later today if not done yet, else tomorrow's first. */
+        fun nextReminder(h: Habit, now: LocalDateTime): LocalDateTime? {
+            val slots = times(h).ifEmpty { return null }
+            val today = now.toLocalDate()
+            if (!h.doneOn(today)) slots.map { LocalDateTime.of(today, it) }.firstOrNull { it.isAfter(now) }?.let { return it }
+            return LocalDateTime.of(today.plusDays(1), slots.first())
+        }
+
         const val CHANNEL = "habits"
         const val EXTRA = "habitId"
         const val ACTION_DONE = "app.kairo.HABIT_DONE"
@@ -95,7 +110,7 @@ class HabitReminderReceiver : BroadcastReceiver() {
             try {
                 val h = app.habits.habits.first().firstOrNull { it.id == id } ?: return@launch
                 if (!h.doneOn(LocalDate.now())) notify(context, h, app.settings.settings.first().appLock)
-                HabitReminders(context).schedule(h.copy(logs = h.logs + (LocalDate.now() to DayLog(1, 0.0)))) // → tomorrow
+                HabitReminders(context).schedule(h) // the next one: later today, or tomorrow
             } finally { pending.finish() }
         }
     }

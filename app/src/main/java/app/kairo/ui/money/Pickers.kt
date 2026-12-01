@@ -27,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -39,7 +38,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -55,15 +54,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kairo.R
 import app.kairo.data.db.CategoryEntity
+import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.shapes.polygon
 import app.kairo.ui.theme.KairoTheme
 
@@ -154,27 +151,18 @@ fun CategoryPicker(
         }
         if (shown.isEmpty()) Text("No categories yet. Tap New.", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
-        else Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            shown.forEachIndexed { i, ct ->
-                val on = ct.id == selected
-                ToggleButton(
-                    checked = on,
-                    onCheckedChange = { onPick(if (on && optional) null else ct.id) },
-                    shapes = when {
-                        shown.size == 1 -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        i == shown.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
-                    // The chosen one grows a little (Stash: flex 1 → 1.4).
-                    modifier = Modifier.weight(if (on) 1.4f else 1f).height(48.dp).semantics { role = Role.RadioButton },
-                ) {
-                    MiniBadge(ct, 22)
-                    Spacer(Modifier.width(6.dp))
-                    Text(ct.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+        else ExpressiveGroup(
+            shown,
+            isOn = { it.id == selected },
+            onPick = { ct -> onPick(if (ct.id == selected && optional) null else ct.id) },
+            // The chosen one grows a little (Stash: flex 1 → 1.4).
+            weight = { if (it.id == selected) 1.4f else 1f },
+            colors = ToggleButtonDefaults.colors(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+        ) { ct, _ ->
+            MiniBadge(ct, 22)
+            Spacer(Modifier.width(6.dp))
+            Text(ct.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     if (all) CategoryListSheet(cats, selected, optional, onDismiss = { all = false }, onNew = { all = false; onFullCreate() }) { onPick(it); all = false }

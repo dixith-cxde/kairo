@@ -23,7 +23,12 @@ data class AppSettings(
     val lockAfterSec: Int = 0,               // 0 = every time, 60, 300 (same choices as Stash)
     val blockScreenshots: Boolean = false,   // FLAG_SECURE: no screenshots, recordings or recents preview
     val onboarded: Boolean = false,          // welcome pages seen
-    val tourDone: Boolean = false,           // spotlight tour seen
+    /** Tabs whose spotlight tour has been seen (Tab names); each tab explains itself on first visit. */
+    val toursSeen: Set<String> = emptySet(),
+    /** Your name, for the greeting and the avatar's initial ("" = not given). */
+    val name: String = "",
+    /** Bumped each time a photo is saved (busts the cache); 0 = no photo. See [ProfilePhoto]. */
+    val avatar: Int = 0,
     /** Calendar tab: what the calendars drawer hides ("tasks", "list:<id>", "phone:<calendarId>"). */
     val calHidden: Set<String> = emptySet(),
     /** Finance: account ids left out of the total (the tick on each account tile). */
@@ -41,8 +46,12 @@ class SettingsStore(private val context: Context) {
     private val appLock = booleanPreferencesKey("appLock")
     private val lockAfter = androidx.datastore.preferences.core.intPreferencesKey("lockAfter")
     private val secure = booleanPreferencesKey("blockScreenshots")
-    private val onboardedKey = booleanPreferencesKey("onboarded")
-    private val tourKey = booleanPreferencesKey("tourDone")
+    // v2 keys: everyone (v1 users too) sees the v2 welcome, profile page and tour once.
+    private val onboardedKey = booleanPreferencesKey("onboardedV2")
+    private val tourKey = booleanPreferencesKey("tourDoneV2") // the first, Tasks-only tour: counts as Tasks seen
+    private val toursKey = androidx.datastore.preferences.core.stringSetPreferencesKey("toursSeen")
+    private val nameKey = stringPreferencesKey("name")
+    private val avatarKey = androidx.datastore.preferences.core.intPreferencesKey("avatar")
     private val calHiddenKey = androidx.datastore.preferences.core.stringSetPreferencesKey("calHidden")
     private val finExKey = androidx.datastore.preferences.core.stringSetPreferencesKey("finExcluded")
 
@@ -56,7 +65,9 @@ class SettingsStore(private val context: Context) {
             lockAfterSec = p[lockAfter] ?: 0,
             blockScreenshots = p[secure] ?: false,
             onboarded = p[onboardedKey] ?: false,
-            tourDone = p[tourKey] ?: false,
+            toursSeen = (p[toursKey] ?: emptySet()) + (if (p[tourKey] == true) setOf("Tasks") else emptySet()),
+            name = p[nameKey] ?: "",
+            avatar = p[avatarKey] ?: 0,
             calHidden = p[calHiddenKey] ?: emptySet(),
             finExcluded = p[finExKey] ?: emptySet(),
         )
@@ -71,7 +82,12 @@ class SettingsStore(private val context: Context) {
     suspend fun setLockAfter(sec: Int) = context.store.edit { it[lockAfter] = sec }
     suspend fun setBlockScreenshots(v: Boolean) = context.store.edit { it[secure] = v }
     suspend fun setOnboarded(v: Boolean) = context.store.edit { it[onboardedKey] = v }
-    suspend fun setTourDone(v: Boolean) = context.store.edit { it[tourKey] = v }
+    suspend fun setTourSeen(tab: String) = context.store.edit { it[toursKey] = (it[toursKey] ?: emptySet()) + tab }
+    /** Settings → Replay the tour: every tab explains itself again on its next visit. */
+    suspend fun resetTours() = context.store.edit { it[toursKey] = emptySet(); it[tourKey] = false }
+    suspend fun setName(v: String) = context.store.edit { it[nameKey] = v.trim() }
+    /** [photo] = true after [ProfilePhoto.save] wrote a new file; false after it was removed. */
+    suspend fun setAvatar(photo: Boolean) = context.store.edit { it[avatarKey] = if (photo) (System.currentTimeMillis() % Int.MAX_VALUE).toInt().coerceAtLeast(1) else 0 }
     /** Counts one account in the Finance total, or leaves it out. */
     suspend fun setCounted(accountId: Long, counted: Boolean) = context.store.edit {
         val now = it[finExKey] ?: emptySet()

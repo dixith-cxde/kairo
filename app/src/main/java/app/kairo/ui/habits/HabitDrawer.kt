@@ -85,11 +85,11 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
     var d by rememberSaveable(stateSaver = DraftSaver) {
         mutableStateOf(habit?.let { h ->
             HabitDraft(h.name, h.icon.ifEmpty { "star" }, h.shapeName, h.color, h.e.goal, h.e.target, h.e.unit, h.e.step, h.weekdays, h.perWeek,
-                h.reminderTime != null, h.reminderTime ?: LocalTime.of(9, 0), h.e.notes)
+                h.reminderTime != null, h.reminderTime ?: LocalTime.of(9, 0), h.e.notes,
+                h.e.remindEvery, LocalTime.of(h.e.remindUntil / 60 % 24, h.e.remindUntil % 60))
         } ?: HabitDraft("", "star", HabitLook.shapes.random(), ListColor.entries.random(), "yes", 1.0, "", 1.0, null, null, true, LocalTime.of(9, 0)))
     }
     var iconOpen by rememberSaveable { mutableStateOf(false) }
-    var other by rememberSaveable { mutableStateOf(d.time !in QuickTimes) }
     val name = d.name.trim()
     val clash = name.isNotEmpty() && all.any { it.id != habit?.id && it.name.equals(name, ignoreCase = true) }
     val ok = name.isNotEmpty() && !clash
@@ -99,15 +99,19 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
         if (!ok) return
         haptic.performHapticFeedback(HapticFeedbackType.Confirm) // rule 9: save on a sheet
         val t = if (d.remind) d.time else null
+        val every = if (d.remind) d.every else 0
+        val until = d.until.hour * 60 + d.until.minute
         val target = when (d.goal) { "yes" -> 1.0; else -> d.target.coerceAtLeast(0.5) }
         val unit = when (d.goal) { "count" -> d.unit.ifBlank { "times" }; "time" -> "min"; else -> "" }
         val step = if (d.goal == "count") d.step else 1.0
         val days = if (d.perWeek != null) null else d.days?.sorted()?.joinToString(",")
         app.appScope.launch {
             if (habit == null) app.habits.add(HabitEntity(name = name, shape = ListShape.Square, color = d.color, reminderTime = t, icon = d.icon, hshape = d.shape,
-                goal = d.goal, target = target, unit = unit, step = step, days = days, perWeek = d.perWeek, notes = d.details.trim()))
+                goal = d.goal, target = target, unit = unit, step = step, days = days, perWeek = d.perWeek, notes = d.details.trim(),
+                remindEvery = every, remindUntil = until))
             else app.habits.update(habit.e.copy(name = name, color = d.color, reminderTime = t, icon = d.icon, hshape = d.shape,
-                goal = d.goal, target = target, unit = unit, step = step, days = days, perWeek = d.perWeek, notes = d.details.trim()))
+                goal = d.goal, target = target, unit = unit, step = step, days = days, perWeek = d.perWeek, notes = d.details.trim(),
+                remindEvery = every, remindUntil = until))
         }
         close()
     }
@@ -157,21 +161,7 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
                     if (part == null) HItem(0, 3, "Goal") { GoalBody(d) { d = it } }
                     if (part == null || part == "repeat") HItem(if (part == null) 1 else 0, items, if (part == null) "Repeat on" else null) { RepeatBody(d) { d = it } }
                     if (part == null || part == "remind") HItem(if (part == null) 2 else 0, items, null) {
-                        Box(Modifier.padding(horizontal = 8.dp)) {
-                            SwitchLine("Remind me", d.remind) { on -> if (on) askNotifications(); d = d.copy(remind = on) }
-                        }
-                        Text(if (d.remind) clock(d.time) else "Off", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 8.dp))
-                        if (d.remind) {
-                            Box(Modifier.padding(top = 8.dp)) {
-                                Connected(QuickTimes + listOf(null), { t -> if (t == null) other else !other && t == d.time }, { t -> t?.let(::timeLabel) ?: "Other" }, height = 40) { t ->
-                                    if (t == null) other = true else { other = false; d = d.copy(time = t) }
-                                }
-                            }
-                            // The dial needs its full height; while typing, the time shows as one line (see above).
-                            if (other && !WindowInsets.isImeVisible) ExpressiveTimePicker(d.time.hour, d.time.minute, { h, m -> d = d.copy(time = LocalTime.of(h, m)) },
-                                Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
-                        }
+                        RemindBody(d, askNotifications) { d = it }
                     }
                 }
                 if (habit != null && part == null && onDelete != null) {

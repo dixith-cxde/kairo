@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -28,7 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -42,12 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kairo.R
 import app.kairo.data.db.AccountEntity
@@ -55,6 +52,7 @@ import app.kairo.data.db.BudgetEntity
 import app.kairo.data.db.CategoryEntity
 import app.kairo.data.money.Money
 import app.kairo.data.money.MoneyRepository
+import app.kairo.ui.common.ExpressiveGroup
 import kotlinx.coroutines.launch
 
 private enum class BudgetScope(val label: String) { Overall("Monthly"), Category("Category"), Account("Account") }
@@ -127,20 +125,12 @@ fun BudgetSheet(
             }
             if (budget == null) {
                 Text("For", style = MaterialTheme.typography.titleSmallEmphasized, color = c.primary)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                    BudgetScope.entries.forEachIndexed { i, s ->
-                        ToggleButton(
-                            checked = s == kind,
-                            onCheckedChange = { kind = s },
-                            shapes = when (i) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                BudgetScope.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            },
-                            modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                        ) { Text(s.label, maxLines = 1, softWrap = false) }
-                    }
-                }
+                ExpressiveGroup(
+                    BudgetScope.entries, isOn = { it == kind }, onPick = { kind = it },
+                    height = Dp.Unspecified,
+                    colors = ToggleButtonDefaults.colors(),
+                    contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
+                ) { s, _ -> Text(s.label, maxLines = 1, softWrap = false) }
             }
             when (kind) {
                 BudgetScope.Overall -> Text(

@@ -2,6 +2,7 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.FitText
 
 import androidx.compose.foundation.background
@@ -10,19 +11,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -62,21 +59,17 @@ data class ReportQuery(
 private val Mon = DateTimeFormatter.ofPattern("MMM")
 private val MonthYear = DateTimeFormatter.ofPattern("MMM yyyy")
 
-/** Show: Spending | Income (real connected toggle buttons). */
+/** Show: Spending | Income (the shared Expressive connected group). */
 @Composable
 internal fun ShowGroup(income: Boolean, onPick: (Boolean) -> Unit) {
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        listOf(false to "Spending", true to "Income").forEachIndexed { i, (v, t) ->
-            ToggleButton(
-                checked = income == v, onCheckedChange = { onPick(v) },
-                shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
-                modifier = Modifier.weight(1f).height(44.dp),
-            ) { FitText(t, style = MaterialTheme.typography.labelLarge) }
-        }
-    }
+    ExpressiveGroup(
+        listOf(false, true), { it == income }, onPick,
+        height = 44.dp,
+        colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
+        contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
+    ) { v, _ -> FitText(if (v) "Income" else "Spending", style = MaterialTheme.typography.labelLarge) }
 }
 
 /** A titled card of filter chips; [all] is the "All" chip state when [allLabel] is set. */

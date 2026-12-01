@@ -2,6 +2,7 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.FitText
 
 import androidx.compose.foundation.background
@@ -23,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -31,9 +31,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,26 +57,20 @@ import app.kairo.data.db.TxKind
 import app.kairo.ui.money.normalizeTag
 import app.kairo.ui.theme.KairoTheme
 
-/** Expense / Income / Transfer as connected toggle buttons with arrows (canvas type group). */
+/** Expense / Income / Transfer on the shared Expressive connected group, with arrows (canvas type group). */
 @Composable
 internal fun TypeGroup(kind: TxKind, onPick: (TxKind) -> Unit) {
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        TxKind.entries.forEachIndexed { i, t ->
-            ToggleButton(
-                checked = t == kind, onCheckedChange = { onPick(t) },
-                shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); 2 -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() },
-                colors = ToggleButtonDefaults.colors(containerColor = k.item, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier.weight(1f).height(48.dp),
-            ) {
-                Icon(painterResource(if (t == TxKind.Transfer) R.drawable.ic_swap_vert else R.drawable.ic_arrow_forward), null,
-                    Modifier.size(18.dp).rotate(when (t) { TxKind.Expense -> -45f; TxKind.Income -> 135f; TxKind.Transfer -> 90f }))
-                Spacer(Modifier.width(6.dp))
-                FitText(t.name, style = MaterialTheme.typography.labelLarge)
-            }
-        }
+    ExpressiveGroup(
+        TxKind.entries, { it == kind }, onPick,
+        colors = ToggleButtonDefaults.colors(containerColor = k.item, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
+        contentPadding = PaddingValues(horizontal = 6.dp),
+    ) { t, _ ->
+        Icon(painterResource(if (t == TxKind.Transfer) R.drawable.ic_swap_vert else R.drawable.ic_arrow_forward), null,
+            Modifier.size(18.dp).rotate(when (t) { TxKind.Expense -> -45f; TxKind.Income -> 135f; TxKind.Transfer -> 90f }))
+        Spacer(Modifier.width(6.dp))
+        FitText(t.name, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -84,13 +78,15 @@ internal fun TypeGroup(kind: TxKind, onPick: (TxKind) -> Unit) {
 @Composable
 internal fun <T> PickRow(
     label: String, value: String, icon: Int?, tint: Color, shape: RoundedCornerShape,
-    options: List<T>, selected: T?, name: (T) -> String, optIcon: (T) -> Int?, optTint: (T) -> Color, onPick: (T) -> Unit,
+    options: List<T>, selected: T?, name: (T) -> String, optIcon: (T) -> Int?, optTint: (T) -> Color,
+    /** Adds a "New …" item with a + at the end of the menu (and opens it straight away when there's nothing to pick). */
+    newLabel: String? = null, onNew: () -> Unit = {}, onPick: (T) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(bottom = 3.dp)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(KairoTheme.colors.item).clickable(role = Role.DropdownList) { open = true }.padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(KairoTheme.colors.item).clickable(role = Role.DropdownList) { if (options.isEmpty() && newLabel != null) onNew() else open = true }.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.weight(1f))
@@ -99,11 +95,21 @@ internal fun <T> PickRow(
             Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.padding(start = 6.dp).size(20.dp), tint = c.onSurfaceVariant)
         }
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.align(Alignment.TopEnd)) {
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+            val groups = if (newLabel != null) 2 else 1
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, groups)) {
                 options.forEach { o ->
                     SelectableDropdownMenuItem(
                         selected = o == selected, onClick = { onPick(o); open = false }, text = { Text(name(o)) }, shapes = MenuDefaults.itemShapes(),
                         leadingIcon = optIcon(o)?.let { ic -> { Icon(painterResource(ic), null, Modifier.size(20.dp), tint = optTint(o)) } },
+                    )
+                }
+            }
+            if (newLabel != null) {
+                Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
+                    DropdownMenuItem(
+                        onClick = { open = false; onNew() }, text = { Text(newLabel) }, shape = MenuDefaults.standaloneItemShape,
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp), tint = c.primary) },
                     )
                 }
             }

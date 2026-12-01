@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -26,7 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,7 +41,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -122,39 +120,27 @@ fun RepeatSheet(current: Repeat?, due: LocalDate?, onDismiss: () -> Unit, onPick
                         }
                     }
                     // Unit: connected button group.
-                    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                        Repeat.Unit.entries.forEachIndexed { i, u ->
-                            val word = when (u) { Repeat.Unit.Day -> "Day"; Repeat.Unit.Week -> "Week"; Repeat.Unit.Month -> "Month"; Repeat.Unit.Year -> "Year" }
-                            ToggleButton(
-                                checked = unit == u,
-                                onCheckedChange = { unit = u },
-                                shapes = when (i) {
-                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    Repeat.Unit.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                },
-                                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                            ) { FitText(if (interval == 1) word else word + "s") }
-                        }
+                    ExpressiveGroup(
+                        Repeat.Unit.entries, { it == unit }, { unit = it },
+                        height = 40.dp,
+                        colors = ToggleButtonDefaults.colors(),
+                        contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
+                    ) { u, _ ->
+                        val word = when (u) { Repeat.Unit.Day -> "Day"; Repeat.Unit.Week -> "Week"; Repeat.Unit.Month -> "Month"; Repeat.Unit.Year -> "Year" }
+                        FitText(if (interval == 1) word else word + "s")
                     }
                     // Weekdays (weeks only): seven connected toggles, several can be on.
                     AnimatedVisibility(unit == Repeat.Unit.Week) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                            DayOfWeek.entries.forEachIndexed { i, d ->
-                                ToggleButton(
-                                    checked = d.value in days,
-                                    // Keep at least one day picked.
-                                    onCheckedChange = { on -> days = if (on) days + d.value else (days - d.value).ifEmpty { days } },
-                                    shapes = when (i) {
-                                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                        6 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                    },
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.weight(1f).semantics { contentDescription = d.long() },
-                                ) { FitText(d.long().take(1)) }
-                            }
-                        }
+                        ExpressiveGroup(
+                            DayOfWeek.entries, { it.value in days },
+                            // Keep at least one day picked.
+                            { d -> days = if (d.value !in days) days + d.value else (days - d.value).ifEmpty { days } },
+                            height = 40.dp,
+                            colors = ToggleButtonDefaults.colors(),
+                            contentPadding = PaddingValues(0.dp),
+                            role = Role.Checkbox,
+                            itemModifier = { d -> Modifier.semantics { contentDescription = d.long() } },
+                        ) { d, _ -> FitText(d.long().take(1)) }
                     }
                     Row {
                         Spacer(Modifier.weight(1f))

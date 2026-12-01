@@ -76,7 +76,7 @@ import app.kairo.ui.theme.SeedSchemes
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(store: SettingsStore, onBack: () -> Unit) {
+fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () -> Unit = {}) {
     val s by store.settings.collectAsStateWithLifecycle(initialValue = null)
     val settings = s ?: return
     val scope = rememberCoroutineScope()
@@ -98,20 +98,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp).padding(bottom = 104.dp),
         ) {
-            // Top card: the cat mark, local-only promise.
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(k.item).padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Box(Modifier.size(64.dp).clip(CircleShape).background(Color(0xFFD4D4D4)), contentAlignment = Alignment.Center) {
-                    Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(96.dp))
-                }
-                Column {
-                    Text("Kairo", style = MaterialTheme.typography.titleLargeEmphasized)
-                    Text("Stored on this phone · no account", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-                }
-            }
+            ProfileCard(settings)
 
             Header("Appearance")
             SegmentedListItem(
@@ -229,24 +216,11 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit) {
             Header("Data")
             val kairo = context.applicationContext as app.kairo.KairoApplication
             var importing by remember { mutableStateOf<String?>(null) }
-            val pick = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-            ) { uri ->
-                if (uri == null) return@rememberLauncherForActivityResult
-                importing = "Importing…"
-                scope.launch {
-                    importing = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        // File read and CSV parsing off the main thread (a big export froze the screen).
-                        val text = app.kairo.data.money.IvyImport.decode(context.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
-                        val r = app.kairo.data.money.IvyImport.import(kairo.money, text)
-                        "Added ${r.added} · skipped ${r.skipped}" +
-                            (if (r.accountsCreated > 0) " · ${r.accountsCreated} new accounts" else "") +
-                            (if (r.categoriesCreated > 0) " · ${r.categoriesCreated} new categories" else "")
-                    } }.getOrElse { "Couldn't import: ${it.message}" }
-                }
-            }
+            // The v2 import drawer: pick the CSV, see what it holds, then import (was in the Finance drawer).
+            var ivy by remember { mutableStateOf(false) }
+            if (ivy) app.kairo.ui.finance.IvyImportSheet(kairo.money, onDismiss = { ivy = false }) { msg -> ivy = false; importing = msg }
             SegmentedListItem(
-                onClick = { pick.launch(arrayOf("text/*", "text/csv", "text/comma-separated-values", "application/octet-stream")) },
+                onClick = { ivy = true },
                 shapes = ListItemDefaults.segmentedShapes(0, 2),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { RoundIcon(R.drawable.ic_download) },
@@ -284,6 +258,15 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit) {
                 leadingContent = { RoundIcon(R.drawable.ic_event_available, tertiary = true) },
                 supportingContent = { Text("Read from this phone's calendars; no account. Allow it on the Calendar tab.") },
             ) { Text("Calendar events") }
+
+            Header("Help")
+            SegmentedListItem(
+                onClick = onReplayTour,
+                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                colors = ListItemDefaults.segmentedColors(containerColor = k.item),
+                leadingContent = { RoundIcon(R.drawable.ic_explore) },
+                supportingContent = { Text("A quick walk through the Tasks tab") },
+            ) { Text("Replay the tour") }
 
             Header("About")
             AboutSection()

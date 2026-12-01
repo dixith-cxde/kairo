@@ -3,6 +3,7 @@
 package app.kairo.ui.focus
 
 import androidx.compose.animation.AnimatedContent
+import app.kairo.ui.onboarding.tourTarget
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -11,8 +12,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.material3.toPath
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,14 +24,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -47,9 +47,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toPath
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -68,24 +70,25 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairo.KairoApplication
 import app.kairo.R
-import app.kairo.focus.Phase
+import app.kairo.ui.common.WavyRing
 import app.kairo.data.model.Task
-import app.kairo.ui.common.slowSpin
+import app.kairo.focus.Phase
+import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.selectableRowColors
+import app.kairo.ui.common.slowSpin
 import app.kairo.ui.theme.KairoTheme
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 
 /** Focus (canvas Focus board): task chip, big ring in a turning Cookie12, session dots, Stop / Pause / +5. */
 @Composable
@@ -133,7 +136,7 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 112.dp), // clear the floating nav
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -142,6 +145,7 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
                 label = { Text(task?.title ?: habit?.name ?: "Pick a task or habit (optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(painterResource(if (habit != null) R.drawable.ic_local_fire_department else R.drawable.ic_task_alt), null, Modifier.size(18.dp)) },
                 shape = CircleShape,
+                modifier = Modifier.tourTarget("focus.task", 16.dp),
                 colors = AssistChipDefaults.assistChipColors(containerColor = c.secondaryContainer, labelColor = c.onSecondaryContainer, leadingIconContentColor = c.onSecondaryContainer),
                 border = null,
             )
@@ -156,6 +160,7 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
                 Phase.Break -> "Break · ${minText(s.breakMin)}"
             }
             val clockMod = Modifier
+                .tourTarget("focus.clock", 150.dp)
                 .clickable(enabled = !s.running, role = Role.Button, onClickLabel = "Change timer") { tune = true }
                 .semantics { contentDescription = "${minText((left / 60_000).toInt())} ${left / 1000 % 60} seconds left" }
             val viewSpring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -174,20 +179,16 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
                 }
             }
             // View switcher: M3 Expressive connected icon group.
-            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                ClockView.entries.forEachIndexed { i, v ->
-                    ToggleButton(
-                        checked = v == view,
-                        onCheckedChange = { view = v; prefs.edit().putString("view", v.name).apply() },
-                        shapes = when (i) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            ClockView.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        modifier = Modifier.semantics { role = Role.RadioButton },
-                    ) { Text(v.label, style = MaterialTheme.typography.labelLarge) }
-                }
-            }
+            // Capped width so it stays a compact group under the clock (it used to wrap its content).
+            ExpressiveGroup(
+                ClockView.entries, isOn = { it == view },
+                onPick = { v -> view = v; prefs.edit().putString("view", v.name).apply() },
+                modifier = Modifier.widthIn(max = 280.dp).tourTarget("focus.views", 20.dp),
+                height = Dp.Unspecified,
+                weight = { it.label.length + 4f },
+                colors = ToggleButtonDefaults.colors(),
+                contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
+            ) { v, _ -> Text(v.label, style = MaterialTheme.typography.labelLarge) }
 
             // Session dots: done, current (ringed), to go.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { contentDescription = "Session ${s.session} of ${s.sessions}" }) {
@@ -200,7 +201,7 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
             }
 
             // Controls: Stop · Start/Pause (large, morphing) · +5
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.tourTarget("focus.controls", 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FilledTonalIconButton(
                     onClick = { focus.stopByUser() }, enabled = s.phase != Phase.Idle,
                     shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(64.dp),
@@ -244,17 +245,19 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
 
 enum class ClockView(val label: String) { Ring("Ring"), Liquid("Liquid"), Minimal("Minimal") }
 
-/** Ring: turning Cookie12 + thick wavy progress ring (canvas Focus board). */
+/**
+ * Ring (owner, 2026-12-01: the old one was short, thick waves inside the same Cookie-12 as Liquid,
+ * "a thick jelly bean"). Now an open ring on the plain screen: a 6dp line with shallow, even waves,
+ * a flat track for the time left and a small gap between them ([app.kairo.ui.common.WavyRing]).
+ */
 @Composable
 private fun RingClock(p: Float, time: String, caption: String, bg: androidx.compose.ui.graphics.Color, on: androidx.compose.ui.graphics.Color,
                       accent: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    val spin by slowSpin(60_000)
-    val stroke = with(LocalDensity.current) { Stroke(10.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round) }
+    val c = MaterialTheme.colorScheme
+    // Owner, 2026-12-01: shallow, even waves close to the track; see WavyRing for why not the M3 one.
     Box(modifier.size(300.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = spin }.background(bg, MaterialShapes.Cookie12Sided.toShape()))
-        CircularWavyProgressIndicator(progress = { p }, color = accent, trackColor = on.copy(alpha = 0.16f),
-            stroke = stroke, trackStroke = stroke, modifier = Modifier.size(256.dp))
-        ClockText(time, caption, on)
+        WavyRing(p, accent, c.onSurface.copy(alpha = 0.14f), Modifier.size(284.dp))
+        ClockText(time, caption, c.onSurface)
     }
 }
 
@@ -327,23 +330,17 @@ private fun FocusSettingsSheet(focusMin: Int, breakMin: Int, sessions: Int, onDi
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("Timer", style = MaterialTheme.typography.headlineSmallEmphasized)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                presets.forEachIndexed { i, (label, pf, pb) ->
-                    ToggleButton(
-                        checked = f.toInt() == pf && b.toInt() == pb,
-                        onCheckedChange = { f = pf.toFloat(); b = pb.toFloat(); push() },
-                        shapes = when (i) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            presets.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(label, style = MaterialTheme.typography.labelLargeEmphasized)
-                            Text("$pf · $pb", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
+            ExpressiveGroup(
+                presets,
+                isOn = { (_, pf, pb) -> f.toInt() == pf && b.toInt() == pb },
+                onPick = { (_, pf, pb) -> f = pf.toFloat(); b = pb.toFloat(); push() },
+                height = Dp.Unspecified,
+                colors = ToggleButtonDefaults.colors(),
+                contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
+            ) { (label, pf, pb), _ ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label, style = MaterialTheme.typography.labelLargeEmphasized)
+                    Text("$pf · $pb", style = MaterialTheme.typography.labelSmall)
                 }
             }
             // 5 min to 5 h in 5-min steps: 60 values, so 58 steps between the two ends.
