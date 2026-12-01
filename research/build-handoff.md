@@ -96,17 +96,19 @@ Then, roughly in order:
 
 Everything in "Session 2026-12-01" above, plus: each tab has its own spotlight tour on first visit (`ui/onboarding/TourSteps.kt`, DataStore `toursSeen`; the old `tourDoneV2` counts as Tasks seen; Settings → Replay resets all), and Calendar remembers Month/Week/Day (SharedPreferences "calendar"/"view").
 
-## Next: Focus timer controls (owner, 2026-12-01) — todo
+## Focus timer controls (owner, 2026-12-01) — built, uncommitted
 
 Today the timer can only Start/Pause, Stop (throws the session away, nothing saved) and +5. A focus phase is saved only when it runs to the end (`finishPhase`). What the owner wants, and what goes with it:
 
 | # | Item | Behaviour | Status |
 |---|---|---|---|
-| 1 | **Finish early and save** | During focus, after ≥ 5 min focused, a "Done" action saves the minutes actually focused (focus_sessions row, counts for the linked task/habit) and stops. Under 5 min: Stop discards, as today. | todo |
-| 2 | **Skip to break** | During focus: save the focused minutes (if ≥ 5) and start the break now. | todo |
-| 3 | **Skip the break** | During a break: end it and go to the next focus session (ready to start, or straight in — decide with the owner). | todo |
-| 4 | **Skip on the last session** | Skipping the last focus session's break ends the round like finishing it. | todo |
-| 5 | **Notification actions** | Running notification: Pause/Resume and Skip, so it works from the shade and lock screen. | todo |
-| 6 | **Widget** | Timer widget: a Skip next to Start/Pause and Stop? Space on a fixed 2x2 pill is tight; owner to decide. | open |
-| 7 | **Stop asks when it would lose time** | Stopping after ≥ 5 min offers "Save N min" vs "Discard" (a drawer, rule 12), instead of silently dropping it. | todo |
-| 8 | **Where the controls go** | Skip next to Stop / +5 in the controls row (M3 Expressive button group), haptic on stop/skip (rule 9 extends to these). | todo |
+| 1 | **Finish early and save** | Stop after ≥ 5 min focused opens a drawer: "Save N min" (focus_sessions row, counts for the linked task/habit) or Discard. Under 5 min Stop discards, as before. (No separate Done button: Stop covers it.) | built, not tried on the phone |
+| 2 | **Skip to break** | `FocusController.skip()` in focus: saves the focused minutes (if ≥ 5) and starts the break now. | built, not tried on the phone |
+| 3 | **Skip the break** | In a break: the next focus session starts right away (owner). | built, not tried on the phone |
+| 4 | **Skip on the last session** | Skipping the last focus session saves (≥ 5 min) and ends the round. | built, not tried on the phone |
+| 5 | **Notification actions** | Pause/Resume and Skip; the notification now also stays while paused ("Paused · 12:34 left"). | built, not tried on the phone |
+| 6 | **Widget** | No Skip on the widget (owner). | decided |
+| 7 | **Stop asks when it would lose time** | See #1 (`ui/focus/FocusControls.kt`, StopSheet). | built, not tried on the phone |
+| 8 | **Where the controls go** | Stop · Start/Pause · Skip in one row (fits 360dp), "+5 min" tonal button under it. | built, not tried on the phone |
+
+Also fixed: a session that ran to the end was saved at its configured length, so +5 minutes were never counted (`FocusState.totalMs` now tracks the real length). Files: `focus/Focus.kt` (controller), `focus/FocusModel.kt` (entity, DAO, state), `ui/focus/FocusControls.kt`, `ui/focus/FocusClocks.kt` (split out of FocusScreen).

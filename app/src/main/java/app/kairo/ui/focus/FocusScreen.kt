@@ -200,34 +200,7 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
                 }
             }
 
-            // Controls: Stop · Start/Pause (large, morphing) · +5
-            Row(Modifier.tourTarget("focus.controls", 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalIconButton(
-                    onClick = { focus.stopByUser() }, enabled = s.phase != Phase.Idle,
-                    shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(64.dp),
-                ) { Icon(painterResource(R.drawable.ic_stop_filled), "Stop", Modifier.size(32.dp)) }
-                Button(
-                    onClick = { if (s.running) focus.pause() else focus.start() },
-                    shapes = ButtonDefaults.shapes(),
-                    contentPadding = PaddingValues(horizontal = 28.dp),
-                    modifier = Modifier.height(80.dp),
-                ) {
-                    val pop = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-                    AnimatedContent(s.running, transitionSpec = {
-                        (scaleIn(pop) + fadeIn()) togetherWith (scaleOut() + fadeOut())
-                    }, label = "play") { running ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(painterResource(if (running) R.drawable.ic_pause_filled else R.drawable.ic_play_arrow_filled), null, Modifier.size(32.dp))
-                            Spacer(Modifier.size(8.dp))
-                            Text(if (running) "Pause" else if (s.phase == Phase.Idle) "Start" else "Resume", style = MaterialTheme.typography.titleLargeEmphasized)
-                        }
-                    }
-                }
-                FilledTonalIconButton(
-                    onClick = { focus.addFive() }, enabled = s.phase != Phase.Idle,
-                    shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(64.dp),
-                ) { Text("+5", style = MaterialTheme.typography.labelLargeEmphasized) }
-            }
+            FocusControls(s, focus)
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(painterResource(R.drawable.ic_schedule), null, Modifier.size(18.dp), tint = c.onSurfaceVariant)
@@ -243,76 +216,6 @@ fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
     if (tune) FocusSettingsSheet(s.focusMin, s.breakMin, s.sessions, onDismiss = { tune = false }) { f, b, n -> focus.configure(f, b, n) }
 }
 
-enum class ClockView(val label: String) { Ring("Ring"), Liquid("Liquid"), Minimal("Minimal") }
-
-/**
- * Ring (owner, 2026-12-01: the old one was short, thick waves inside the same Cookie-12 as Liquid,
- * "a thick jelly bean"). Now an open ring on the plain screen: a 6dp line with shallow, even waves,
- * a flat track for the time left and a small gap between them ([app.kairo.ui.common.WavyRing]).
- */
-@Composable
-private fun RingClock(p: Float, time: String, caption: String, bg: androidx.compose.ui.graphics.Color, on: androidx.compose.ui.graphics.Color,
-                      accent: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    val c = MaterialTheme.colorScheme
-    // Owner, 2026-12-01: shallow, even waves close to the track; see WavyRing for why not the M3 one.
-    Box(modifier.size(300.dp), contentAlignment = Alignment.Center) {
-        WavyRing(p, accent, c.onSurface.copy(alpha = 0.14f), Modifier.size(284.dp))
-        ClockText(time, caption, c.onSurface)
-    }
-}
-
-/** Liquid: the Cookie12 fills up as time passes, with a gently moving wave on top. */
-@Composable
-private fun LiquidClock(p: Float, time: String, caption: String, bg: androidx.compose.ui.graphics.Color, on: androidx.compose.ui.graphics.Color,
-                        accent: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    val phase by slowSpin(4_000) // wave drift (ambient loop)
-    val shape = MaterialShapes.Cookie12Sided.toPath()
-    Box(modifier.size(300.dp), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val path = androidx.compose.ui.graphics.Path().apply {
-                addPath(shape); transform(androidx.compose.ui.graphics.Matrix().apply { scale(size.width, size.height) })
-            }
-            drawPath(path, bg)
-            clipPath(path) {
-                val top = size.height * (1f - p)
-                val wave = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, top)
-                    for (x in 0..48) {
-                        val fx = size.width * x / 48
-                        lineTo(fx, top + kotlin.math.sin(x / 48f * 4 * Math.PI + phase / 180 * Math.PI).toFloat() * size.height * 0.025f)
-                    }
-                    lineTo(size.width, size.height); lineTo(0f, size.height); close()
-                }
-                drawPath(wave, accent.copy(alpha = 0.55f))
-            }
-        }
-        ClockText(time, caption, on)
-    }
-}
-
-/** Minimal: huge rounded digits and a wavy line. */
-@Composable
-private fun MinimalClock(p: Float, time: String, caption: String, accent: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    Column(modifier.height(300.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(time, style = MaterialTheme.typography.displayLargeEmphasized.copy(lineHeight = 100.sp),
-            maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(40.sp, 96.sp),
-            modifier = Modifier.fillMaxWidth(0.9f), textAlign = TextAlign.Center)
-        Text(caption, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        androidx.compose.material3.LinearWavyProgressIndicator(progress = { p }, color = accent,
-            modifier = Modifier.padding(top = 24.dp).fillMaxWidth(0.8f).height(12.dp))
-    }
-}
-
-@Composable
-private fun ClockText(time: String, caption: String, color: androidx.compose.ui.graphics.Color) {
-    // Width of the space inside the 256dp ring; auto-size keeps "4:59:59" inside it.
-    Column(Modifier.size(width = 210.dp, height = 120.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(time, style = MaterialTheme.typography.displayLargeEmphasized.copy(lineHeight = 76.sp), color = color,
-            maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(32.sp, 72.sp),
-            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        Text(caption, style = MaterialTheme.typography.labelLarge, color = color)
-    }
-}
 
 /**
  * Timer settings drawer: presets as a connected group, then sliders for any custom timing.

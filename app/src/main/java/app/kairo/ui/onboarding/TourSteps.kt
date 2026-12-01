@@ -45,6 +45,6 @@ internal fun tourSteps(tab: Tab): List<Step> = when (tab) {
         Step("focus.task", R.drawable.ic_task_alt, "Focus on something", "Link a task or habit; the time counts towards it."),
         Step("focus.clock", R.drawable.ic_timer, "Your timer", "While it's stopped or paused, tap it to change the length and sessions."),
         Step("focus.views", R.drawable.ic_explore, "Three looks", "Ring, Liquid or Minimal."),
-        Step("focus.controls", R.drawable.ic_play_arrow_filled, "Start, stop, +5", "Start or pause, stop the session, or add five minutes."),
+        Step("focus.controls", R.drawable.ic_play_arrow_filled, "Start, stop, skip", "Skip keeps what you focused (from 5 min) and goes to the break, or ends a break early. Stop can save it too."),
     )
 }

@@ -9,64 +9,14 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.room.Dao
-import androidx.room.Entity
-import androidx.room.Insert
-import androidx.room.PrimaryKey
-import androidx.room.Query
 import app.kairo.KairoApplication
 import app.kairo.MainActivity
 import app.kairo.R
 import app.kairo.widgets.updateTimerWidget
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-/** A finished focus session (for "Focused today" and later stats). Room v4. */
-@Entity(tableName = "focus_sessions")
-data class FocusSessionEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val taskId: Long? = null,
-    val startedAt: Long,
-    val minutes: Int,
-    /** v13: the habit this session counted for (a Time habit gets the minutes, a Yes habit is done). */
-    @androidx.room.ColumnInfo(defaultValue = "NULL") val habitId: Long? = null,
-)
-
-@Dao
-interface FocusDao {
-    @Insert suspend fun insert(s: FocusSessionEntity)
-    @Query("SELECT COALESCE(SUM(minutes), 0) FROM focus_sessions WHERE startedAt >= :since")
-    fun minutesSince(since: Long): Flow<Int>
-    /** All focus time spent on one habit (the habit page shows it). */
-    @Query("SELECT COALESCE(SUM(minutes), 0) FROM focus_sessions WHERE habitId = :habitId")
-    fun minutesForHabit(habitId: Long): Flow<Int>
-}
-
-enum class Phase { Idle, Focus, Break }
-
-data class FocusState(
-    val phase: Phase = Phase.Idle,
-    val running: Boolean = false,
-    val endAt: Long = 0,          // when running: wall-clock end
-    val remainingMs: Long = 0,    // when paused: time left
-    val session: Int = 1,         // 1-based, of `sessions`
-    val sessions: Int = 4,
-    val focusMin: Int = 25,
-    val breakMin: Int = 5,
-    val taskId: Long? = null,
-    /** A focus session can count for a task or a habit (owner, 2026-11-30), not both. */
-    val habitId: Long? = null,
-) {
-    val phaseMs get() = (if (phase == Phase.Break) breakMin else focusMin) * 60_000L
-    fun leftMs(now: Long = System.currentTimeMillis()) = when {
-        phase == Phase.Idle -> focusMin * 60_000L
-        running -> (endAt - now).coerceAtLeast(0)
-        else -> remainingMs
-    }
-}
 
 /**
  * Pomodoro-style focus timer. The state is just "when does this phase end", saved to
@@ -91,7 +41,8 @@ class FocusController(private val app: KairoApplication) {
         if (s.phase == Phase.Idle) TimerAlarm.buzz(app) // start: a firm buzz (owner, 2026-11-30)
         TimerAlarm.stop()
         phaseStartedAt = System.currentTimeMillis()
-        set(s.copy(phase = phase, running = true, endAt = System.currentTimeMillis() + ms, remainingMs = 0, taskId = taskId, habitId = if (taskId != null) null else habitId))
+        val total = if (s.phase == Phase.Idle || s.remainingMs == 0L) ms else s.lengthMs
+        set(s.copy(phase = phase, running = true, endAt = System.currentTimeMillis() + ms, remainingMs = 0, taskId = taskId, habitId = if (taskId != null) null else habitId, totalMs = total))
     }
 
     fun pause() {
@@ -107,7 +58,51 @@ class FocusController(private val app: KairoApplication) {
 
     fun addFive() {
         val s = _state.value
-        if (s.running) set(s.copy(endAt = s.endAt + 5 * 60_000)) else if (s.phase != Phase.Idle) set(s.copy(remainingMs = s.remainingMs + 5 * 60_000))
+        val more = s.copy(totalMs = s.lengthMs + 5 * 60_000) // so a saved session counts the extra five
+        if (s.running) set(more.copy(endAt = s.endAt + 5 * 60_000)) else if (s.phase != Phase.Idle) set(more.copy(remainingMs = s.remainingMs + 5 * 60_000))
+    }
+
+    /** Stop, keeping the minutes focused so far (from 5 min; the screen asks first). */
+    fun stopAndSave() {
+        val s = _state.value
+        if (s.canSave()) save(s, (s.focusedMs() / 60_000).toInt())
+        TimerAlarm.buzz(app); TimerAlarm.stop(); stop()
+    }
+
+    /**
+     * Skip (owner, 2026-12-01). In focus: keep the minutes so far (from 5 min) and start the break
+     * now, or end the round on the last session. In a break: start the next focus session now.
+     */
+    fun skip() {
+        val s = _state.value
+        TimerAlarm.stop()
+        val now = System.currentTimeMillis()
+        when (s.phase) {
+            Phase.Idle -> return
+            Phase.Focus -> {
+                if (s.canSave(now)) save(s, (s.focusedMs(now) / 60_000).toInt())
+                if (s.session >= s.sessions) { stop(); return }
+                phaseStartedAt = now
+                set(s.copy(phase = Phase.Break, running = true, endAt = now + s.breakMin * 60_000L, remainingMs = 0, totalMs = s.breakMin * 60_000L))
+            }
+            Phase.Break -> {
+                phaseStartedAt = now
+                set(s.copy(phase = Phase.Focus, running = true, endAt = now + s.focusMin * 60_000L, remainingMs = 0,
+                    totalMs = s.focusMin * 60_000L, session = (s.session + 1).coerceAtMost(s.sessions)))
+            }
+        }
+    }
+
+    fun toggle() { if (_state.value.running) pause() else start() }
+
+    /** One focus row: counts for "Focused today", and for the linked habit. */
+    private fun save(s: FocusState, minutes: Int) {
+        if (minutes <= 0) return
+        val started = phaseStartedAt.takeIf { it > 0 } ?: (System.currentTimeMillis() - minutes * 60_000L)
+        app.appScope.launch {
+            app.database.focus().insert(FocusSessionEntity(taskId = s.taskId, habitId = s.habitId, startedAt = started, minutes = minutes))
+            s.habitId?.let { app.habits.addFocus(it, minutes) }
+        }
     }
 
     fun setTask(id: Long?) = set(_state.value.copy(taskId = id, habitId = null))
@@ -118,7 +113,7 @@ class FocusController(private val app: KairoApplication) {
      */
     fun configure(focusMin: Int, breakMin: Int, sessions: Int) {
         val s = _state.value.copy(focusMin = focusMin, breakMin = breakMin, sessions = sessions.coerceAtLeast(_state.value.session))
-        set(if (!s.running && s.phase != Phase.Idle) s.copy(remainingMs = s.phaseMs) else s)
+        set(if (!s.running && s.phase != Phase.Idle) s.copy(remainingMs = s.phaseMs, totalMs = s.phaseMs) else s)
     }
 
     /** Phase time is up (alarm fired, or the screen noticed). Focus → break → next focus. */
@@ -127,18 +122,14 @@ class FocusController(private val app: KairoApplication) {
         if (s.phase == Phase.Idle) return
         if (s.running && s.endAt > System.currentTimeMillis() + 1000) return // not actually done
         if (s.phase == Phase.Focus) {
-            val minutes = (s.phaseMs / 60_000).toInt()
-            app.appScope.launch {
-                app.database.focus().insert(FocusSessionEntity(taskId = s.taskId, habitId = s.habitId, startedAt = phaseStartedAt.takeIf { it > 0 } ?: (s.endAt - s.phaseMs), minutes = minutes))
-                s.habitId?.let { app.habits.addFocus(it, minutes) }
-            }
+            save(s, (s.lengthMs / 60_000).toInt()) // the full length, +5s included
             if (s.session >= s.sessions) { notifyDone("All ${s.sessions} sessions done", "Nice work."); stop(); return }
             notifyDone("Focus session ${s.session} done", "Time for a ${s.breakMin}-minute break")
             phaseStartedAt = System.currentTimeMillis()
-            set(s.copy(phase = Phase.Break, running = true, endAt = System.currentTimeMillis() + s.breakMin * 60_000L, remainingMs = 0))
+            set(s.copy(phase = Phase.Break, running = true, endAt = System.currentTimeMillis() + s.breakMin * 60_000L, remainingMs = 0, totalMs = s.breakMin * 60_000L))
         } else {
             notifyDone("Break's over", "Ready for session ${s.session + 1}?")
-            set(s.copy(phase = Phase.Focus, running = false, remainingMs = s.focusMin * 60_000L, session = s.session + 1))
+            set(s.copy(phase = Phase.Focus, running = false, remainingMs = s.focusMin * 60_000L, session = s.session + 1, totalMs = s.focusMin * 60_000L))
         }
     }
 
@@ -149,7 +140,7 @@ class FocusController(private val app: KairoApplication) {
         prefs.edit()
             .putString("phase", s.phase.name).putBoolean("running", s.running).putLong("endAt", s.endAt)
             .putLong("remainingMs", s.remainingMs).putInt("session", s.session).putInt("sessions", s.sessions)
-            .putInt("focusMin", s.focusMin).putInt("breakMin", s.breakMin).putLong("taskId", s.taskId ?: -1).putLong("habitId", s.habitId ?: -1)
+            .putInt("focusMin", s.focusMin).putInt("breakMin", s.breakMin).putLong("taskId", s.taskId ?: -1).putLong("habitId", s.habitId ?: -1).putLong("totalMs", s.totalMs)
             .putLong("phaseStartedAt", phaseStartedAt)
             .apply()
         runCatching { updateTimerWidget(app) } // instant RemoteViews redraw (no Glance)
@@ -157,11 +148,9 @@ class FocusController(private val app: KairoApplication) {
         if (s.running) {
             if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, s.endAt, alarmIntent())
             else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, s.endAt, alarmIntent())
-            notifyRunning(s)
-        } else {
-            alarms.cancel(alarmIntent())
-            NotificationManagerCompat.from(app).cancel(RUNNING_ID)
-        }
+        } else alarms.cancel(alarmIntent())
+        // The notification stays while paused too, so Resume and Skip work from the shade and lock screen.
+        if (s.phase != Phase.Idle) notifyRunning(s) else NotificationManagerCompat.from(app).cancel(RUNNING_ID)
     }
 
     private fun load() = FocusState(
@@ -172,6 +161,7 @@ class FocusController(private val app: KairoApplication) {
         focusMin = prefs.getInt("focusMin", 25), breakMin = prefs.getInt("breakMin", 5),
         taskId = prefs.getLong("taskId", -1).takeIf { it >= 0 },
         habitId = prefs.getLong("habitId", -1).takeIf { it >= 0 },
+        totalMs = prefs.getLong("totalMs", 0),
     )
 
     private fun alarmIntent() = PendingIntent.getBroadcast(
@@ -188,15 +178,26 @@ class FocusController(private val app: KairoApplication) {
         app, 7_000_003, Intent(app, TimerAlarmStop::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    private fun action(name: String, code: Int) = PendingIntent.getBroadcast(
+        app, 7_000_020 + code, Intent(app, FocusReceiver::class.java).setAction(name),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun canNotify() = NotificationManagerCompat.from(app).areNotificationsEnabled()
 
-    /** Ongoing notification whose clock counts down on its own. */
+    /** Ongoing notification: the clock counts down on its own while running; Pause/Resume and Skip. */
     private fun notifyRunning(s: FocusState) {
         if (!canNotify()) return
+        val left = s.leftMs()
         val n = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_timer)
             .setContentTitle(if (s.phase == Phase.Break) "Break" else "Focus · session ${s.session} of ${s.sessions}")
-            .setUsesChronometer(true).setChronometerCountDown(true).setWhen(s.endAt).setShowWhen(true)
+            .apply {
+                if (s.running) setUsesChronometer(true).setChronometerCountDown(true).setWhen(s.endAt).setShowWhen(true)
+                else setContentText("Paused · %d:%02d left".format(left / 60_000, left / 1000 % 60)).setShowWhen(false)
+            }
+            .addAction(if (s.running) R.drawable.ic_pause_filled else R.drawable.ic_play_arrow_filled, if (s.running) "Pause" else "Resume", action(ACTION_TOGGLE, 1))
+            .addAction(R.drawable.ic_skip_next, if (s.phase == Phase.Break) "Skip break" else "Skip", action(ACTION_SKIP, 2))
             .setOngoing(true).setSilent(true).setContentIntent(openApp())
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .build()
@@ -221,6 +222,8 @@ class FocusController(private val app: KairoApplication) {
         const val DONE_CHANNEL = "focus_done"
         private const val RUNNING_ID = 7_000_010
         private const val DONE_ID = 7_000_011
+        const val ACTION_TOGGLE = "app.kairo.focus.TOGGLE"
+        const val ACTION_SKIP = "app.kairo.focus.SKIP"
 
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
@@ -230,9 +233,14 @@ class FocusController(private val app: KairoApplication) {
     }
 }
 
-/** The phase's exact alarm. */
+/** The phase's exact alarm, and the running notification's Pause/Resume and Skip. */
 class FocusReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        (context.applicationContext as KairoApplication).focus.finishPhase()
+        val focus = (context.applicationContext as KairoApplication).focus
+        when (intent.action) {
+            FocusController.ACTION_TOGGLE -> focus.toggle()
+            FocusController.ACTION_SKIP -> focus.skip()
+            else -> focus.finishPhase()
+        }
     }
 }
