@@ -28,6 +28,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,11 +36,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 
 /**
  * M3 Expressive swipe, as in Gmail and Android 16's shade: the row rounds into a pill as it moves,
@@ -58,7 +54,17 @@ fun ExpressiveSwipe(
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val state = rememberSwipeToDismissBoxState()
+    // Acts only past half the row (owner, 2026-12-04), dragged or flung: the native threshold for a
+    // slow drag, and confirmValueChange turns down a quick flick released before 50%.
+    var widthPx by remember { mutableFloatStateOf(0f) }
+    val box = remember { arrayOfNulls<androidx.compose.material3.SwipeToDismissBoxState>(1) }
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { v ->
+            v == SwipeToDismissBoxValue.Settled || widthPx == 0f ||
+                kotlin.math.abs(box[0]?.let { runCatching { it.requireOffset() }.getOrNull() } ?: 0f) >= widthPx * 0.5f
+        },
+        positionalThreshold = { total -> total * 0.5f },
+    ).also { box[0] = it }
     val c = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -84,8 +90,8 @@ fun ExpressiveSwipe(
     LaunchedEffect(state) { if (state.currentValue != SwipeToDismissBoxValue.Settled) state.snapTo(SwipeToDismissBoxValue.Settled) }
     val follow by animateFloatAsState(SwipeField.pull(me), motion.fastSpatialSpec(), label = "swipeNeighbour")
     SwipeToDismissBox(
-        modifier = Modifier.onGloballyPositioned { SwipeField.rows[me] = it.boundsInWindow() }.graphicsLayer { translationX = follow }
-            .settleWhenReleased(scope, { offset() }) { state.reset() },
+        modifier = Modifier.onGloballyPositioned { SwipeField.rows[me] = it.boundsInWindow(); widthPx = it.size.width.toFloat() }
+            .graphicsLayer { translationX = follow },
         state = state,
         enableDismissFromStartToEnd = enabled && rightEnabled,
         enableDismissFromEndToStart = enabled,
@@ -147,25 +153,3 @@ fun ExpressiveSwipe(
 }
 
 
-/**
- * Safety net: once every finger is up, wait for the row to stop moving; if it came to rest off its
- * anchors (a cancelled drag never settles), spring it back. Watches in the Initial pass and
- * consumes nothing, so the swipe itself is untouched.
- */
-private fun Modifier.settleWhenReleased(scope: kotlinx.coroutines.CoroutineScope, offset: () -> Float, settle: suspend () -> Unit): Modifier =
-    pointerInput(Unit) {
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            do { val e = awaitPointerEvent(PointerEventPass.Initial) } while (e.changes.any { it.pressed })
-            scope.launch {
-                var last = offset(); var still = 0
-                while (still < 4) {
-                    withFrameNanos { }
-                    val o = offset()
-                    if (o == 0f) return@launch
-                    if (o == last) still++ else { still = 0; last = o }
-                }
-                settle()
-            }
-        }
-    }

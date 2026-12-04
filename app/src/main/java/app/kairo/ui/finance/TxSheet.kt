@@ -63,7 +63,6 @@ import app.kairo.data.money.Money
 import app.kairo.data.money.MoneyRepository
 import app.kairo.ui.calendar.GroupItem
 import app.kairo.ui.calendar.SwitchLine
-import app.kairo.ui.calendar.TimeSheet
 import app.kairo.ui.common.DateChoice
 import app.kairo.ui.common.DateSheet
 import app.kairo.ui.money.accountIcon
@@ -103,7 +102,7 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
     var monthly by remember { mutableStateOf(false) }
     var tags by remember { mutableStateOf(edit?.tags?.split(' ')?.map { it.removePrefix("#") }?.filter { it.isNotBlank() } ?: emptyList()) }
     var desc by remember { mutableStateOf(edit?.description ?: "") }
-    var pick by remember { mutableStateOf<String?>(null) } // "date", "time", "category", "account"
+    var pick by remember { mutableStateOf<String?>(null) } // "date", "category", "account"
     val kindCats = cats.filter { it.income == (kind == TxKind.Income) }
     // Nothing is picked for you (owner, 2026-11-30): category and account start empty; the smart
     // line or a past transaction with the same title can fill them.
@@ -203,8 +202,11 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
         }
     }
     when (pick) {
-        "date" -> DateSheet(initial = DateChoice(date, null, false), title = "Date", onDismiss = { pick = null }) { ch -> ch.date?.let { date = it }; pick = "time" }
-        "time" -> TimeSheet(time ?: LocalTime.now(), onDismiss = { pick = null }) { time = it; pick = null }
+        // One drawer for the day and the time (owner, 2026-12-04: the time set there was ignored
+        // and a second time picker opened). No reminder: a payment is a record, not a plan.
+        "date" -> DateSheet(initial = DateChoice(date, time, false), title = "Date and time", planning = false, onDismiss = { pick = null }) { ch ->
+            ch.date?.let { date = it }; time = ch.time; pick = null
+        }
         "category" -> NewCategorySheet(money, income = kind == TxKind.Income, onDismiss = { pick = null }) { id, _ -> catId = id; pick = null }
         // The new account is the one with the highest id; pick it for this transaction.
         "account" -> NewAccountSheet(money, onDismiss = { pick = null }) { _ ->

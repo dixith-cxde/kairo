@@ -172,7 +172,7 @@ fun BillSheet(money: MoneyRepository, bill: RecurringEntity?, onDismiss: () -> U
             Spacer(Modifier.size(4.dp))
         }
     }
-    if (pickDate) DateSheet(initial = DateChoice(LocalDate.parse(due), null, false), title = "Next due date", onDismiss = { pickDate = false }) { ch ->
+    if (pickDate) DateSheet(initial = DateChoice(LocalDate.parse(due), null, false), title = "Next due date", planning = false, withTime = false, onDismiss = { pickDate = false }) { ch ->
         ch.date?.let { due = it.toString() }; pickDate = false
     }
     if (newAccount) AccountSheet(money, null, canDelete = false, onDismiss = { newAccount = false }, onSaved = { accountId = it })

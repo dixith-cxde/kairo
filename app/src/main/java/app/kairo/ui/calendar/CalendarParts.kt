@@ -60,10 +60,13 @@ import java.util.Locale
 @Composable
 internal fun CalHeader(title: String, year: Int, unit: String, onToday: (() -> Unit)?, onPrev: () -> Unit, onNext: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        FitText(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
-        Text("$year", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp))
-        Spacer(Modifier.weight(1f))
+    // The year sits in a small line above, so the date/month keeps the row's width and its full
+    // size on a 360dp phone (owner, 2026-12-04: beside the year it shrank to fit).
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            Text("$year", style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1)
+            FitText(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
+        }
         // ‹ › by the month they change (as in Finance), then Today.
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onPrev, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous $unit", tint = c.onSurface) }

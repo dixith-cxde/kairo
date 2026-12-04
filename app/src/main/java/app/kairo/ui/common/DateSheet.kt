@@ -92,6 +92,11 @@ fun DateSheet(
     initial: DateChoice,
     taskDays: Set<LocalDate> = emptySet(),
     title: String = "Date and reminder",
+    /** Planning a task: Duration picks, Reminder, Clear. Off for a record (a payment, a bill's due
+     *  date): just the day, it can't be cleared, and nothing reminds you (owner, 2026-12-04). */
+    planning: Boolean = true,
+    /** Shows the Time row; its time is what Done returns (no second time picker after this). */
+    withTime: Boolean = true,
     onDismiss: () -> Unit,
     onDone: (DateChoice) -> Unit,
 ) {
@@ -122,7 +127,7 @@ fun DateSheet(
         ) {
             Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 4.dp))
             // Date / Duration: M3 Expressive connected button group.
-            ExpressiveGroup(
+            if (planning) ExpressiveGroup(
                 listOf(false, true), { it == durationMode }, { durationMode = it },
                 height = 40.dp,
                 colors = ToggleButtonDefaults.colors(),
@@ -170,7 +175,7 @@ fun DateSheet(
                     }
                     Spacer(Modifier.weight(1f))
                     // "Remove date": an action, only when a date is picked ("No date" as a toggle read as a state).
-                    if (picked != null) TextButton(
+                    if (planning && picked != null) TextButton(
                         onClick = { date = null; time = null }, shapes = ButtonDefaults.shapes(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), modifier = Modifier.height(36.dp),
                     ) {
@@ -199,10 +204,11 @@ fun DateSheet(
             }
 
             // Time / Reminder rows: one segmented group (2dp gaps, not the drawer's 14dp).
-            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            SegmentedListItem(
+            val rows = (if (withTime) 1 else 0) + (if (planning) 1 else 0)
+            if (rows > 0) Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            if (withTime) SegmentedListItem(
                 onClick = { editingTime = !editingTime },
-                shapes = ListItemDefaults.segmentedShapes(0, 2),
+                shapes = ListItemDefaults.segmentedShapes(0, rows),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { Icon(painterResource(R.drawable.ic_schedule), null) },
                 trailingContent = {
@@ -210,7 +216,7 @@ fun DateSheet(
                         style = MaterialTheme.typography.labelLargeEmphasized, color = c.primary)
                 },
             ) { Text("Time") }
-            AnimatedVisibility(
+            if (withTime) AnimatedVisibility(
                 editingTime,
                 enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
                 exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
@@ -226,12 +232,12 @@ fun DateSheet(
                         time = LocalTime.of(h, m).toString()
                         if (date == null) date = today.toString()
                     }, is24 = android.text.format.DateFormat.is24HourFormat(ctx))
-                    TextButton(onClick = { time = null; editingTime = false }, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.Start)) { Text("No time") }
+                    if (planning) TextButton(onClick = { time = null; editingTime = false }, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.Start)) { Text("No time") }
                 }
             }
-            SegmentedListItem(
+            if (planning) SegmentedListItem(
                 onClick = { reminder = !reminder },
-                shapes = ListItemDefaults.segmentedShapes(1, 2),
+                shapes = ListItemDefaults.segmentedShapes(rows - 1, rows),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { Icon(painterResource(R.drawable.ic_notifications), null) },
                 supportingContent = { Text(if (pickedTime != null) "At the due time" else "At 9:00 AM on the day") },
@@ -240,7 +246,7 @@ fun DateSheet(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { close { onDone(DateChoice(null, null, false)) } }, shapes = ButtonDefaults.shapes()) { Text("Clear") }
+                if (planning) TextButton(onClick = { close { onDone(DateChoice(null, null, false)) } }, shapes = ButtonDefaults.shapes()) { Text("Clear") }
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = {

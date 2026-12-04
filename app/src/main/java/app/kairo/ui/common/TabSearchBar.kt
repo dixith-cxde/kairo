@@ -48,7 +48,7 @@ fun TabSearchBar(hint: String, onSearch: () -> Unit, onVoice: () -> Unit, onMenu
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 12.dp, top = 8.dp),
+        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), // 8dp clear of the content below (owner, 2026-12-04)
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

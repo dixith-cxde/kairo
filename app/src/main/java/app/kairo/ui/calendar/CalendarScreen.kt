@@ -42,6 +42,15 @@ import app.kairo.ui.common.EmptyState
 import app.kairo.ui.common.TabSearchBar
 import app.kairo.ui.theme.KairoTheme
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -139,19 +148,23 @@ fun CalendarScreen(
     }
     val list = rememberLazyListState()
     val density = LocalDensity.current
-    // Month starts at the top; Week and Day open on the hours around now, an hour above the now line
-    // (owner, 2026-12-04). Item 6 is "hours"; its top is the 16dp gap (no all-day row) + the card's 14dp.
+    // Every view opens at the top, so the header and the Month/Week/Day switch stay in sight
+    // (owner, 2026-12-04). Week and Day put the now line near the top of their own hours card.
+    val hours = androidx.compose.foundation.rememberScrollState()
     LaunchedEffect(view) {
-        if (view == CalView.Month) list.scrollToItem(0)
-        else {
+        list.scrollToItem(0)
+        if (view != CalView.Month) {
+            snapshotFlow { hours.maxValue }.first { it > 0 && it != Int.MAX_VALUE }
             val h = (LocalTime.now().toSecondOfDay() / 3600f - 1f).coerceAtLeast(0f)
-            val px = with(density) { ((if (allDay.isEmpty()) 16.dp else 0.dp) + 14.dp + HourHeight * h).roundToPx() }
-            list.scrollToItem(6, px)
+            hours.scrollTo(with(density) { (14.dp + HourHeight * h).roundToPx() })
         }
     }
+    val collapse = remember(list) { headerFirst(list) }
     Column(Modifier.fillMaxSize().background(k.bg)) {
         TabSearchBar("Search in calendar", onSearch = onSearch, onVoice = onVoice, onMenu = onMenu, onAccount = onAccount)
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 168.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val cardH = maxHeight - 4.dp
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (view == CalView.Month) 168.dp else 0.dp)) {
             item(key = "banner") { if (!granted && !later) CalAccessBanner(onAllow = { ask.launch(Manifest.permission.READ_CALENDAR) }, onLater = { later = true }) }
             item(key = "head") { CalHeader(title, day.year, view.name.lowercase(), onToday = if (day != today) ({ picked = today.toEpochDay() }) else null, onPrev = { go(-1) }, onNext = { go(1) }) }
             item(key = "row") { ViewRow(view, onPick = { viewName = it.name; calPrefs.edit().putString("view", it.name).apply() }) }
@@ -182,9 +195,31 @@ fun CalendarScreen(
                 }
             } else {
                 item(key = "allday") { AllDayRow(allDay, openBlock) }
-                item(key = "hours") { androidx.compose.foundation.layout.Box(swipe.padding(top = if (allDay.isEmpty()) 16.dp else 0.dp)) { DayTimeline(timed, day == today, openBlock) } }
+                item(key = "hours") {
+                    // A card-high window onto the 24 hours, scrolling on its own (see headerFirst).
+                    androidx.compose.foundation.layout.Box(
+                        swipe.padding(top = if (allDay.isEmpty()) 16.dp else 0.dp).height(cardH).clip(RoundedCornerShape(28.dp))
+                            .nestedScroll(collapse).verticalScroll(hours),
+                    ) {
+                        Column { DayTimeline(timed, day == today, openBlock); Spacer(Modifier.height(168.dp)) }
+                    }
+                }
             }
         }
+        }
+    }
+}
+
+/**
+ * Week/Day: swiping up first slides the header (title, view switch, strip, summary) away, then the
+ * hours scroll. Swiping down scrolls the hours back first, then the header returns (the list takes
+ * what the hours leave, as nested scrolling does by default).
+ */
+private fun headerFirst(list: androidx.compose.foundation.lazy.LazyListState) = object : NestedScrollConnection {
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (available.y >= 0f) return Offset.Zero
+        val used = list.dispatchRawDelta(-available.y)
+        return Offset(0f, -used)
     }
 }
 

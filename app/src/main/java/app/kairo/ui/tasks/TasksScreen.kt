@@ -153,8 +153,12 @@ fun TasksScreen(
             ) {
                 // The bottom gap sits outside the tour target, so the outline hugs the 40dp group.
                 item(key = "views") { ViewGroup(view, Modifier.padding(bottom = 12.dp).tourTarget("views", 20.dp)) { view = it; selection.clear() } }
-                item(key = "hero") { with(entrance) { Hero(heroTitle, nextLine, heroDone, heroTotal, Modifier.enter("hero", 0).tourTarget("hero", 28.dp)) } }
-                item(key = "lists") { ListRow(lists, pickedList) { pickedList = it; selection.clear() } }
+                // Nothing to show: the card and the filters fold away, leaving the empty state
+                // (owner, 2026-12-04). A picked list keeps its filters so you can switch back.
+                item(key = "hero") {
+                    TopFold(sections.isNotEmpty()) { with(entrance) { Hero(heroTitle, nextLine, heroDone, heroTotal, Modifier.enter("hero", 0).tourTarget("hero", 28.dp)) } }
+                }
+                item(key = "lists") { TopFold(sections.isNotEmpty() || pickedList != null) { ListRow(lists, pickedList) { pickedList = it; selection.clear() } } }
                 sections.forEachIndexed { si, s ->
                     item(key = "h-${s.key}") {
                         SectionTitle(s.title, s.tasks.size, s.error, Modifier.animateItem()) {
@@ -196,6 +200,17 @@ internal fun doneOn(t: Task, today: LocalDate): Boolean {
 }
 
 // ---------------------------------------------------------------- header
+/** Folds [content] away (shrink + fade) when [shown] turns false, and back in when it returns. */
+@Composable
+private fun TopFold(shown: Boolean, content: @Composable () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    androidx.compose.animation.AnimatedVisibility(
+        visible = shown,
+        enter = androidx.compose.animation.expandVertically(motion.defaultSpatialSpec()) + androidx.compose.animation.fadeIn(motion.defaultEffectsSpec()),
+        exit = androidx.compose.animation.shrinkVertically(motion.defaultSpatialSpec()) + androidx.compose.animation.fadeOut(motion.fastEffectsSpec()),
+    ) { content() }
+}
+
 @Composable
 internal fun Empty(view: TaskView, hadToday: Boolean) {
     val (title, body) = when (view) {
