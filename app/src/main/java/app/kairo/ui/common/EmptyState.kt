@@ -51,7 +51,8 @@ fun EmptyState(
     body: String,
     modifier: Modifier = Modifier,
     size: Dp = 200.dp,
-    color: Color = MaterialTheme.colorScheme.secondaryContainer,
+    // Gray like the chips, not an accent: an empty state is quiet (owner, 2026-12-04).
+    color: Color = app.kairo.ui.theme.KairoTheme.colors.chip,
     /** v2 canvas empty state: a turning Cookie-12 with this icon on it (otherwise a random 1.3.1 shape). */
     icon: Int? = null,
     action: (@Composable () -> Unit)? = null,
@@ -71,7 +72,7 @@ fun EmptyState(
             Box(Modifier.matchParentSize().graphicsLayer { rotationZ = spin }.background(color, shape.toShape()))
             if (icon != null) androidx.compose.material3.Icon(
                 androidx.compose.ui.res.painterResource(icon), null, Modifier.size(size * 0.4f),
-                tint = androidx.compose.material3.contentColorFor(color),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onSurface,

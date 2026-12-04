@@ -42,21 +42,22 @@ fun rememberAvatarPhoto(version: Int): ImageBitmap? {
 }
 
 /**
- * You, on a Cookie-9: your photo, else your initial, else the person glyph. Tertiary, like the
- * account button on the canvas, so it never competes with the primary nav and +.
+ * You, on a Cookie-9: your photo, else your initial, else the person glyph. Without a photo it is
+ * chip gray (owner, 2026-12-04: no green when there's nothing set), so it never competes with the
+ * primary nav and +.
  */
 @Composable
 fun Avatar(name: String, version: Int, size: Dp, modifier: Modifier = Modifier, photo: ImageBitmap? = rememberAvatarPhoto(version)) {
     val c = MaterialTheme.colorScheme
-    Box(modifier.size(size).clip(AvatarShape).background(c.tertiaryContainer), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(AvatarShape).background(app.kairo.ui.theme.KairoTheme.colors.chip), contentAlignment = Alignment.Center) {
         val initial = name.trim().firstOrNull()?.uppercaseChar()
         when {
             photo != null -> Image(photo, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             initial != null -> Text(
-                initial.toString(), color = c.onTertiaryContainer,
+                initial.toString(), color = c.onSurfaceVariant,
                 style = MaterialTheme.typography.titleLargeEmphasized.merge(TextStyle(fontSize = (size.value * 0.42f).sp)),
             )
-            else -> Icon(painterResource(R.drawable.ic_person_filled), null, tint = c.onTertiaryContainer,
+            else -> Icon(painterResource(R.drawable.ic_person_filled), null, tint = c.onSurfaceVariant,
                 modifier = Modifier.size(size * 0.5f))
         }
     }

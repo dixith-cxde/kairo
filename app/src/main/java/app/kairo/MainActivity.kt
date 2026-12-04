@@ -16,6 +16,7 @@ import android.view.WindowManager
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
@@ -24,7 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import app.kairo.data.settings.ThemeMode
+import app.kairo.ui.common.LogoSplash
 import app.kairo.ui.theme.KairoTheme
 import app.kairo.ui.theme.kairoScheme
 
@@ -50,32 +54,22 @@ class MainActivity : FragmentActivity() {
         runCatching { speech.launch(ask) }.onFailure { pendingAction = ACTION_QUICK_ADD } // no recognizer: just type
     }
 
-    /**
-     * Splash (owner, 2026-12-04): keep the system splash until its ~1 s logo animation has played
-     * (cold start only), then fade it out. The animation itself is res/drawable/splash_logo.xml.
-     */
-    private fun holdSplash() {
-        val until = android.os.SystemClock.uptimeMillis() + resources.getInteger(R.integer.splash_ms)
-        val content = findViewById<android.view.View>(android.R.id.content)
-        content.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean {
-                if (android.os.SystemClock.uptimeMillis() < until) { content.postInvalidateOnAnimation(); return false }
-                content.viewTreeObserver.removeOnPreDrawListener(this)
-                return true
-            }
-        })
-        splashScreen.setOnExitAnimationListener { v -> v.animate().alpha(0f).withEndAction { v.remove() }.start() }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) holdSplash() // not on rotation
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent.getStringExtra(EXTRA_ACTION))
+        val cold = savedInstanceState == null
         setContent {
+            // The logo draws at once, before settings load, and over whatever comes up under it.
+            Box(Modifier.fillMaxSize()) { AppContent(); LogoSplash(cold) }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun AppContent() {
             val app = application as KairoApplication
             val settings by app.settings.settings.collectAsStateWithLifecycle(initialValue = null)
-            val s = settings ?: return@setContent // first frame waits for settings (fast), avoids a theme flash
+            val s = settings ?: return // first frame waits for settings (fast), avoids a theme flash
             current = s
             // Cold start with the lock on: covered before the first frame.
             if (!coldStartChecked) { coldStartChecked = true; if (s.appLock) AppLock.locked = true }
@@ -112,7 +106,6 @@ class MainActivity : FragmentActivity() {
                     LockScreen(locked) { AppLock.unlock(this@MainActivity) }
                 }
             }
-        }
     }
 
     override fun onStop() {

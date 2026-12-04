@@ -74,9 +74,10 @@ internal fun SpentCard(month: String, spent: Long, income: Long, budget: Long?) 
             Text(if (over) Money.format(spent - budget) + " over " + Money.format(budget) else Money.format(budget - spent) + " left of " + Money.format(budget),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = if (over) c.error else c.onSurfaceVariant)
         }
-        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Only what there is (owner, 2026-12-04): Income when money came in, Net when both moved.
+        if (income > 0) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(R.drawable.ic_arrow_forward, "Income", Money.format(income, sign = true), rotate = 135f)
-            Chip(R.drawable.ic_swap_vert, "Net", Money.format(income - spent, sign = true))
+            if (spent > 0) Chip(R.drawable.ic_swap_vert, "Net", Money.format(income - spent, sign = true))
         }
     }
 }

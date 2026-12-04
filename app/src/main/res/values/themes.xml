@@ -5,10 +5,10 @@
     <style name="Theme.Kairo" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/kairo_bg</item>
         <item name="android:windowSplashScreenBackground">@color/kairo_bg</item>
-        <!-- Splash (owner, 2026-12-04): the cat mark pops in and blinks, ~1 s (MainActivity holds it). -->
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#FFD6D6D6</item>
-        <item name="android:windowSplashScreenAnimationDuration">@integer/splash_ms</item>
+        <!-- No system splash icon: Funtouch OS (Android 12, the vivo) never drew it, so the logo
+             animation plays in the app instead (ui/common/LogoSplash.kt). Blank here, so phones that
+             do draw it don't show the cat twice. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
     <!-- Widget settings: see-through, so its drawer opens over the home screen. -->
     <style name="Theme.Kairo.Translucent" parent="android:Theme.Material.NoActionBar">

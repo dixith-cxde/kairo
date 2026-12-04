@@ -185,7 +185,7 @@ fun CalendarScreen(
                 item(key = "gap") { Spacer(Modifier.height(16.dp)) }
                 val n = dE.size + dT.size
                 if (n == 0) item(key = "empty") {
-                    EmptyState("Nothing planned", "", size = 120.dp, color = c.tertiaryContainer, icon = R.drawable.ic_event_available)
+                    EmptyState("Nothing planned", "", size = 120.dp, icon = R.drawable.ic_event_available)
                 }
                 itemsIndexed(dE, key = { _, e -> "e${e.eventId}${e.start}" }) { i, e ->
                     Column(Modifier.animateItem()) { EventRow(e, day, i, n) { onOpenEvent(e) }; Spacer(Modifier.height(3.dp)) }

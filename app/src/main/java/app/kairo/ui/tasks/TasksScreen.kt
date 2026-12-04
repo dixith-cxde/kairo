@@ -220,7 +220,7 @@ internal fun Empty(view: TaskView, hadToday: Boolean) {
         TaskView.Done -> "Nothing done yet" to "Finished tasks show here."
         TaskView.All -> "No tasks" to "Add one with +."
     }
-    EmptyState(title = title, body = body, size = 120.dp, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.padding(top = 24.dp),
+    EmptyState(title = title, body = body, size = 120.dp, modifier = Modifier.padding(top = 24.dp),
         icon = if (view == TaskView.Overdue || view == TaskView.Done) R.drawable.ic_check else R.drawable.ic_task_alt)
 }
 

@@ -31,6 +31,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -110,6 +111,8 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
     val budget = budgets.firstOrNull { it.overall }?.limitPaise?.takeIf { accFilter == null }
     // A transfer shows once (its "from" leg).
     val shown = scoped.filter { (kind == null || it.kind == kind) && !(it.kind == TxKind.Transfer && it.amountPaise > 0 && it.transferPeerId != null) }
+    // A hidden filter can't stay on: an empty month clears it.
+    LaunchedEffect(scoped.isEmpty()) { if (scoped.isEmpty()) kindName = null }
     val days = shown.groupBy { it.date }.toSortedMap(compareByDescending { it })
     val monthName = month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
 
@@ -129,11 +132,12 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
             TabSearchBar("Search in finance", onSearch = onSearch, onVoice = onVoice, onMenu = onMenu, onAccount = onAccount)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 168.dp)) {
                 item(key = "head") {
-                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // "September" + three buttons must fit 360dp: the month shrinks a step rather than wrap.
-                        FitText(monthName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
-                        Text("${month.year}", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp))
-                        Spacer(Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Year above the month, as in Calendar: the month keeps its full size on 360dp (owner, 2026-12-04).
+                        Column(Modifier.weight(1f)) {
+                            Text("${month.year}", style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1)
+                            FitText(monthName, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
+                        }
                         // ‹ › sit by the month they change, left of Reports (owner, 2026-11-30).
                         Row(Modifier.tourTarget("fin.month", 24.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { monthOff-- }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous month", tint = c.onSurface) }
@@ -172,9 +176,17 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                         InputChip(selected = true, onClick = { accFilter = null }, label = { Text(accMap[id]?.name ?: "Account") }, modifier = Modifier.padding(top = 12.dp),
                             trailingIcon = { Icon(painterResource(R.drawable.ic_close), "Show all accounts", Modifier.size(18.dp)) })
                     } }
-                    item(key = "filter") { TypeFilter(kind) { kindName = it?.name } }
+                    // The type chips only when the month has something to filter (owner, 2026-12-04).
+                    item(key = "filter") {
+                        val motion = MaterialTheme.motionScheme
+                        androidx.compose.animation.AnimatedVisibility(
+                            scoped.isNotEmpty(),
+                            enter = androidx.compose.animation.expandVertically(motion.defaultSpatialSpec()) + androidx.compose.animation.fadeIn(motion.defaultEffectsSpec()),
+                            exit = androidx.compose.animation.shrinkVertically(motion.defaultSpatialSpec()) + androidx.compose.animation.fadeOut(motion.fastEffectsSpec()),
+                        ) { TypeFilter(kind) { kindName = it?.name } }
+                    }
                     if (days.isEmpty() && !noAccounts) item(key = "empty") {
-                        EmptyState("No transactions", "", size = 120.dp, color = c.tertiaryContainer, icon = R.drawable.ic_receipt_long, modifier = Modifier.padding(top = 16.dp))
+                        EmptyState("No transactions", "", size = 120.dp, icon = R.drawable.ic_receipt_long, modifier = Modifier.padding(top = 16.dp))
                     }
                     days.forEach { (d, list) ->
                         item(key = "d$d") { DayHeader(dayLabel(d), list.sumOf { if (it.kind == TxKind.Transfer) 0 else it.signedPaise() }) }
