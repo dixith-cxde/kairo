@@ -35,6 +35,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 
 /**
  * M3 Expressive swipe, as in Gmail and Android 16's shade: the row rounds into a pill as it moves,
@@ -73,11 +78,14 @@ fun ExpressiveSwipe(
     // A row's swipe state is saved per list key; a task that moved section and came back (done,
     // then undone) restored a half-dismissed state and drew only the action pill, no text
     // (owner report, 2026-11-30). Always settle when the row appears or lands on a side.
+    // (Not on every currentValue change: mid-drag it flips to the nearest side, and resetting then
+    // cancelled the drag, leaving the row stuck part-way, ~40% (owner report, 2026-12-04).
+    // onDismiss resets after the action.)
     LaunchedEffect(state) { if (state.currentValue != SwipeToDismissBoxValue.Settled) state.snapTo(SwipeToDismissBoxValue.Settled) }
-    LaunchedEffect(state.currentValue) { if (state.currentValue != SwipeToDismissBoxValue.Settled) state.reset() }
     val follow by animateFloatAsState(SwipeField.pull(me), motion.fastSpatialSpec(), label = "swipeNeighbour")
     SwipeToDismissBox(
-        modifier = Modifier.onGloballyPositioned { SwipeField.rows[me] = it.boundsInWindow() }.graphicsLayer { translationX = follow },
+        modifier = Modifier.onGloballyPositioned { SwipeField.rows[me] = it.boundsInWindow() }.graphicsLayer { translationX = follow }
+            .settleWhenReleased(scope, { offset() }) { state.reset() },
         state = state,
         enableDismissFromStartToEnd = enabled && rightEnabled,
         enableDismissFromEndToStart = enabled,
@@ -138,3 +146,26 @@ fun ExpressiveSwipe(
     }
 }
 
+
+/**
+ * Safety net: once every finger is up, wait for the row to stop moving; if it came to rest off its
+ * anchors (a cancelled drag never settles), spring it back. Watches in the Initial pass and
+ * consumes nothing, so the swipe itself is untouched.
+ */
+private fun Modifier.settleWhenReleased(scope: kotlinx.coroutines.CoroutineScope, offset: () -> Float, settle: suspend () -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            do { val e = awaitPointerEvent(PointerEventPass.Initial) } while (e.changes.any { it.pressed })
+            scope.launch {
+                var last = offset(); var still = 0
+                while (still < 4) {
+                    withFrameNanos { }
+                    val o = offset()
+                    if (o == 0f) return@launch
+                    if (o == last) still++ else { still = 0; last = o }
+                }
+                settle()
+            }
+        }
+    }

@@ -1,6 +1,12 @@
 package app.kairo.widgets
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
+import android.util.Log
+import android.util.SizeF
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -9,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -17,6 +24,8 @@ import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
@@ -33,6 +42,7 @@ import app.kairo.ui.theme.KairoLightColorTokens
 import app.kairo.ui.theme.kairoScheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.glance.color.ColorProvider as DayNight
 
 /** Theme for one render: GlanceTheme colors + Kairo's item / itemHigh grays, honoring the app's theme setting. */
@@ -89,16 +99,54 @@ internal object WidgetPrefs {
 internal object WidgetTick { val flow = MutableStateFlow(0) }
 
 /**
- * Redraws only the widgets placed from [receiver], with ids asked from Android itself. Glance's own
- * updateAll() looks the ids up in its stored receiver map; when that map went stale (reinstalls,
- * moved widgets), a Timer update could draw the timer into a Today or Stats widget.
+ * Redraws the widgets placed from [receiver] (or just [only]) right now: each is composed to
+ * RemoteViews here and handed to AppWidgetManager. No Glance session, so no WorkManager: vivo's
+ * battery rules held those back for minutes, so ticks and changes looked lost (owner, 2026-12-04).
+ * The ids come from Android itself (Glance's stored map went stale and drew the timer into others).
  */
-internal suspend fun GlanceAppWidget.redraw(context: Context, receiver: Class<*>) {
-    val ids = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetIds(android.content.ComponentName(context, receiver))
+internal suspend fun GlanceAppWidget.redraw(context: Context, receiver: Class<*>, only: IntArray? = null) {
+    val mgr = AppWidgetManager.getInstance(context)
+    val ids = only ?: mgr.getAppWidgetIds(ComponentName(context, receiver))
     if (ids.isEmpty()) return
     WidgetTick.flow.value++
-    val m = GlanceAppWidgetManager(context)
-    ids.forEach { id -> runCatching { update(context, m.getGlanceIdBy(id)) } }
+    val glance = GlanceAppWidgetManager(context)
+    ids.forEach { id ->
+        runCatching {
+            val o = mgr.getAppWidgetOptions(id)
+            val gid = glance.getGlanceIdBy(id)
+            @Suppress("DEPRECATION")
+            val sizes: List<SizeF> = o.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().ifEmpty {
+                listOf(SizeF(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250).toFloat(), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110).toFloat()))
+            }
+            val views = sizes.distinct().associateWith { sz -> compose(context, gid, o, DpSize(sz.width.dp, sz.height.dp)) }
+            mgr.updateAppWidget(id, if (views.size == 1) views.values.first() else RemoteViews(views))
+        }.onFailure { Log.w("KairoWidget", "redraw $id failed", it) }
+    }
+}
+
+/**
+ * Every Kairo Glance widget's receiver: Android's "update" and resize draw straight away through
+ * [redraw] instead of starting a Glance session (see there).
+ */
+abstract class KairoWidgetReceiver : GlanceAppWidgetReceiver() {
+    // Taken in onReceive, before Glance: its own receiver already holds the broadcast open (goAsync)
+    // and finishes it itself, so drawing from onUpdate finished it twice and crashed.
+    override fun onReceive(context: Context, intent: android.content.Intent) {
+        when (intent.action) {
+            AppWidgetManager.ACTION_APPWIDGET_UPDATE ->
+                intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)?.let { draw(context, it) } ?: super.onReceive(context, intent)
+            AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED ->
+                draw(context, intArrayOf(intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)))
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    private fun draw(context: Context, ids: IntArray) {
+        val pending = goAsync()
+        (context.applicationContext as KairoApplication).appScope.launch {
+            try { glanceAppWidget.redraw(context, this@KairoWidgetReceiver.javaClass, ids) } finally { pending.finish() }
+        }
+    }
 }
 
 /**

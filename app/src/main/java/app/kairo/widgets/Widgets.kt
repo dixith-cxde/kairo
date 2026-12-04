@@ -33,10 +33,7 @@ import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.CheckBox
-import androidx.glance.appwidget.CheckboxDefaults
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
@@ -112,7 +109,7 @@ internal fun openApp(context: Context, action: String? = null): Action =
         action?.let { putExtra(MainActivity.EXTRA_ACTION, it) }
     })
 
-private fun openTask(context: Context, id: Long) = openApp(context, MainActivity.taskAction(id))
+internal fun openTask(context: Context, id: Long) = openApp(context, MainActivity.taskAction(id))
 
 /** A MaterialShapes polygon as a white bitmap (tinted by Glance), fitted into a px × px square. */
 internal fun shapeBitmap(poly: RoundedPolygon, px: Int): Bitmap {
@@ -157,14 +154,14 @@ internal fun px(context: Context, dp: Dp) = (dp.value * context.resources.displa
 
 /** A library shape with an icon centered on it (the canvas's `.wsh`). */
 @Composable
-private fun ShapeIcon(shape: Bitmap, fill: ColorProvider, icon: Int, iconColor: ColorProvider, size: Dp, iconSize: Dp) {
+internal fun ShapeIcon(shape: Bitmap, fill: ColorProvider, icon: Int, iconColor: ColorProvider, size: Dp, iconSize: Dp) {
     Box(GlanceModifier.size(size), contentAlignment = Alignment.Center) {
         Image(ImageProvider(shape), null, GlanceModifier.fillMaxSize(), colorFilter = tint(fill))
         Image(ImageProvider(icon), null, GlanceModifier.size(iconSize), colorFilter = tint(iconColor))
     }
 }
 
-private fun timeText(context: Context, t: LocalTime, ampm: Boolean): String =
+internal fun timeText(context: Context, t: LocalTime, ampm: Boolean): String =
     t.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "H:mm" else if (ampm) "h:mm a" else "h:mm", Locale.getDefault()))
 
 /**
@@ -184,88 +181,6 @@ suspend fun updateAllWidgets(context: Context, tasks: Boolean = true, money: Boo
         QuickAddWidget().redraw(context, QuickAddWidgetReceiver::class.java)
         ActionsWidget().redraw(context, ActionsWidgetReceiver::class.java)
         updateTimerWidget(context)
-    }
-}
-
-// ───────── Today · list with working checkboxes (4×2; 2×2 → 4×4) ─────────
-
-internal class TodayData(val open: List<Task>, val done: Int, val total: Int, val cookie: Bitmap)
-
-internal class TodayWidget : KairoWidget<TodayData>() {
-    override suspend fun load(context: Context): TodayData {
-        val app = context.applicationContext as KairoApplication
-        val today = LocalDate.now()
-        val all = app.repository.tasks.first().filter { it.due != null && !it.due.isAfter(today) && !it.archived }
-        val open = all.filter { !it.done }.sortedWith(compareBy<Task>({ it.due }, { it.time ?: LocalTime.MAX }))
-        val done = all.count { it.done && it.due == today }
-        return TodayData(open, done, done + open.size, shapeBitmap(MaterialShapes.Cookie4Sided, px(context, 40.dp)))
-    }
-
-    @Composable
-    override fun Content(context: Context, d: TodayData, t: WTheme) {
-        val size = LocalSize.current
-        val small = size.width < 220.dp
-        // Extra height adds rows (2 at 2×2, 3 at 4×2, up to 7 at 4×4), never empty space.
-        val rows = ((size.height.value - 24 - 48 - 8 + 2) / 38).toInt().coerceIn(1, 7)
-        val c = GlanceTheme.colors
-        Column(GlanceModifier.card(t).padding(12.dp)) {
-            Row(GlanceModifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                ShapeIcon(d.cookie, c.primaryContainer, R.drawable.ic_today, c.onPrimaryContainer, if (small) 36.dp else 40.dp, if (small) 18.dp else 20.dp)
-                Spacer(GlanceModifier.width(10.dp))
-                Column(GlanceModifier.defaultWeight().clickable(openApp(context))) {
-                    if (small) Text("${d.open.size} left", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.onSurface), maxLines = 1)
-                    else {
-                        Text("Today", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.onSurface))
-                        Text("${d.done} of ${d.total} done · ${d.open.size} left", style = TextStyle(fontSize = 12.sp, color = c.onSurfaceVariant), maxLines = 1)
-                    }
-                }
-                // The one solid primary action (rule 4: solid primary, bold plus).
-                CircleIconButton(
-                    imageProvider = ImageProvider(R.drawable.ic_add_bold), contentDescription = "Add task",
-                    onClick = openApp(context, MainActivity.ACTION_QUICK_ADD),
-                    modifier = GlanceModifier.size(if (small) 40.dp else 48.dp),
-                    backgroundColor = c.primary, contentColor = c.onPrimary,
-                )
-            }
-            Spacer(GlanceModifier.height(8.dp))
-            if (d.open.isEmpty()) Text("All done for today", style = TextStyle(fontSize = 14.sp, color = c.onSurfaceVariant), modifier = GlanceModifier.padding(start = 6.dp))
-            val shown = d.open.take(rows)
-            shown.forEachIndexed { i, task ->
-                val seg = when {
-                    shown.size == 1 -> R.drawable.wg_seg_single
-                    i == 0 -> R.drawable.wg_seg_top
-                    i == shown.lastIndex -> R.drawable.wg_seg_bottom
-                    else -> R.drawable.wg_seg_mid
-                }
-                Row(
-                    GlanceModifier.fillMaxWidth().height(36.dp)
-                        .background(ImageProvider(seg), ContentScale.FillBounds, tint(t.itemHigh))
-                        .padding(end = 12.dp).clickable(openTask(context, task.id)),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CheckBox(
-                        checked = false,
-                        onCheckedChange = actionRunCallback<CompleteTask>(actionParametersOf(TaskKey to task.id)),
-                        text = "",
-                        colors = CheckboxDefaults.colors(checkedColor = c.primary, uncheckedColor = c.onSurfaceVariant),
-                    )
-                    Text(task.title, style = TextStyle(fontSize = 14.sp, color = c.onSurface), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-                    if (!small && task.time != null) Text(timeText(context, task.time, ampm = false), style = TextStyle(fontSize = 12.sp, color = c.onSurfaceVariant))
-                }
-                if (i < shown.lastIndex) Spacer(GlanceModifier.height(2.dp))
-            }
-        }
-    }
-}
-
-private val TaskKey = ActionParameters.Key<Long>("taskId")
-
-class CompleteTask : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val app = context.applicationContext as KairoApplication
-        val id = parameters[TaskKey] ?: return
-        app.repository.task(id).first()?.let { app.repository.setDone(it, true) }
-        updateAllWidgets(context)
     }
 }
 
@@ -622,14 +537,14 @@ internal class ActionsWidget : KairoWidget<Unit>() {
 
 // ───────── receivers ─────────
 
-class TodayWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
-class ProgressWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ProgressWidget() }
-class MoneyWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = MoneyWidget() }
-class QuickAddWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = QuickAddWidget() }
-class NextUpWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = NextUpWidget() }
-class StreakWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StreakWidget() }
-class StatsWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StatsWidget() }
-class ActionsWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ActionsWidget() }
+class TodayWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
+class ProgressWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ProgressWidget() }
+class MoneyWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = MoneyWidget() }
+class QuickAddWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = QuickAddWidget() }
+class NextUpWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = NextUpWidget() }
+class StreakWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StreakWidget() }
+class StatsWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StatsWidget() }
+class ActionsWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ActionsWidget() }
 
 /**
  * Picker previews from real content (Android 15+). The system rate-limits these calls, so each

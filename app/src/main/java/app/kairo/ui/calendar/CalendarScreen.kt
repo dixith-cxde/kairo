@@ -139,8 +139,16 @@ fun CalendarScreen(
     }
     val list = rememberLazyListState()
     val density = LocalDensity.current
-    // Switching Month / Week / Day starts at the top (owner, 2026-11-30: it used to jump to the hours).
-    LaunchedEffect(view) { list.scrollToItem(0) }
+    // Month starts at the top; Week and Day open on the hours around now, an hour above the now line
+    // (owner, 2026-12-04). Item 6 is "hours"; its top is the 16dp gap (no all-day row) + the card's 14dp.
+    LaunchedEffect(view) {
+        if (view == CalView.Month) list.scrollToItem(0)
+        else {
+            val h = (LocalTime.now().toSecondOfDay() / 3600f - 1f).coerceAtLeast(0f)
+            val px = with(density) { ((if (allDay.isEmpty()) 16.dp else 0.dp) + 14.dp + HourHeight * h).roundToPx() }
+            list.scrollToItem(6, px)
+        }
+    }
     Column(Modifier.fillMaxSize().background(k.bg)) {
         TabSearchBar("Search in calendar", onSearch = onSearch, onVoice = onVoice, onMenu = onMenu, onAccount = onAccount)
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 168.dp)) {

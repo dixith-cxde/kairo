@@ -50,8 +50,26 @@ class MainActivity : FragmentActivity() {
         runCatching { speech.launch(ask) }.onFailure { pendingAction = ACTION_QUICK_ADD } // no recognizer: just type
     }
 
+    /**
+     * Splash (owner, 2026-12-04): keep the system splash until its ~1 s logo animation has played
+     * (cold start only), then fade it out. The animation itself is res/drawable/splash_logo.xml.
+     */
+    private fun holdSplash() {
+        val until = android.os.SystemClock.uptimeMillis() + resources.getInteger(R.integer.splash_ms)
+        val content = findViewById<android.view.View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (android.os.SystemClock.uptimeMillis() < until) { content.postInvalidateOnAnimation(); return false }
+                content.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
+        splashScreen.setOnExitAnimationListener { v -> v.animate().alpha(0f).withEndAction { v.remove() }.start() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) holdSplash() // not on rotation
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent.getStringExtra(EXTRA_ACTION))
         setContent {
