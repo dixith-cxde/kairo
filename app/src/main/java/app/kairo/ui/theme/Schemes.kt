@@ -6,6 +6,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.Color
 import app.kairo.data.settings.AppSettings
+import app.kairo.data.settings.Contrast
 import app.kairo.data.settings.Seed
 
 /**
@@ -14,7 +15,9 @@ import app.kairo.data.settings.Seed
  */
 fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
     val base = if (dark) KairoDarkColors else KairoLightColors
-    val accents: ColorScheme = if (s.wallpaperColor) {
+    val photo = if (s.photoColor && s.avatar != 0)
+        PhotoScheme.scheme(context, s.avatar, dark, when (s.contrast) { Contrast.Standard -> 0.0; Contrast.Medium -> 0.5; Contrast.High -> 1.0 }, base) else null
+    val accents: ColorScheme = if (photo != null) photo else if (s.wallpaperColor) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (s.seed == Seed.Default) {
         // v2 default: the Google blue/green palette from the canvas (one contrast level for now).

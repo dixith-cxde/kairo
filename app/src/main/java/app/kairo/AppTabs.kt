@@ -66,7 +66,10 @@ internal fun TabPage(
             onAccount = { open(Route.SettingsRoute) }, onReports = { open(Route.ReportRoute) }, onOpenTx = { open(Route.TxRoute(it)) }, onBills = { open(Route.RecurringRoute) },
             onMenu = onDrawer,
         )
-        Tab.Focus -> FocusScreen(app, onBack = onFocusBack)
+        Tab.Focus -> FocusScreen(
+            app, onSearch = { open(Route.SearchRoute) }, onVoice = onVoice, onAccount = { open(Route.SettingsRoute) },
+            onOpenRun = { open(Route.FocusRoute) }, onOpenStats = { open(Route.FocusStatsRoute) },
+        )
     }
 }
 
@@ -142,7 +145,7 @@ internal fun financeAction(a: FinanceAction, open: (Route) -> Unit, sheet: (Stri
 }
 
 /** v2 pages with their own bottom toolbar or main button: the floating nav steps aside on these. */
-internal fun fullPage(r: Route) = r is Route.TaskRoute || r is Route.HabitRoute || r is Route.EventRoute || r is Route.TxRoute || r == Route.ReportRoute || r == Route.RecurringRoute
+internal fun fullPage(r: Route) = r is Route.TaskRoute || r is Route.HabitRoute || r is Route.EventRoute || r is Route.TxRoute || r == Route.ReportRoute || r == Route.RecurringRoute || r == Route.FocusStatsRoute
 
 /** The v2 detail pages opened from a tab. */
 @Composable

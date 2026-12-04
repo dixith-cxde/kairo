@@ -135,7 +135,7 @@ internal fun TagLine(tags: List<String>, onChange: (List<String>) -> Unit) {
             draft, { draft = it }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }),
             modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp).width(140.dp),
-            decorationBox = { inner -> Box { if (draft.isEmpty()) Text("Add tag", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant); inner() } },
+            decorationBox = { inner -> Box { if (draft.isEmpty()) Text("Add tag (optional)", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant); inner() } },
         )
     }
 }

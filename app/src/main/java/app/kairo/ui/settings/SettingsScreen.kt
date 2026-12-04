@@ -111,13 +111,27 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
                     Switch(checked = settings.wallpaperColor, onCheckedChange = { scope.launch { store.setWallpaper(it) } })
                 },
             ) { Text("Colors from wallpaper") }
+            // Content-based dynamic colour from the profile photo (only once there is a photo).
+            if (settings.avatar != 0) {
+                Gap()
+                SegmentedListItem(
+                    onClick = { scope.launch { store.setPhotoColor(!settings.photoColor) } },
+                    shapes = ListItemDefaults.segmentedShapes(1, 3),
+                    colors = ListItemDefaults.segmentedColors(containerColor = k.item),
+                    leadingContent = { RoundIcon(R.drawable.ic_person_filled) },
+                    supportingContent = { Text("Dynamic color from your profile photo") },
+                    trailingContent = {
+                        Switch(checked = settings.photoColor, onCheckedChange = { scope.launch { store.setPhotoColor(it) } })
+                    },
+                ) { Text("Colors from your photo") }
+            }
             Gap()
             Column(
                 Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(4.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    if (settings.wallpaperColor) "Or pick a seed color (turns wallpaper colors off)"
+                    if (settings.wallpaperColor || settings.photoColor) "Or pick a seed color (turns ${if (settings.photoColor) "photo" else "wallpaper"} colors off)"
                     else "Seed color · ${settings.seed.name}",
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
                 )
@@ -126,8 +140,8 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
                         SeedSwatch(
                             seed = seed,
                             dark = k.bg.red < 0.5f,
-                            selected = !settings.wallpaperColor && settings.seed == seed,
-                            dimmed = settings.wallpaperColor,
+                            selected = !settings.wallpaperColor && !settings.photoColor && settings.seed == seed,
+                            dimmed = settings.wallpaperColor || settings.photoColor,
                         ) { scope.launch { store.setSeed(seed) } }
                     }
                 }

@@ -4,11 +4,11 @@ package app.kairo.ui.focus
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -17,68 +17,78 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kairo.R
-import app.kairo.data.model.Task
-import app.kairo.focus.FocusState
-import app.kairo.habits.Goal
-import app.kairo.habits.Habit
-import app.kairo.ui.common.ConnectedGroup
-import app.kairo.ui.common.LocalKairoApp
+import app.kairo.ui.common.rememberKeyboardCloser
 import app.kairo.ui.common.selectableRowColors
+import app.kairo.ui.theme.KairoTheme
+import kotlinx.coroutines.launch
 
 /**
- * "Focus on…": a task or a habit (owner, 2026-11-30). A finished session counts for the habit:
- * a Time habit gets the minutes, a Count habit one step, a Yes habit is marked done.
+ * "Focus on" drawer (canvas "focus pick"): search, then No item / Events today / Tasks / Habits as
+ * selectable segmented lists. The picked row shows in primaryContainer (no check mark, owner 2026-12-04).
  */
 @Composable
-internal fun FocusPickSheet(s: FocusState, tasks: List<Task>, habits: List<Habit>, onDismiss: () -> Unit) {
-    val focus = LocalKairoApp.current.focus
-    var onHabits by rememberSaveable { mutableStateOf(s.habitId != null) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text("Focus on…", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
-            ConnectedGroup(listOf(false, true), onHabits, { if (it) "Habits" else "Tasks" },
-                icon = { if (it) R.drawable.ic_local_fire_department else R.drawable.ic_task_alt }) { onHabits = it }
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                if (onHabits) {
-                    val rows = listOf<Habit?>(null) + habits
-                    rows.forEachIndexed { i, h ->
-                        Row(i, rows.size, h?.id == s.habitId && (h != null || s.taskId == null), h?.name ?: "Nothing",
-                            h?.let { if (it.goal == Goal.Time) "Adds the minutes to today" else "Counts as done today" }) {
-                            focus.setHabit(h?.id); onDismiss()
-                        }
+fun FocusPickSheet(items: FocusItems, selected: String, onDismiss: () -> Unit, onPick: (FocusItem) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val k = KairoTheme.colors
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val closeKeyboard = rememberKeyboardCloser()
+    var q by rememberSaveable { mutableStateOf("") }
+    val query = q.trim().lowercase()
+    val groups = buildList {
+        if (query.isEmpty()) add("No item" to items.all.filter { it.kind == ItemKind.None })
+        listOf("Events today" to ItemKind.Event, "Tasks" to ItemKind.Task, "Habits" to ItemKind.Habit).forEach { (title, kind) ->
+            val rows = items.all.filter { it.kind == kind && (query.isEmpty() || it.title.lowercase().contains(query)) }
+            if (rows.isNotEmpty()) add(title to rows)
+        }
+    }
+    fun pick(it: FocusItem) { closeKeyboard(); scope.launch { sheet.hide() }.invokeOnCompletion { _ -> onPick(it); onDismiss() } }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Text("Focus on", style = MaterialTheme.typography.headlineSmall, color = c.onSurface, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
+            TextField(
+                q, { q = it }, singleLine = true, placeholder = { Text("Search tasks, events, habits") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                shape = RoundedCornerShape(28.dp),
+                colors = TextFieldDefaults.colors(focusedContainerColor = k.item, unfocusedContainerColor = k.item,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            LazyColumn(Modifier.fillMaxWidth()) {
+                groups.forEach { (title, rows) ->
+                    item(key = "h:$title") {
+                        Text(title, style = MaterialTheme.typography.titleSmall, color = c.primary, modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp))
                     }
-                } else {
-                    val rows = listOf<Task?>(null) + tasks.filter { !it.done }.take(30)
-                    rows.forEachIndexed { i, t ->
-                        Row(i, rows.size, t?.id == s.taskId && (t != null || s.habitId == null), t?.title ?: "Nothing", null) {
-                            focus.setTask(t?.id); onDismiss()
+                    rows.forEachIndexed { i, it ->
+                        item(key = it.key) {
+                            SegmentedListItem(
+                                selected = it.key == selected, onClick = { pick(it) },
+                                shapes = ListItemDefaults.segmentedShapes(i, rows.size),
+                                colors = selectableRowColors(),
+                                leadingContent = { ItemTile(it) },
+                                supportingContent = if (it.meta.isNotEmpty()) { { Text(it.meta, maxLines = 1, overflow = TextOverflow.Ellipsis) } } else null,
+                            ) { Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            if (i < rows.lastIndex) Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
                         }
                     }
                 }
+                item(key = "end") { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
-}
-
-@Composable
-private fun Row(i: Int, n: Int, selected: Boolean, title: String, sub: String?, onClick: () -> Unit) {
-    SegmentedListItem(
-        selected = selected, onClick = onClick,
-        shapes = ListItemDefaults.segmentedShapes(i, n),
-        colors = selectableRowColors(),
-        supportingContent = sub?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        trailingContent = if (selected) { { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp)) } } else null,
-    ) { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-    if (i < n - 1) Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
 }

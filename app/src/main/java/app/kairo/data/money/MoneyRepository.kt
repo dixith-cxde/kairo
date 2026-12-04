@@ -55,7 +55,28 @@ class MoneyRepository(db: KairoDatabase, scope: CoroutineScope) {
         replace: Long?, kind: TxKind, amountPaise: Long, accountId: Long, toAccountId: Long?, categoryId: Long?,
         date: LocalDate, time: java.time.LocalTime?, title: String, description: String, tags: String,
     ) {
-        if (replace != null) dao.deleteTxs(listOf(replace))
+        // An edit updates the rows in place, keeping their ids: deleting and re-adding gave the row a
+        // new id, so the open transaction page found nothing and went blank (owner, 2026-12-04).
+        if (replace != null) {
+            val old = dao.txWithPeers(listOf(replace))
+            val row = old.firstOrNull { it.id == replace }
+            if (row != null) {
+                val peer = old.firstOrNull { it.id != replace && (it.id == row.transferPeerId || it.transferPeerId == replace) }
+                if (kind == TxKind.Transfer && toAccountId != null) {
+                    val base = row.copy(accountId = accountId, kind = TxKind.Transfer, amountPaise = -amountPaise, categoryId = null,
+                        date = date, note = title, time = time, description = description, tags = tags)
+                    val inId = peer?.id ?: dao.insertTx(base.copy(id = 0, accountId = toAccountId, amountPaise = amountPaise, transferPeerId = replace))
+                    dao.updateTx(base.copy(transferPeerId = inId))
+                    dao.updateTx(base.copy(id = inId, accountId = toAccountId, amountPaise = amountPaise, transferPeerId = replace))
+                } else {
+                    dao.updateTx(row.copy(accountId = accountId, kind = kind, amountPaise = amountPaise, categoryId = categoryId,
+                        date = date, note = title, tags = tags, transferPeerId = null, time = time, description = description))
+                    // Was a transfer: its other leg goes (after the unlink, so the delete can't match this row).
+                    peer?.let { dao.deleteTxs(listOf(it.id)) }
+                }
+                return
+            }
+        }
         if (kind == TxKind.Transfer && toAccountId != null) {
             val base = TransactionEntity(accountId = accountId, kind = TxKind.Transfer, amountPaise = -amountPaise, date = date, note = title, time = time, description = description, tags = tags)
             val out = dao.insertTx(base)

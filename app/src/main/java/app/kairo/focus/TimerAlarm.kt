@@ -40,12 +40,12 @@ object TimerAlarm {
         vib(ctx).vibrate(VibrationEffect.createOneShot(120, 255))
     }
 
-    fun ring(context: Context) = main.post {
+    fun ring(context: Context, withTone: Boolean = true) = main.post {
         stopNow()
         val ctx = context.applicationContext
         appContext = ctx
         val alarm = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-        runCatching {
+        if (withTone) runCatching {
             val uri = RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             tone = RingtoneManager.getRingtone(ctx, uri)?.apply { audioAttributes = alarm; isLooping = true; play() }

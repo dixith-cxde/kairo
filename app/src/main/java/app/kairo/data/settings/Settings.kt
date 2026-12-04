@@ -17,6 +17,8 @@ enum class Seed { Default, Indigo, Clay, Moss, Rose, Teal, Violet }
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.Dark,   // rule 1: dark is the default
     val wallpaperColor: Boolean = false,
+    /** Colours from the profile photo (content-based dynamic colour); only with a photo. */
+    val photoColor: Boolean = false,
     val seed: Seed = Seed.Default,
     val contrast: Contrast = Contrast.Standard,
     val appLock: Boolean = false,
@@ -41,6 +43,7 @@ private val Context.store by preferencesDataStore("settings")
 class SettingsStore(private val context: Context) {
     private val theme = stringPreferencesKey("theme")
     private val wallpaper = booleanPreferencesKey("wallpaper")
+    private val photoColorKey = booleanPreferencesKey("photoColor")
     private val seed = stringPreferencesKey("seed")
     private val contrast = stringPreferencesKey("contrast")
     private val appLock = booleanPreferencesKey("appLock")
@@ -59,6 +62,7 @@ class SettingsStore(private val context: Context) {
         AppSettings(
             theme = p[theme]?.let(ThemeMode::valueOf) ?: ThemeMode.Dark,
             wallpaperColor = p[wallpaper] ?: false,
+            photoColor = p[photoColorKey] ?: false,
             seed = p[seed]?.let(Seed::valueOf) ?: Seed.Default,
             contrast = p[contrast]?.let(Contrast::valueOf) ?: Contrast.Standard,
             appLock = p[appLock] ?: false,
@@ -74,9 +78,11 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setTheme(v: ThemeMode) = context.store.edit { it[theme] = v.name }
-    suspend fun setWallpaper(v: Boolean) = context.store.edit { it[wallpaper] = v }
+    suspend fun setWallpaper(v: Boolean) = context.store.edit { it[wallpaper] = v; if (v) it[photoColorKey] = false }
+    /** One colour source at a time: the photo turns wallpaper colour off. */
+    suspend fun setPhotoColor(v: Boolean) = context.store.edit { it[photoColorKey] = v; if (v) it[wallpaper] = false }
     /** Picking a seed turns wallpaper color off (canvas). */
-    suspend fun setSeed(v: Seed) = context.store.edit { it[seed] = v.name; it[wallpaper] = false }
+    suspend fun setSeed(v: Seed) = context.store.edit { it[seed] = v.name; it[wallpaper] = false; it[photoColorKey] = false }
     suspend fun setContrast(v: Contrast) = context.store.edit { it[contrast] = v.name }
     suspend fun setAppLock(v: Boolean) = context.store.edit { it[appLock] = v }
     suspend fun setLockAfter(sec: Int) = context.store.edit { it[lockAfter] = sec }

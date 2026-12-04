@@ -3,160 +3,155 @@
 package app.kairo.ui.focus
 
 import androidx.compose.animation.AnimatedContent
-import app.kairo.ui.onboarding.tourTarget
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.toPath
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toPath
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kairo.KairoApplication
 import app.kairo.R
-import app.kairo.ui.common.WavyRing
-import app.kairo.data.model.Task
-import app.kairo.focus.Phase
-import app.kairo.ui.common.ExpressiveGroup
-import app.kairo.ui.common.selectableRowColors
 import app.kairo.ui.common.slowSpin
-import app.kairo.ui.theme.KairoTheme
-import java.time.LocalDate
-import java.time.ZoneId
-import kotlinx.coroutines.delay
 
-enum class ClockView(val label: String) { Ring("Ring"), Liquid("Liquid"), Minimal("Minimal") }
+/** Clock styles (settings "Clock", and the icon group on the running page). */
+enum class ClockView(val label: String, val icon: Int) {
+    Ring("Ring", R.drawable.ic_donut_large), Liquid("Liquid", R.drawable.hi_water_drop), Minimal("Minimal", R.drawable.ic_123);
+    companion object { fun of(name: String) = entries.firstOrNull { it.name == name } ?: Ring }
+}
+
+/** What every clock shows: the phase, the time left, and when it ends. [left] is the share of time left (1 → 0). */
+data class ClockFace(val left: Float, val time: String, val phase: String, val ends: String)
+
+/** The clock in the chosen style; [size] is 240dp in the tab card, 300dp on the running page. */
+@Composable
+fun FocusClock(view: ClockView, f: ClockFace, size: Dp, modifier: Modifier = Modifier) {
+    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    AnimatedContent(
+        view, modifier.semantics { contentDescription = "${f.phase}, ${f.time}" },
+        transitionSpec = { (scaleIn(spring, initialScale = 0.85f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.85f) + fadeOut()) },
+        label = "clockView",
+    ) { v ->
+        when (v) {
+            ClockView.Ring -> RingClock(f, size)
+            ClockView.Liquid -> LiquidClock(f, size)
+            ClockView.Minimal -> MinimalClock(f, size)
+        }
+    }
+}
 
 /**
- * Ring (owner, 2026-12-01: the old one was short, thick waves inside the same Cookie-12 as Liquid,
- * "a thick jelly bean"). Now an open ring on the plain screen: a 6dp line with shallow, even waves,
- * a flat track for the time left and a small gap between them ([app.kairo.ui.common.WavyRing]).
+ * Ring: the native M3 CircularWavyProgressIndicator (owner, 2026-12-04: native, slower waves).
+ * Starts as a flat track; the wave grows with the time spent. Waves drift at 6dp/s (default ~ one
+ * wavelength a second felt busy).
  */
 @Composable
-internal fun RingClock(p: Float, time: String, caption: String, bg: androidx.compose.ui.graphics.Color, on: androidx.compose.ui.graphics.Color,
-                      accent: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+private fun RingClock(f: ClockFace, size: Dp) {
     val c = MaterialTheme.colorScheme
-    // Owner, 2026-12-01: shallow, even waves close to the track; see WavyRing for why not the M3 one.
-    Box(modifier.size(300.dp), contentAlignment = Alignment.Center) {
-        WavyRing(p, accent, c.onSurface.copy(alpha = 0.14f), Modifier.size(284.dp))
-        ClockText(time, caption, c.onSurface)
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        val stroke = with(d) { androidx.compose.ui.graphics.drawscope.Stroke(6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round) }
+        androidx.compose.material3.CircularWavyProgressIndicator(
+            progress = { 1f - f.left }, modifier = Modifier.size(size - 12.dp),
+            color = c.primary, trackColor = c.onSurface.copy(alpha = 0.14f), stroke = stroke, trackStroke = stroke,
+            wavelength = 28.dp, waveSpeed = 6.dp,
+        )
+        Digits(f, size)
     }
 }
 
-/** Liquid: the Cookie12 fills up as time passes, with a gently moving wave on top. */
+/** Liquid: the official Cookie-12 fills up as time passes, a gently moving wave on top (owner, 2026-12-04: keep the cookie). */
 @Composable
-internal fun LiquidClock(p: Float, time: String, caption: String, bg: androidx.compose.ui.graphics.Color, on: androidx.compose.ui.graphics.Color,
-                        accent: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    val phase by slowSpin(4_000) // wave drift (ambient loop)
+private fun LiquidClock(f: ClockFace, size: Dp) {
+    val c = MaterialTheme.colorScheme
+    val drift by slowSpin(4_000)
     val shape = MaterialShapes.Cookie12Sided.toPath()
-    Box(modifier.size(300.dp), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val path = androidx.compose.ui.graphics.Path().apply {
-                addPath(shape); transform(androidx.compose.ui.graphics.Matrix().apply { scale(size.width, size.height) })
-            }
-            drawPath(path, bg)
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = this.size.width; val h = this.size.height
+            val path = Path().apply { addPath(shape); transform(Matrix().apply { scale(w, h) }) }
+            drawPath(path, c.surfaceContainerHighest)
             clipPath(path) {
-                val top = size.height * (1f - p)
-                val wave = androidx.compose.ui.graphics.Path().apply {
+                val amp = h * 0.025f
+                val top = (h + amp) * f.left.coerceIn(0f, 1f) // full time left: the wave sits just below the shape, hidden
+                val wave = Path().apply {
                     moveTo(0f, top)
-                    for (x in 0..48) {
-                        val fx = size.width * x / 48
-                        lineTo(fx, top + kotlin.math.sin(x / 48f * 4 * Math.PI + phase / 180 * Math.PI).toFloat() * size.height * 0.025f)
-                    }
-                    lineTo(size.width, size.height); lineTo(0f, size.height); close()
+                    for (x in 0..48) lineTo(w * x / 48, top + kotlin.math.sin(x / 48f * 4 * Math.PI + drift / 180 * Math.PI).toFloat() * amp)
+                    lineTo(w, h); lineTo(0f, h); close()
                 }
-                drawPath(wave, accent.copy(alpha = 0.55f))
+                drawPath(wave, c.primaryContainer)
             }
         }
-        ClockText(time, caption, on)
+        Digits(f, size, c.onSurface)
     }
 }
 
-/** Minimal: huge rounded digits and a wavy line. */
+/** Minimal: big digits and a wavy line of the time left. */
 @Composable
-internal fun MinimalClock(p: Float, time: String, caption: String, accent: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    Column(modifier.height(300.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(time, style = MaterialTheme.typography.displayLargeEmphasized.copy(lineHeight = 100.sp),
-            maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(40.sp, 96.sp),
-            modifier = Modifier.fillMaxWidth(0.9f), textAlign = TextAlign.Center)
-        Text(caption, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        androidx.compose.material3.LinearWavyProgressIndicator(progress = { p }, color = accent,
-            modifier = Modifier.padding(top = 24.dp).fillMaxWidth(0.8f).height(12.dp))
+private fun MinimalClock(f: ClockFace, size: Dp) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.height(size * 0.8f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text(f.phase, style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant)
+        Text(f.time, style = MaterialTheme.typography.displayLargeEmphasized.copy(lineHeight = 68.sp, fontFeatureSettings = "tnum"),
+            color = c.onSurface, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(32.sp, 64.sp),
+            modifier = Modifier.fillMaxWidth(0.7f), textAlign = TextAlign.Center)
+        LinearWavyProgressIndicator(progress = { 1f - f.left }, color = c.primary,
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).fillMaxWidth(0.6f))
+        Text(f.ends, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
     }
 }
 
 @Composable
-internal fun ClockText(time: String, caption: String, color: androidx.compose.ui.graphics.Color) {
-    // Width of the space inside the 256dp ring; auto-size keeps "4:59:59" inside it.
-    Column(Modifier.size(width = 210.dp, height = 120.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(time, style = MaterialTheme.typography.displayLargeEmphasized.copy(lineHeight = 76.sp), color = color,
-            maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(32.sp, 72.sp),
+private fun Digits(f: ClockFace, size: Dp, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.size(width = size * 0.7f, height = size * 0.5f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text(f.phase, style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant, maxLines = 1)
+        Text(f.time, style = MaterialTheme.typography.displayLargeEmphasized.copy(lineHeight = 76.sp, fontFeatureSettings = "tnum"), color = color,
+            maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(28.sp, if (size > 260.dp) 76.sp else 60.sp),
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        Text(caption, style = MaterialTheme.typography.labelLarge, color = color)
+        Text(f.ends, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, maxLines = 1)
     }
 }
+
+/** Pomodoro session dots: done (filled), now (wide pill), to go (track). */
+@Composable
+fun SessionDots(n: Int, of: Int, doneThrough: Int, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Row(modifier.semantics { contentDescription = "Session $n of $of" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        (1..of).forEach { i ->
+            val now = i == n && i > doneThrough
+            val w by androidx.compose.animation.core.animateDpAsState(if (now) 24.dp else 10.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dot")
+            Box(Modifier.size(w, 10.dp).background(if (i <= doneThrough || now) c.primary else c.surfaceContainerHighest, CircleShape))
+        }
+    }
+}
+

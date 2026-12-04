@@ -11,6 +11,8 @@ sealed interface Route {
     data object InsightsRoute : Route
     data object RecurringRoute : Route
     data object FocusRoute : Route
+    /** Focus stats (canvas "focus stats"). */
+    data object FocusStatsRoute : Route
     data object SearchRoute : Route
     data object ListsRoute : Route
     data object StatsRoute : Route
@@ -31,6 +33,7 @@ sealed interface Route {
         InsightsRoute -> "insights:"
         RecurringRoute -> "recurring:"
         FocusRoute -> "focus:"
+        FocusStatsRoute -> "focusstats:"
         SearchRoute -> "search:"
         ListsRoute -> "lists:"
         StatsRoute -> "stats:"
@@ -52,6 +55,7 @@ sealed interface Route {
                 "insights" -> InsightsRoute
                 "recurring" -> RecurringRoute
                 "focus" -> FocusRoute
+                "focusstats" -> FocusStatsRoute
                 "search" -> SearchRoute
                 "lists" -> ListsRoute
                 "stats" -> StatsRoute

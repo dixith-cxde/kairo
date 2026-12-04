@@ -14,7 +14,7 @@ import androidx.room.TypeConverters
         app.kairo.focus.FocusSessionEntity::class,
         app.kairo.habits.HabitEntity::class, app.kairo.habits.HabitCheckEntity::class, app.kairo.habits.HabitNoteEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // v2 adds the Money tables
@@ -30,6 +30,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 11, to = 12), // v12 adds tasks.deletedAt (Trash, kept 30 days)
         AutoMigration(from = 12, to = 13), // v13 adds focus_sessions.habitId (focus time counts for a habit)
         AutoMigration(from = 13, to = 14), // v14 adds habits.remindEvery and habits.remindUntil (reminders through the day)
+        AutoMigration(from = 14, to = 15), // v15 adds focus_sessions outcome, plan, pauses, eventId and title (Focus stats)
     ],
 )
 @TypeConverters(Converters::class)

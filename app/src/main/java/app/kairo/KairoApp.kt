@@ -2,6 +2,8 @@
 
 package app.kairo
 
+import app.kairo.ui.focus.FocusPage
+import app.kairo.ui.focus.FocusStatsPage
 import app.kairo.ui.calendar.EventPage
 import app.kairo.ui.habits.HabitPage
 import app.kairo.ui.lists.SmartList
@@ -71,7 +73,6 @@ import app.kairo.navigation.Route
 import app.kairo.navigation.Tab
 import app.kairo.ui.detail.TaskDetailScreen
 import app.kairo.ui.detail.TaskDetailViewModel
-import app.kairo.ui.focus.FocusScreen
 import app.kairo.ui.search.SearchScreen
 import app.kairo.ui.common.LocalOpenSearch
 import app.kairo.ui.money.AccountScreen
@@ -140,7 +141,7 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
             MainActivity.ACTION_ADD_EXPENSE -> { select(Tab.Finance, animate = false); sheet = TxKind.Expense.name }
             MainActivity.ACTION_ADD_INCOME -> { select(Tab.Finance, animate = false); sheet = TxKind.Income.name }
             MainActivity.ACTION_ADD_TRANSFER -> { select(Tab.Finance, animate = false); sheet = TxKind.Transfer.name }
-            MainActivity.ACTION_FOCUS -> select(Tab.Focus, animate = false)
+            MainActivity.ACTION_FOCUS -> { select(Tab.Focus, animate = false); if (app.focus.state.value.active) open(Route.FocusRoute) }
             MainActivity.ACTION_STATS -> { select(Tab.Tasks, animate = false); open(Route.StatsRoute) }
         }
         if (action != null) onActionHandled()
@@ -236,7 +237,8 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
                         Route.BudgetsRoute -> BudgetsScreen(app.money, onBack = ::back)
                         Route.InsightsRoute -> InsightsScreen(app.money, onBack = ::back)
                         Route.RecurringRoute -> BillsPage(app.money, onBack = ::back)
-                        Route.FocusRoute -> FocusScreen(app, onBack = ::back)
+                        Route.FocusRoute -> FocusPage(app, onBack = ::back)
+                        Route.FocusStatsRoute -> FocusStatsPage(app, onBack = ::back)
                         Route.SearchRoute -> SearchScreen(
                             app, onBack = ::back,
                             onOpenTask = { t -> open(Route.TaskRoute(t.id)) },

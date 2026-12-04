@@ -152,7 +152,7 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
                     title, { title = it }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
-                    decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
+                    decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title (optional)", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
                 )
                 if (kind != TxKind.Transfer) {
                     PickRow("Category", cat?.name ?: "Choose", cat?.let { categoryIcon(it.icon) }, cat?.let { k.accent(it.color) } ?: c.onSurfaceVariant, seg(0, 9),
@@ -190,7 +190,7 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
                 BasicTextField(
                     desc, { desc = it }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary), minLines = 3,
                     modifier = Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(28.dp)).padding(horizontal = 20.dp, vertical = 16.dp),
-                    decorationBox = { inner -> Box { if (desc.isEmpty()) Text("Description", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
+                    decorationBox = { inner -> Box { if (desc.isEmpty()) Text("Description (optional)", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
                 )
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

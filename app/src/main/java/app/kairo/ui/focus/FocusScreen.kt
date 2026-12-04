@@ -1,284 +1,112 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package app.kairo.ui.focus
 
 import androidx.compose.animation.AnimatedContent
-import app.kairo.ui.onboarding.tourTarget
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.toPath
-import androidx.compose.material3.toShape
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairo.KairoApplication
-import app.kairo.R
-import app.kairo.ui.common.WavyRing
-import app.kairo.data.model.Task
-import app.kairo.focus.Phase
-import app.kairo.ui.common.ExpressiveGroup
-import app.kairo.ui.common.selectableRowColors
-import app.kairo.ui.common.slowSpin
-import app.kairo.ui.theme.KairoTheme
+import app.kairo.focus.FocusMode
+import app.kairo.focus.range
+import app.kairo.focus.rangeLength
+import app.kairo.ui.common.TabSearchBar
+import app.kairo.ui.onboarding.tourTarget
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
-import kotlinx.coroutines.delay
-
-/** Focus (canvas Focus board): task chip, big ring in a turning Cookie12, session dots, Stop / Pause / +5. */
-@Composable
-fun FocusScreen(app: KairoApplication, onBack: () -> Unit) {
-    val focus = app.focus
-    val s by focus.state.collectAsStateWithLifecycle()
-    val tasks by app.repository.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
-    val habits by app.habits.habits.collectAsStateWithLifecycle(initialValue = emptyList())
-    val since = remember { LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
-    // remember: the 1 s timer recomposes this screen; a fresh Flow each time re-ran the query every second.
-    val todayMin by remember(since) { app.database.focus().minutesSince(since) }.collectAsStateWithLifecycle(initialValue = 0)
-    val c = MaterialTheme.colorScheme
-    val k = KairoTheme.colors
-    val haptic = LocalHapticFeedback.current
-    var pickTask by remember { mutableStateOf(false) }
-    var tune by remember { mutableStateOf(false) }
-
-    // Tick once a second while running; when time's up, move to the next phase.
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(s.running, s.endAt) {
-        while (s.running) {
-            now = System.currentTimeMillis()
-            if (now >= s.endAt) { haptic.performHapticFeedback(HapticFeedbackType.Confirm); focus.finishPhase(); break }
-            delay(1000 - now % 1000)
-        }
-    }
-    val left = s.leftMs(now)
-    val progress = 1f - left / s.phaseMs.toFloat().coerceAtLeast(1f)
-    val ring by animateFloatAsState(progress.coerceIn(0f, 1f), MaterialTheme.motionScheme.slowEffectsSpec(), label = "ring")
-    val task = tasks.firstOrNull { it.id == s.taskId }
-    val habit = habits.firstOrNull { it.id == s.habitId }
-    val isBreak = s.phase == Phase.Break
-    val ringBg by animateColorAsState(if (isBreak) c.tertiaryContainer else c.primaryContainer, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "ringBg")
-    val onRing = if (isBreak) c.onTertiaryContainer else c.onPrimaryContainer
-
-    Scaffold(
-        containerColor = k.bg,
-        topBar = {
-            TopAppBar(
-                title = { Text("Focus") },
-                navigationIcon = { IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") } },
-                actions = { IconButton(onClick = { tune = true }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_tune), "Focus settings") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = k.bg),
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 112.dp), // clear the floating nav
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            AssistChip(
-                onClick = { pickTask = true },
-                label = { Text(task?.title ?: habit?.name ?: "Pick a task or habit (optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(painterResource(if (habit != null) R.drawable.ic_local_fire_department else R.drawable.ic_task_alt), null, Modifier.size(18.dp)) },
-                shape = CircleShape,
-                modifier = Modifier.tourTarget("focus.task", 16.dp),
-                colors = AssistChipDefaults.assistChipColors(containerColor = c.secondaryContainer, labelColor = c.onSecondaryContainer, leadingIconContentColor = c.onSecondaryContainer),
-                border = null,
-            )
-
-            // The clock, in one of three views. Tap it while paused/reset to change the timing.
-            val prefs = remember { app.getSharedPreferences("focus", android.content.Context.MODE_PRIVATE) }
-            var view by remember { mutableStateOf(ClockView.valueOf(prefs.getString("view", ClockView.Ring.name)!!)) }
-            val timeText = clockText(left)
-            val caption = when (s.phase) {
-                Phase.Idle -> "${minText(s.focusMin)} focus · ${s.sessions} sessions"
-                Phase.Focus -> "of ${minText(s.focusMin)} · session ${s.session} of ${s.sessions}"
-                Phase.Break -> "Break · ${minText(s.breakMin)}"
-            }
-            val clockMod = Modifier
-                .tourTarget("focus.clock", 150.dp)
-                .clickable(enabled = !s.running, role = Role.Button, onClickLabel = "Change timer") { tune = true }
-                .semantics { contentDescription = "${minText((left / 60_000).toInt())} ${left / 1000 % 60} seconds left" }
-            val viewSpring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-            AnimatedContent(
-                view,
-                transitionSpec = {
-                    (scaleIn(viewSpring, initialScale = 0.85f) + fadeIn()) togetherWith
-                        (scaleOut(targetScale = 0.85f) + fadeOut())
-                },
-                label = "clockView",
-            ) { v ->
-                when (v) {
-                    ClockView.Ring -> RingClock(ring, timeText, caption, ringBg, onRing, if (isBreak) c.tertiary else c.primary, clockMod)
-                    ClockView.Liquid -> LiquidClock(ring, timeText, caption, ringBg, onRing, if (isBreak) c.tertiary else c.primary, clockMod)
-                    ClockView.Minimal -> MinimalClock(ring, timeText, caption, if (isBreak) c.tertiary else c.primary, clockMod)
-                }
-            }
-            // View switcher: M3 Expressive connected icon group.
-            // Capped width so it stays a compact group under the clock (it used to wrap its content).
-            ExpressiveGroup(
-                ClockView.entries, isOn = { it == view },
-                onPick = { v -> view = v; prefs.edit().putString("view", v.name).apply() },
-                modifier = Modifier.widthIn(max = 280.dp).tourTarget("focus.views", 20.dp),
-                height = Dp.Unspecified,
-                weight = { it.label.length + 4f },
-                colors = ToggleButtonDefaults.colors(),
-                contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
-            ) { v, _ -> Text(v.label, style = MaterialTheme.typography.labelLarge) }
-
-            // Session dots: done, current (ringed), to go.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { contentDescription = "Session ${s.session} of ${s.sessions}" }) {
-                (1..s.sessions).forEach { i ->
-                    val done = i < s.session || (i == s.session && isBreak)
-                    val current = i == s.session && s.phase == Phase.Focus
-                    val size by androidx.compose.animation.core.animateDpAsState(if (current) 16.dp else 12.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dot")
-                    Box(Modifier.size(size).background(if (done || current) c.primary else c.surfaceContainerHighest, CircleShape))
-                }
-            }
-
-            FocusControls(s, focus)
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(painterResource(R.drawable.ic_schedule), null, Modifier.size(18.dp), tint = c.onSurfaceVariant)
-                Text("Focused today: ", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-                Text(minText(todayMin),
-                    style = MaterialTheme.typography.labelLargeEmphasized, color = c.onSurface)
-            }
-        }
-    }
-
-    if (pickTask) FocusPickSheet(s, tasks, habits, onDismiss = { pickTask = false })
-
-    if (tune) FocusSettingsSheet(s.focusMin, s.breakMin, s.sessions, onDismiss = { tune = false }) { f, b, n -> focus.configure(f, b, n) }
-}
-
 
 /**
- * Timer settings drawer: presets as a connected group, then sliders for any custom timing.
- * Changes apply right away when the timer isn't running, else from the next phase.
+ * The Focus tab (canvas "focus" board): what to focus on, Pomodoro / Timer / From–To, the clock,
+ * Start, and Today. While a session runs, a bar opens its full page ([FocusPage], its own route).
  */
 @Composable
-private fun FocusSettingsSheet(focusMin: Int, breakMin: Int, sessions: Int, onDismiss: () -> Unit, onChange: (Int, Int, Int) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val presets = listOf(Triple("Short", 15, 3), Triple("Pomodoro", 25, 5), Triple("Deep", 50, 10))
-    var f by remember { mutableStateOf(focusMin.toFloat()) }
-    var b by remember { mutableStateOf(breakMin.toFloat()) }
-    var n by remember { mutableStateOf(sessions.toFloat()) }
-    fun push() = onChange(f.toInt(), b.toInt(), n.toInt())
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("Timer", style = MaterialTheme.typography.headlineSmallEmphasized)
-            ExpressiveGroup(
-                presets,
-                isOn = { (_, pf, pb) -> f.toInt() == pf && b.toInt() == pb },
-                onPick = { (_, pf, pb) -> f = pf.toFloat(); b = pb.toFloat(); push() },
-                height = Dp.Unspecified,
-                colors = ToggleButtonDefaults.colors(),
-                contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
-            ) { (label, pf, pb), _ ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(label, style = MaterialTheme.typography.labelLargeEmphasized)
-                    Text("$pf · $pb", style = MaterialTheme.typography.labelSmall)
+fun FocusScreen(
+    app: KairoApplication, onSearch: () -> Unit, onVoice: () -> Unit, onAccount: () -> Unit,
+    onOpenRun: () -> Unit, onOpenStats: () -> Unit,
+) {
+    val focus = app.focus
+    val s by focus.state.collectAsStateWithLifecycle()
+    val prefs by focus.settings.collectAsStateWithLifecycle()
+    val items = rememberFocusItems(app)
+    val now = rememberFocusNow(s, focus)
+    var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    val item = items.of(s)
+    val nowMin = LocalTime.now().let { it.hour * 60 + it.minute }
+    val (from, to) = s.range(nowMin)
+    val tooLong = s.mode == FocusMode.Range && rangeLength(from, to) > 600
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        TabSearchBar("Search in focus", onSearch = onSearch, onVoice = onVoice, onMenu = null, onAccount = onAccount)
+        Column(
+            Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 120.dp), // clear the floating nav
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Mode on the left (idle only), stats and settings on the right (owner, 2026-12-04: stats live on their own page).
+            ModeRow(s.mode, editable = !s.active, focus::setMode, onStats = onOpenStats) { sheet = "settings" }
+            AnimatedContent(s.active, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "focusIdle") { active ->
+                if (active) MiniBar(faceOf(s, now), item, onOpenRun)
+                else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Clean and minimal (owner, 2026-12-04): a small chip, the clock on the plain screen, Start.
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        FocusOnChip(item, { sheet = "pick" }, Modifier.tourTarget("focus.task", 16.dp))
+                        // Pomodoro: tap the clock for presets and custom timing.
+                        val tap = if (s.mode == FocusMode.Pomodoro) Modifier.clickable(role = Role.Button, onClickLabel = "Change timer") { sheet = "custom" } else Modifier
+                        FocusClock(ClockView.of(prefs.view), faceOf(s, now), 280.dp, Modifier.tourTarget("focus.clock", 140.dp).then(tap))
+                        if (s.mode == FocusMode.Pomodoro) SessionDots(0, s.sessions, 0)
+                    }
+                    when (s.mode) {
+                        FocusMode.Pomodoro -> {}
+                        FocusMode.Timer -> TimerLength(s.timerMin, focus::setTimer)
+                        FocusMode.Range -> RangeRow(from, to, if (tooLong) "Up to 10 hours" else null, { sheet = "from" }, { sheet = "to" })
+                    }
+                    StartButton(if (s.mode == FocusMode.Range && from > nowMin) "Start at " + timeOfDay(from) else "Start", !tooLong) {
+                        focus.start(); onOpenRun()
+                    }
                 }
             }
-            // 5 min to 5 h in 5-min steps: 60 values, so 58 steps between the two ends.
-            SliderRow("Focus", f, 5f..300f, 58, minText(f.toInt())) { f = it; push() }
-            SliderRow("Break", b, 1f..30f, 28, "${b.toInt()} min") { b = it; push() }
-            SliderRow("Sessions", n, 1f..8f, 6, "${n.toInt()}") { n = it; push() }
-            Text("Tip: tap the clock while it's paused to come back here.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         }
     }
-}
 
-@Composable
-private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, valueText: String, onChange: (Float) -> Unit) {
-    Column {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(label, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-            Text(valueText, style = MaterialTheme.typography.headlineSmallEmphasized)
+    when (sheet) {
+        "pick" -> FocusPickSheet(items, keyOf(s), onDismiss = { sheet = null }) { it ->
+            when (it.kind) {
+                ItemKind.Task -> focus.setTask(it.id)
+                ItemKind.Habit -> { focus.setHabit(it.id); if (it.habitLeftMin > 0) { focus.setMode(FocusMode.Timer); focus.setTimer(it.habitLeftMin) } }
+                ItemKind.Event -> {
+                    focus.setEvent(it.id, it.title)
+                    val e = it.event!!
+                    val a = e.start.hour * 60 + e.start.minute; val b = e.end.hour * 60 + e.end.minute
+                    // An event that has ended: its length as a Timer; otherwise From–To (canvas pickRow).
+                    if (!e.end.isAfter(java.time.LocalDateTime.now())) { focus.setMode(FocusMode.Timer); focus.setTimer(rangeLength(a, b).coerceIn(5, 600)) }
+                    else { focus.setMode(FocusMode.Range); focus.setRange(a, b) }
+                }
+                else -> { focus.setTask(null) }
+            }
         }
-        androidx.compose.material3.Slider(
-            value = value.coerceIn(range), onValueChange = { onChange(kotlin.math.round(it)) },
-            valueRange = range, steps = steps,
-        )
+        "settings" -> FocusSettingsSheet(prefs, focus::setPrefs) { sheet = null }
+        "custom" -> CustomSheet(s.focusMin, s.breakMin, s.sessions, focus::configure) { sheet = null }
+        "from" -> TimeSheet("From", from, { focus.setRange(it, to) }) { sheet = null }
+        "to" -> TimeSheet("To", to, { focus.setRange(from, it) }) { sheet = null }
     }
-}
-
-
-/** "25:00" under an hour, "1:40:00" past it. */
-private fun clockText(ms: Long): String {
-    val t = ms / 1000
-    return if (t >= 3600) "%d:%02d:%02d".format(t / 3600, t / 60 % 60, t % 60) else "%d:%02d".format(t / 60, t % 60)
-}
-
-/** "45 min", "2 h", "1 h 40 min". */
-private fun minText(min: Int) = when {
-    min < 60 -> "$min min"
-    min % 60 == 0 -> "${min / 60} h"
-    else -> "${min / 60} h ${min % 60} min"
 }
