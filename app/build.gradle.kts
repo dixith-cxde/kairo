@@ -77,6 +77,8 @@ dependencies {
     implementation(libs.androidx.work) // newer WorkManager for Glance (see libs.versions.toml)
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.appfunctions)     // Kairo actions for AI assistants (Android 16+), see assistant/
+    ksp(libs.androidx.appfunctions.compiler)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
