@@ -1,0 +1,138 @@
+# Build a signed release APK on GitHub, bump the version, tag it and publish a GitHub Release.
+#
+# How to start a release:
+#   - Actions tab → "Release" → Run workflow → pick the bump (minor is the default), or
+#   - push to main with "[release]" in the commit message (minor) or "[major]" (major).
+# Other pushes don't build anything, to save the free Actions minutes.
+#
+# Bumps: minor 2.8.0 → 2.9.0 · major 2.8.0 → 3.0.0 · patch 2.8.0 → 2.8.1. versionCode always +1.
+# The bump is committed and tagged only after the APK built, so a failed build changes nothing.
+#
+# Needs four repository secrets (Settings → Secrets and variables → Actions), see docs/build/release.md:
+#   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        options: [minor, major, patch]
+        default: minor
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.head_commit.message, '[release]') ||
+      contains(github.event.head_commit.message, '[major]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Work out the next version
+        id: version
+        env:
+          INPUT_BUMP: ${{ github.event.inputs.bump }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          file=app/build.gradle.kts
+          name=$(sed -n 's/^ *versionName = "\([0-9.]*\)".*/\1/p' "$file")
+          code=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' "$file")
+          [ -n "$name" ] && [ -n "$code" ] || { echo "Could not read versionName/versionCode from $file"; exit 1; }
+          bump="${INPUT_BUMP:-}"
+          if [ -z "$bump" ]; then
+            case "$COMMIT_MSG" in *"[major]"*) bump=major ;; *) bump=minor ;; esac
+          fi
+          IFS=. read -r major minor patch <<< "$name"
+          patch=${patch:-0}
+          case "$bump" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+            *) echo "Unknown bump: $bump"; exit 1 ;;
+          esac
+          next="$major.$minor.$patch"
+          nextCode=$((code + 1))
+          if git rev-parse -q --verify "refs/tags/v$next" >/dev/null; then echo "Tag v$next already exists"; exit 1; fi
+          sed -i "s/^\( *versionName = \)\"$name\"/\1\"$next\"/; s/^\( *versionCode = \)$code\b/\1$nextCode/" "$file"
+          grep -n "versionCode\|versionName" "$file"
+          echo "name=$next" >> "$GITHUB_OUTPUT"
+          echo "code=$nextCode" >> "$GITHUB_OUTPUT"
+          echo "Releasing $name ($code) → $next ($nextCode), $bump bump"
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!v}" ] || { echo "Missing secret $v (see docs/build/release.md)"; exit 1; }
+          done
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kairo-release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/kairo-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Build the release APK
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Check the APK is signed
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release.apk
+          [ -f "$apk" ] || { echo "No release APK (unsigned builds are named app-release-unsigned.apk)"; exit 1; }
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs "$apk" | head -2
+          cp "$apk" "kairo-${{ steps.version.outputs.name }}.apk"
+
+      - name: Commit, tag and push the version bump
+        run: |
+          set -euo pipefail
+          rm -f keystore.properties
+          git config user.name "dixith-cxde"
+          git config user.email "izumii.code@gmail.com"
+          git add app/build.gradle.kts
+          git commit -m "Kairo ${{ steps.version.outputs.name }}"
+          git pull --rebase origin main # main may have moved while building
+          git tag "v${{ steps.version.outputs.name }}"
+          git push origin HEAD:main
+          git push origin "v${{ steps.version.outputs.name }}"
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.name }}" "kairo-${{ steps.version.outputs.name }}.apk" \
+            --title "Kairo ${{ steps.version.outputs.name }}" --generate-notes
+
+      - name: Clean up the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kairo-release.jks" keystore.properties

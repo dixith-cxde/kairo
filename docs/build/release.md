@@ -23,3 +23,30 @@ keyPassword=...
 
 Output: `app/build/outputs/apk/release/app-release.apk`.
 The release key differs from the debug key, so the first install over a debug build needs an uninstall (that deletes the app's data).
+
+## Releases on GitHub (Actions)
+
+`.github/workflows/release.yml` builds the signed APK on GitHub, bumps the version, commits
+"Kairo X.Y.Z", tags `vX.Y.Z`, and publishes a GitHub Release with `kairo-X.Y.Z.apk` attached.
+
+Start one:
+
+- **Actions → Release → Run workflow**, pick the bump: `minor` (default, 2.8.0 → 2.9.0), `major` (→ 3.0.0) or `patch` (→ 2.8.1).
+- Or push to `main` with `[release]` in the commit message (minor) or `[major]` (major).
+
+Other pushes build nothing (saves the free minutes). The bump is committed only after the APK
+built and its signature checked, so a failed run leaves the repo as it was. Pull after a release:
+the bump commit is made on GitHub.
+
+### Secrets (one time)
+
+Repository → Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+|---|---|
+| `KEYSTORE_BASE64` | `base64 -w0 ~/.android/kairo-release.jks` |
+| `KEYSTORE_PASSWORD` | the store password from `keystore.properties` |
+| `KEY_ALIAS` | `kairo` |
+| `KEY_PASSWORD` | the key password from `keystore.properties` |
+
+With the same key as local builds, a GitHub-built APK installs over a locally built one.
