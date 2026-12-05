@@ -26,17 +26,19 @@ The release key differs from the debug key, so the first install over a debug bu
 
 ## Releases on GitHub (Actions)
 
-`.github/workflows/release.yml` builds the signed APK on GitHub, bumps the version, commits
-"Kairo X.Y.Z", tags `vX.Y.Z`, and publishes a GitHub Release with `kairo-X.Y.Z.apk` attached.
+`.github/workflows/release.yml` builds the signed APK on GitHub and publishes a GitHub Release
+`vX.Y.Z` with `kairo-X.Y.Z.apk` attached. **It never commits**: the next version comes from the
+latest `vX.Y.Z` tag and is passed to Gradle for that build only (`-PkairoVersionName`,
+`-PkairoVersionCode`); versionCode = major×10000 + minor×100 + patch, so it always goes up. The
+APK is only a Release asset, never in git. The values in `app/build.gradle.kts` are for local builds.
 
 Start one:
 
 - **Actions → Release → Run workflow**, pick the bump: `minor` (default, 2.8.0 → 2.9.0), `major` (→ 3.0.0) or `patch` (→ 2.8.1).
 - Or push to `main` with `[release]` in the commit message (minor) or `[major]` (major).
 
-Other pushes build nothing (saves the free minutes). The bump is committed only after the APK
-built and its signature checked, so a failed run leaves the repo as it was. Pull after a release:
-the bump commit is made on GitHub.
+Other pushes build nothing (saves the free minutes). The tag and Release are made only after the
+APK built and its signature checked, so a failed run adds nothing.
 
 ### Secrets (one time)
 

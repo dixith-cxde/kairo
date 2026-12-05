@@ -5,8 +5,10 @@
 #   - push to main with "[release]" in the commit message (minor) or "[major]" (major).
 # Other pushes don't build anything, to save the free Actions minutes.
 #
-# Bumps: minor 2.8.0 → 2.9.0 · major 2.8.0 → 3.0.0 · patch 2.8.0 → 2.8.1. versionCode always +1.
-# The bump is committed and tagged only after the APK built, so a failed build changes nothing.
+# Bumps from the latest vX.Y.Z tag: minor 2.8.0 → 2.9.0 · major → 3.0.0 · patch → 2.8.1.
+# Nothing is committed: the version goes to Gradle for this build only (-PkairoVersionName/Code),
+# versionCode = major*10000 + minor*100 + patch (always higher than the last), and the only
+# things added on GitHub are the tag and the Release with the APK. A failed build adds nothing.
 #
 # Needs four repository secrets (Settings → Secrets and variables → Actions), see docs/build/release.md:
 #   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
@@ -57,16 +59,13 @@ jobs:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
-          file=app/build.gradle.kts
-          name=$(sed -n 's/^ *versionName = "\([0-9.]*\)".*/\1/p' "$file")
-          code=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' "$file")
-          [ -n "$name" ] && [ -n "$code" ] || { echo "Could not read versionName/versionCode from $file"; exit 1; }
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+          [ -n "$last" ] || { echo "No vX.Y.Z tag to bump from"; exit 1; }
           bump="${INPUT_BUMP:-}"
           if [ -z "$bump" ]; then
             case "$COMMIT_MSG" in *"[major]"*) bump=major ;; *) bump=minor ;; esac
           fi
-          IFS=. read -r major minor patch <<< "$name"
-          patch=${patch:-0}
+          IFS=. read -r major minor patch <<< "${last#v}"
           case "$bump" in
             major) major=$((major + 1)); minor=0; patch=0 ;;
             minor) minor=$((minor + 1)); patch=0 ;;
@@ -74,13 +73,10 @@ jobs:
             *) echo "Unknown bump: $bump"; exit 1 ;;
           esac
           next="$major.$minor.$patch"
-          nextCode=$((code + 1))
-          if git rev-parse -q --verify "refs/tags/v$next" >/dev/null; then echo "Tag v$next already exists"; exit 1; fi
-          sed -i "s/^\( *versionName = \)\"$name\"/\1\"$next\"/; s/^\( *versionCode = \)$code\b/\1$nextCode/" "$file"
-          grep -n "versionCode\|versionName" "$file"
+          code=$((major * 10000 + minor * 100 + patch))
           echo "name=$next" >> "$GITHUB_OUTPUT"
-          echo "code=$nextCode" >> "$GITHUB_OUTPUT"
-          echo "Releasing $name ($code) → $next ($nextCode), $bump bump"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Releasing $last → v$next (versionCode $code), $bump bump"
 
       - name: Signing key
         env:
@@ -102,7 +98,7 @@ jobs:
           } > keystore.properties
 
       - name: Build the release APK
-        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace -PkairoVersionName=${{ steps.version.outputs.name }} -PkairoVersionCode=${{ steps.version.outputs.code }}
 
       - name: Check the APK is signed
         run: |
@@ -113,25 +109,13 @@ jobs:
           "$bt/apksigner" verify --print-certs "$apk" | head -2
           cp "$apk" "kairo-${{ steps.version.outputs.name }}.apk"
 
-      - name: Commit, tag and push the version bump
-        run: |
-          set -euo pipefail
-          rm -f keystore.properties
-          git config user.name "dixith-cxde"
-          git config user.email "izumii.code@gmail.com"
-          git add app/build.gradle.kts
-          git commit -m "Kairo ${{ steps.version.outputs.name }}"
-          git pull --rebase origin main # main may have moved while building
-          git tag "v${{ steps.version.outputs.name }}"
-          git push origin HEAD:main
-          git push origin "v${{ steps.version.outputs.name }}"
-
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Creates the tag on the commit that was built; no commit is made.
           gh release create "v${{ steps.version.outputs.name }}" "kairo-${{ steps.version.outputs.name }}.apk" \
-            --title "Kairo ${{ steps.version.outputs.name }}" --generate-notes
+            --target "$GITHUB_SHA" --title "Kairo ${{ steps.version.outputs.name }}" --generate-notes
 
       - name: Clean up the key
         if: always()

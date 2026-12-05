@@ -25,8 +25,10 @@ android {
         applicationId = "app.kairo"
         minSdk = 31   // Android 12: dynamic color, widget checkboxes
         targetSdk = 37
-        versionCode = 14
-        versionName = "2.8.0"
+        // Release builds on GitHub pass the version from the next tag (-PkairoVersionName / -PkairoVersionCode),
+        // so a release never commits a version bump. Local builds use these values.
+        versionCode = (findProperty("kairoVersionCode") as String?)?.toInt() ?: 14
+        versionName = (findProperty("kairoVersionName") as String?) ?: "2.8.0"
     }
 
     signingConfigs {
