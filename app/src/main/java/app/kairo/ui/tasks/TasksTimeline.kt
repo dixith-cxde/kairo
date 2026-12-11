@@ -63,9 +63,11 @@ private sealed interface Step {
     data object Now : Step
 }
 
-/** The current time, ticking every 30 s, for the now marker. */
+/** The current time for the now marker, updated as each minute turns. */
 @Composable
-internal fun rememberNow(): LocalTime = produceState(LocalTime.now()) { while (true) { delay(30_000); value = LocalTime.now() } }.value
+internal fun rememberNow(): LocalTime = produceState(LocalTime.now()) {
+    while (true) { val t = LocalTime.now(); delay(60_000L - t.second * 1000L - t.nano / 1_000_000L + 50); value = LocalTime.now() }
+}.value
 
 /**
  * Timeline mode (owner, 2026-12-11): only today's tasks. Timed ones sit on a rail in time order,

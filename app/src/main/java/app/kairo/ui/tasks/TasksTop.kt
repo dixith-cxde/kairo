@@ -116,7 +116,7 @@ internal fun TaskWeek(picked: LocalDate, today: LocalDate, hasOpen: (LocalDate) 
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.RadioButton) { onPick(d) }
                     .semantics { contentDescription = d.format(Aria) + if (isToday) ", today" else "" }
-                    .padding(top = 8.dp, bottom = 8.dp),
+                    .padding(top = 6.dp, bottom = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
