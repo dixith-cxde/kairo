@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -49,7 +50,6 @@ import app.kairo.ui.common.LocalAppSnackbar
 import app.kairo.ui.common.LocalKairoApp
 import app.kairo.ui.common.SelectionTopBar
 import app.kairo.ui.common.TaskSelectionToolbar
-import app.kairo.ui.common.rememberEntrance
 import app.kairo.ui.common.rememberSelection
 import app.kairo.ui.theme.KairoTheme
 import kotlinx.coroutines.launch
@@ -78,6 +78,12 @@ fun TasksScreen(
     val all by app.repository.tasks.collectAsStateWithLifecycle(initialValue = null)
     val lists by app.repository.lists.collectAsStateWithLifecycle(initialValue = emptyList())
     var view by rememberSaveable { mutableStateOf(TaskView.Today) }
+    // List or Timeline, remembered across launches (like Calendar's view).
+    val prefs = androidx.compose.ui.platform.LocalContext.current.let { remember { it.getSharedPreferences("tasks", android.content.Context.MODE_PRIVATE) } }
+    var mode by rememberSaveable { mutableStateOf(TasksMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: TasksMode.List) }
+    // The week strip's day; the Today view shows it (other views put it back to today).
+    var dayEpoch by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    val now = rememberNow()
     // null = every list; 0 = Inbox (tasks with no list); else a list id.
     var pickedList by rememberSaveable { mutableStateOf<Long?>(null) }
     val selection = rememberSelection()
@@ -87,6 +93,7 @@ fun TasksScreen(
     var rescheduleOverdue by remember { mutableStateOf<List<Long>?>(null) }
     val tasks0 = all ?: return
     val today = LocalDate.now()
+    val day = LocalDate.ofEpochDay(dayEpoch)
     val listMap = lists.associateBy { it.id }
     val tasks = when (pickedList) {
         null -> tasks0
@@ -113,6 +120,8 @@ fun TasksScreen(
     val open = tasks.filter { !it.done }
     val overdue = open.filter { it.due != null && it.due < today }.sortedWith(byDay)
     val todayOpen = open.filter { it.due == today }.sortedWith(byTime)
+    val dayOpen = open.filter { it.due == day }.sortedWith(byTime)
+    val dayDone = tasks.filter { it.done && (it.due == null || !it.due.isAfter(day)) && doneOn(it, day) }
     val upcoming = open.filter { it.due != null && it.due > today && it.due <= today.plusDays(7) }.sortedWith(byDay)
     val later = open.filter { it.due != null && it.due > today.plusDays(7) }.sortedWith(byDay)
     val noDate = open.filter { it.due == null }
@@ -125,24 +134,15 @@ fun TasksScreen(
             Section("d", "Done", doneToday),
         )
         TaskView.Overdue -> listOf(Section("o", "Overdue", overdue, error = true, reschedule = true))
-        TaskView.Today -> listOf(Section("t", "To do", todayOpen), Section("d", "Done today", doneToday))
+        TaskView.Today -> listOf(Section("t", "To do", dayOpen), Section("d", if (day == today) "Done today" else "Done", dayDone))
         TaskView.Upcoming -> upcoming.groupBy { it.due!! }.map { (d, ts) ->
             Section("u$d", if (d == today.plusDays(1)) "Tomorrow" else d.format(Weekday), ts.sortedWith(byTime))
         } + Section("l", "Later", later)
         TaskView.Done -> listOf(Section("d", "Done today", doneToday))
     }.filter { it.tasks.isNotEmpty() }
 
-    // Hero: today's tasks in the current list filter.
-    val heroDone = tasks.count { it.done && it.due == today }
-    val heroTotal = heroDone + todayOpen.size
-    val next = todayOpen.firstOrNull { it.time != null } ?: todayOpen.firstOrNull()
-    val heroTitle = when (val p = pickedList) { null -> "Today"; 0L -> "Inbox"; else -> listMap[p]?.name ?: "Today" }
-    val nextLine = when {
-        todayOpen.isEmpty() -> if (heroTotal > 0) "All done. The rest of the day is yours" else "Nothing due"
-        else -> "Next" + (next?.time?.let { " " + it.format(Clock) } ?: "") + " · " + next!!.title
-    }
-
-    val entrance = rememberEntrance()
+    val hadToday = tasks.any { it.done && it.due == day } || dayOpen.isNotEmpty()
+    val openDays = remember(open) { open.mapNotNull { it.due }.toSet() }
     val k = KairoTheme.colors
     Box(Modifier.fillMaxSize().background(k.bg)) {
         Column(Modifier.fillMaxSize()) {
@@ -151,13 +151,30 @@ fun TasksScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 168.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                // The bottom gap sits outside the tour target, so the outline hugs the 40dp group.
-                item(key = "views") { ViewGroup(view, Modifier.padding(bottom = 12.dp).tourTarget("views", 20.dp)) { view = it; selection.clear() } }
-                // Nothing to show: the card and the filters fold away, leaving the empty state
-                // (owner, 2026-12-04). A picked list keeps its filters so you can switch back.
-                item(key = "hero") {
-                    TopFold(sections.isNotEmpty()) { with(entrance) { Hero(heroTitle, nextLine, heroDone, heroTotal, Modifier.enter("hero", 0).tourTarget("hero", 28.dp)) } }
+                val timeline = mode == TasksMode.Timeline
+                item(key = "head") {
+                    TasksHead(if (timeline || view != TaskView.Today) today else day, today, mode) { m ->
+                        mode = m; selection.clear(); prefs.edit().putString("mode", m.name).apply()
+                    }
                 }
+                if (timeline) {
+                    item(key = "lists") { ListRow(lists, pickedList) { pickedList = it; selection.clear() } }
+                    item(key = "tl-gap") { Spacer(Modifier.height(16.dp)) }
+                    timeline(today, now, tasks, listMap, selection, toggle, onOpen)
+                    return@LazyColumn
+                }
+                // The week replaces the blue hero card (owner, 2026-12-11); picking a day shows it in Today.
+                item(key = "week") {
+                    TaskWeek(if (view == TaskView.Today) day else today, today, { it in openDays }) { d ->
+                        dayEpoch = d.toEpochDay(); view = TaskView.Today; selection.clear()
+                    }
+                }
+                // The bottom gap sits outside the tour target, so the outline hugs the 40dp group.
+                item(key = "views") {
+                    ViewGroup(view, Modifier.padding(bottom = 4.dp).tourTarget("views", 20.dp)) { view = it; dayEpoch = today.toEpochDay(); selection.clear() }
+                }
+                // Nothing to show: the filters fold away, leaving the empty state (owner, 2026-12-04).
+                // A picked list keeps its filters so you can switch back.
                 item(key = "lists") { TopFold(sections.isNotEmpty() || pickedList != null) { ListRow(lists, pickedList) { pickedList = it; selection.clear() } } }
                 sections.forEachIndexed { si, s ->
                     item(key = "h-${s.key}") {
@@ -174,7 +191,7 @@ fun TasksScreen(
                     }
                     rows(s, listMap, today, selection, toggle, onOpen, si)
                 }
-                if (sections.isEmpty()) item(key = "empty") { Empty(view, heroTotal > 0) }
+                if (sections.isEmpty()) item(key = "empty") { Empty(view, hadToday, day == today) }
             }
         }
         SelectionTopBar(selection, sections.flatMap { s -> s.tasks.map { it.id } }, Modifier.align(Alignment.TopCenter).statusBarsPadding())
@@ -212,9 +229,10 @@ private fun TopFold(shown: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun Empty(view: TaskView, hadToday: Boolean) {
+internal fun Empty(view: TaskView, hadToday: Boolean, isToday: Boolean = true) {
     val (title, body) = when (view) {
-        TaskView.Today -> if (hadToday) "All done" to "The rest of the day is yours." else "A clear day" to "Nothing due today."
+        TaskView.Today -> if (hadToday) "All done" to (if (isToday) "The rest of the day is yours." else "Nothing left that day.")
+            else "A clear day" to (if (isToday) "Nothing due today." else "Nothing due.")
         TaskView.Overdue -> "Nothing overdue" to "You're caught up."
         TaskView.Upcoming -> "Nothing coming up" to "The week ahead is open."
         TaskView.Done -> "Nothing done yet" to "Finished tasks show here."

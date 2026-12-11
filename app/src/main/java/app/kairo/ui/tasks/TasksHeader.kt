@@ -82,48 +82,6 @@ internal fun ViewGroup(view: TaskView, modifier: Modifier = Modifier, onPick: (T
     ) { v, _ -> FitText(v.name, style = MaterialTheme.typography.labelLarge) }
 }
 
-/** Compact hero (canvas .hero): wavy ring on a slowly turning Cookie-12, title and the next task. */
-@Composable
-internal fun Hero(title: String, next: String, done: Int, total: Int, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
-    val target = if (total == 0) 0f else done / total.toFloat()
-    val ring = remember { Animatable(0f) }
-    val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    LaunchedEffect(target) { ring.animateTo(target, spec) }
-    val shown by countUp(done)
-    val spin by slowSpin(24_000)
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.primaryContainer)
-            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 20.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "$done of $total tasks done today. $next" },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxSize().rotate(spin).alpha(0.1f).background(c.onPrimaryContainer, MaterialShapes.Cookie12Sided.toShape()))
-            CircularWavyProgressIndicator(
-                progress = { ring.value.coerceIn(0f, 1f) },
-                color = c.onPrimaryContainer,
-                trackColor = c.onPrimaryContainer.copy(alpha = 0.24f),
-                modifier = Modifier.size(54.dp),
-            )
-            Text(
-                buildAnnotatedString {
-                    append("$shown")
-                    withStyle(SpanStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = c.onPrimaryContainer.copy(alpha = 0.75f))) { append("/$total") }
-                },
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                color = c.onPrimaryContainer,
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = c.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(next, style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer.copy(alpha = 0.85f),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-        }
-    }
-}
-
 /**
  * List filter (canvas .lcg, owner option A): Inbox and every list in one scrolling connected row.
  * One tap picks a list (secondaryContainer pill with a check); tap it again to show all lists (no ✕, owner 2026-11-30).

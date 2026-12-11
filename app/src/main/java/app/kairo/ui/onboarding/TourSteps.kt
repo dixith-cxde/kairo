@@ -13,8 +13,9 @@ internal class Step(val id: String?, val icon: Int, val title: String, val body:
  */
 internal fun tourSteps(tab: Tab): List<Step> = when (tab) {
     Tab.Tasks -> listOf(
+        Step("tasks.mode", R.drawable.ic_schedule, "List or timeline", "See every task, or just today in time order."),
+        Step("tasks.week", R.drawable.ic_today, "Your week", "Tap a day to see what's due then."),
         Step("views", R.drawable.ic_today, "Slice your day", "Today, upcoming, overdue or done. Tap one to switch."),
-        Step("hero", R.drawable.ic_task_alt, "Your day at a glance", "The ring fills as you finish today's tasks."),
         Step("lists", R.drawable.ic_menu, "Lists and Trash", "Open the drawer for your lists, archived lists and Trash."),
         Step("search", R.drawable.ic_search, "Search everything", "Tasks, lists, habits and money. The mic adds a task by voice."),
         Step("account", R.drawable.ic_person_filled, "That's you", "Your profile, colours, app lock and imports live here."),
