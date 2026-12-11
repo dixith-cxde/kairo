@@ -21,11 +21,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.kairo.ui.calendar.SwitchLine
 import app.kairo.ui.common.ExpressiveTimePicker
+import app.kairo.ui.focus.StopSlider
 import java.time.LocalTime
 
 /** Repeat picks: once, every 2 h, every 3 h, or Custom (owner, 2026-12-01). Minutes; 0 = once. */
 private val EveryQuick = listOf(0, 120, 180)
-private val EveryCustom = listOf(30, 60, 90, 240, 360)
+/** Custom: any gap from 30 min to 24 h, in 30-minute steps, on a slider (owner, 2026-12-11). */
+private val EveryStops = (30..24 * 60 step 30).toList()
 private val UntilTimes = listOf(LocalTime.of(18, 0), LocalTime.of(20, 0), LocalTime.of(21, 0), LocalTime.of(22, 0), LocalTime.of(23, 0))
 
 /**
@@ -58,8 +60,10 @@ internal fun RemindBody(d: HabitDraft, askNotifications: () -> Unit, onChange: (
             { e -> when (e) { -1 -> "Custom"; 0 -> "Once"; else -> minText(e) } }, height = 40) { e ->
             if (e == -1) { custom = true; if (d.every in EveryQuick) onChange(d.copy(every = 60)) } else { custom = false; onChange(d.copy(every = e)) }
         }
-        if (custom) Box(Modifier.padding(top = 8.dp)) {
-            Chips(EveryCustom, { it == d.every }, { "Every " + minText(it) }) { onChange(d.copy(every = it)) }
+        if (custom) Column(Modifier.padding(top = 12.dp)) {
+            Text("Every " + minText(d.every), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                color = c.onSurface, modifier = Modifier.padding(start = 8.dp))
+            StopSlider(EveryStops, d.every, { if (it != d.every) onChange(d.copy(every = it)) }, Modifier.padding(horizontal = 8.dp))
         }
         if (d.every > 0) {
             Label("Until")

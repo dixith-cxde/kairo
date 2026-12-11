@@ -36,6 +36,8 @@ import app.kairo.ui.theme.kairoScheme
 class MainActivity : FragmentActivity() {
     /** Set by widgets ("open quick add", "add expense"); consumed once by KairoApp. */
     private var pendingAction by mutableStateOf<String?>(null)
+    /** The launch logo has faded; until then a widget's sheet (its own window) would draw over it. */
+    private var splashGone by mutableStateOf(false)
     /** Latest settings, for the lifecycle callbacks below. */
     private var current: AppSettings? = null
     private var coldStartChecked = false
@@ -61,7 +63,7 @@ class MainActivity : FragmentActivity() {
         val cold = savedInstanceState == null
         setContent {
             // The logo draws at once, before settings load, and over whatever comes up under it.
-            Box(Modifier.fillMaxSize()) { AppContent(); LogoSplash(cold) }
+            Box(Modifier.fillMaxSize()) { AppContent(); LogoSplash(cold) { splashGone = true } }
         }
     }
 
@@ -99,7 +101,7 @@ class MainActivity : FragmentActivity() {
                     // pendingAction and runs once unlocked.
                     val haptics = remember { KairoHaptics(this@MainActivity) }
                     if (!locked) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalHapticFeedback provides haptics) {
-                        KairoApp(action = pendingAction, onActionHandled = { pendingAction = null })
+                        KairoApp(action = pendingAction.takeIf { splashGone }, onActionHandled = { pendingAction = null })
                     }
                     // Ask as soon as the lock shows (only while we're in front).
                     LaunchedEffect(AppLock.locked) { if (AppLock.locked && s.appLock) AppLock.unlock(this@MainActivity) }

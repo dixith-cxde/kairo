@@ -48,11 +48,16 @@ class HabitReminders(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
     fun sync(habits: List<Habit>) {
-        habits.forEach { h -> if (h.reminderTime == null) cancel(h.id) else schedule(h) }
+        val today = LocalDate.now()
+        habits.forEach { h ->
+            if (h.reminderTime == null) cancel(h.id) else schedule(h)
+            // Marked done or not done in the app: clear a reminder already showing for today.
+            if (h.settled(today)) NotificationManagerCompat.from(context).cancel(CODE + h.id.toInt())
+        }
     }
 
     fun schedule(h: Habit) {
-        val at = nextReminder(h, LocalDateTime.now()) ?: return
+        val at = nextReminder(h, LocalDateTime.now()) ?: return cancel(h.id)
         val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val pi = PendingIntent.getBroadcast(
             context, CODE + h.id.toInt(),
@@ -80,12 +85,17 @@ class HabitReminders(private val context: Context) {
             return (first..h.e.remindUntil.coerceAtLeast(first) step every).map { LocalTime.of(it / 60 % 24, it % 60) }
         }
 
-        /** The next reminder strictly after [now]: later today if not done yet, else tomorrow's first. */
+        /**
+         * The next reminder strictly after [now]: later today if today is still open, else the first
+         * slot of the next day the habit is due. Days it's paused or not scheduled are skipped; null
+         * when it's paused with no end date.
+         */
         fun nextReminder(h: Habit, now: LocalDateTime): LocalDateTime? {
             val slots = times(h).ifEmpty { return null }
             val today = now.toLocalDate()
-            if (!h.doneOn(today)) slots.map { LocalDateTime.of(today, it) }.firstOrNull { it.isAfter(now) }?.let { return it }
-            return LocalDateTime.of(today.plusDays(1), slots.first())
+            if (h.scheduled(today) && !h.settled(today)) slots.map { LocalDateTime.of(today, it) }.firstOrNull { it.isAfter(now) }?.let { return it }
+            val day = (1L..366L).map { today.plusDays(it) }.firstOrNull { h.scheduled(it) } ?: return null
+            return LocalDateTime.of(day, slots.first())
         }
 
         const val CHANNEL = "habits"
@@ -109,7 +119,8 @@ class HabitReminderReceiver : BroadcastReceiver() {
         app.appScope.launch {
             try {
                 val h = app.habits.habits.first().firstOrNull { it.id == id } ?: return@launch
-                if (!h.doneOn(LocalDate.now())) notify(context, h, app.settings.settings.first().appLock)
+                val today = LocalDate.now()
+                if (h.reminderTime != null && h.scheduled(today) && !h.settled(today)) notify(context, h, app.settings.settings.first().appLock)
                 HabitReminders(context).schedule(h) // the next one: later today, or tomorrow
             } finally { pending.finish() }
         }

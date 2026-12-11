@@ -52,13 +52,14 @@ class ReminderScheduler(private val context: Context) {
         val seen = HashSet<Long>(tasks.size)
         for (t in tasks) {
             seen += t.id
+            if (t.done) NotificationManagerCompat.from(context).cancel(t.id.toInt()) // done in the app: clear its ping
             val at = triggerAt(t)
             if (synced.containsKey(t.id) && synced[t.id] == at) continue
             if (at != null) schedule(t.id, at) else if (synced[t.id] != null || !synced.containsKey(t.id)) cancel(t.id)
             synced[t.id] = at
         }
         val gone = synced.keys.filter { it !in seen }
-        gone.forEach { id -> if (synced[id] != null) cancel(id); synced.remove(id) }
+        gone.forEach { id -> if (synced[id] != null) cancel(id); synced.remove(id); NotificationManagerCompat.from(context).cancel(id.toInt()) }
     }
 
     fun schedule(taskId: Long, at: LocalDateTime) {
@@ -107,8 +108,9 @@ class ReminderReceiver : BroadcastReceiver() {
         val pending = goAsync()
         app.appScope.launch {
             try {
-                val task = app.repository.task(id).first()
-                if (task != null && !task.done) notify(context, task, private = app.settings.settings.first().appLock)
+                // Live tasks only (not done, deleted, archived, or with the reminder turned off since).
+                val task = app.repository.tasks.first().firstOrNull { it.id == id }
+                if (task != null && !task.done && task.reminder) notify(context, task, private = app.settings.settings.first().appLock)
             } finally { pending.finish() }
         }
     }

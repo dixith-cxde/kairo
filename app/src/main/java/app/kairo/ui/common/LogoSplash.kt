@@ -2,6 +2,7 @@ package app.kairo.ui.common
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
@@ -33,17 +34,22 @@ import app.kairo.R
  * The launch logo (owner, 2026-12-04): the cat mark on its gray icon circle pops in, turns upright
  * and blinks (res/drawable/splash_logo.xml), on the same dark gray as the launch window, then fades
  * into the app. Drawn by the app, not the system splash, which Funtouch OS (Android 12) never showed.
- * Swallows taps while it is up.
+ * Swallows taps while it is up. [onGone] runs once it has fully faded (at once when there is no
+ * splash): sheets are their own windows and would draw above it, so widget actions wait for this.
  */
 @OptIn(ExperimentalAnimationGraphicsApi::class)
 @Composable
-fun LogoSplash(coldStart: Boolean) {
+fun LogoSplash(coldStart: Boolean, onGone: () -> Unit = {}) {
     val motion = MaterialTheme.motionScheme
     val ms = androidx.compose.ui.res.integerResource(R.integer.splash_ms).toLong()
     // Not on rotation; the second starts when the logo is first on screen, not at launch.
     var visible by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(coldStart) }
     LaunchedEffect(Unit) { if (visible) { kotlinx.coroutines.delay(ms); visible = false } }
-    AnimatedVisibility(visible, enter = EnterTransition.None, exit = fadeOut(motion.defaultEffectsSpec())) {
+    val shown = remember { MutableTransitionState(visible) }
+    shown.targetState = visible
+    val gone = !shown.currentState && shown.isIdle
+    LaunchedEffect(gone) { if (gone) onGone() }
+    AnimatedVisibility(shown, enter = EnterTransition.None, exit = fadeOut(motion.defaultEffectsSpec())) {
         val logo = AnimatedImageVector.animatedVectorResource(R.drawable.splash_logo)
         var play by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { play = true }

@@ -53,6 +53,9 @@ data class Habit(val e: HabitEntity, val logs: Map<LocalDate, DayLog>) {
 
     fun dropped(d: LocalDate) = logs[d]?.state == 0
 
+    /** Marked done, or swiped to "not done": either way, no more reminders that day. */
+    fun settled(d: LocalDate) = done(d) || dropped(d)
+
     /** The day's count or minutes (a plain check counts as the full goal). */
     fun count(d: LocalDate): Double {
         val l = logs[d] ?: return 0.0
