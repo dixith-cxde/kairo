@@ -41,6 +41,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -51,8 +52,8 @@ private fun icon(m: TasksMode) = if (m == TasksMode.List) R.drawable.ic_view_age
 
 /**
  * List / Timeline (owner, 2026-12-12): the M3 Expressive split button, label and chevron as two
- * halves. Opening it grows the pill itself downward (one shape, not a menu floating beside it) and
- * lists only the other views; the current one stays at the top with the chevron turned up.
+ * halves, always split. Opening it turns the chevron up and drops a same-width pill under it with
+ * only the other views.
  */
 @Composable
 internal fun ModeMenu(mode: TasksMode, onMode: (TasksMode) -> Unit) {
@@ -80,40 +81,30 @@ internal fun ModeMenu(mode: TasksMode, onMode: (TasksMode) -> Unit) {
                 }
             },
         )
-        // Open: the same pill, grown down over the page, with the other views under the current one.
+        // Open: the split button stays as it is (owner, 2026-12-12); the other views drop down in a
+        // pill of the same width just under it.
+        val density = LocalDensity.current
         if (shown.currentState || shown.targetState) Popup(
-            alignment = Alignment.TopStart, onDismissRequest = { shown.targetState = false },
-            properties = PopupProperties(focusable = true),
+            alignment = Alignment.TopStart, offset = with(density) { IntOffset(0, (40.dp + 4.dp).roundToPx()) },
+            onDismissRequest = { shown.targetState = false }, properties = PopupProperties(focusable = true),
         ) {
-            val w = with(LocalDensity.current) { width.toDp() }
-            Column(Modifier.width(w).clip(RoundedCornerShape(20.dp)).background(c.secondaryContainer)) {
-                Row(
-                    Modifier.fillMaxWidth().height(40.dp).clickable(onClickLabel = "Close") { shown.targetState = false }
-                        .padding(start = 14.dp, end = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(icon(mode)), null, Modifier.size(18.dp), tint = c.onSecondaryContainer)
-                    Spacer(Modifier.width(8.dp))
-                    Text(mode.name, style = MaterialTheme.typography.labelLarge, color = c.onSecondaryContainer, modifier = Modifier.weight(1f))
-                    Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(20.dp).rotate(turn), tint = c.onSecondaryContainer)
-                }
-                AnimatedVisibility(
-                    shown,
-                    enter = expandVertically(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
-                    exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
-                ) {
-                    Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) {
-                        TasksMode.entries.filter { it != mode }.forEach { m ->
-                            Row(
-                                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp))
-                                    .clickable(role = Role.RadioButton) { shown.targetState = false; onMode(m) }
-                                    .padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(painterResource(icon(m)), null, Modifier.size(18.dp), tint = c.onSecondaryContainer)
-                                Spacer(Modifier.width(8.dp))
-                                Text(m.name, style = MaterialTheme.typography.labelLarge, color = c.onSecondaryContainer)
-                            }
+            val w = with(density) { width.toDp() }
+            AnimatedVisibility(
+                shown,
+                enter = expandVertically(motion.fastSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(motion.fastEffectsSpec()),
+                exit = shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = Alignment.Top) + fadeOut(motion.fastEffectsSpec()),
+            ) {
+                Column(Modifier.width(w).clip(RoundedCornerShape(20.dp)).background(c.secondaryContainer).padding(4.dp)) {
+                    TasksMode.entries.filter { it != mode }.forEach { m ->
+                        Row(
+                            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(16.dp))
+                                .clickable(role = Role.RadioButton) { shown.targetState = false; onMode(m) }
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(painterResource(icon(m)), null, Modifier.size(18.dp), tint = c.onSecondaryContainer)
+                            Spacer(Modifier.width(8.dp))
+                            Text(m.name, style = MaterialTheme.typography.labelLarge, color = c.onSecondaryContainer)
                         }
                     }
                 }
