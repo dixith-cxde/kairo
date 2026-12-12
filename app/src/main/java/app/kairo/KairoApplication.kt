@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import app.kairo.widgets.updateAllWidgets
 
 /** App-wide objects, created once. (Manual wiring: small app, no DI framework needed.) */
@@ -37,6 +39,11 @@ class KairoApplication : Application() {
         app.kairo.habits.HabitReminders.createChannel(this)
         // Habit reminders follow the habits (new time, removed, checked today).
         appScope.launch { habits.habits.collect { app.kairo.habits.HabitReminders(this@KairoApplication).sync(it) } }
+        // The 8 PM habit catch-up follows its setting (on by default).
+        appScope.launch {
+            settings.settings.map { it.habitCatchUp }.distinctUntilChanged()
+                .collect { app.kairo.habits.HabitCatchUp.schedule(this@KairoApplication, it) }
+        }
         appScope.launch {
             // One-time cleanup of the old default lists/accounts (only ones never used).
             val prefs = getSharedPreferences("seed", MODE_PRIVATE)

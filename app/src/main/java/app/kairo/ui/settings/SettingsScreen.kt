@@ -5,9 +5,6 @@ package app.kairo.ui.settings
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
 import android.app.AlarmManager
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -211,21 +208,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
             ) { Text("Block screenshots") }
 
             Header("Reminders")
-            val exact = alarms.canScheduleExactAlarms()
-            SegmentedListItem(
-                onClick = {
-                    if (!exact) context.startActivity(
-                        Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
-                    )
-                },
-                shapes = ListItemDefaults.segmentedShapes(0, 1),
-                colors = ListItemDefaults.segmentedColors(containerColor = k.item),
-                leadingContent = { RoundIcon(R.drawable.ic_alarm) },
-                supportingContent = { Text(if (exact) "Allowed · reminders fire on time" else "Not allowed · tap to allow") },
-                trailingContent = if (exact) {
-                    { Icon(painterResource(R.drawable.ic_task_alt), null, tint = c.tertiary) }
-                } else null,
-            ) { Text("Exact alarms") }
+            RemindersSection(settings.habitCatchUp, alarms.canScheduleExactAlarms()) { scope.launch { store.setHabitCatchUp(it) } }
 
             Header("Data")
             val kairo = context.applicationContext as app.kairo.KairoApplication
@@ -289,18 +272,18 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
     }
 }
 
-@Composable private fun Header(text: String) = Text(
+@Composable internal fun Header(text: String) = Text(
     text, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary,
     modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp),
 )
 
-@Composable private fun Gap() = Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
+@Composable internal fun Gap() = Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
 
 @Composable internal fun SettingsRoundIcon(icon: Int, tertiary: Boolean = false) = RoundIcon(icon, tertiary)
 
 /** Icons in colored circles (Android 16 style). */
 @Composable
-private fun RoundIcon(icon: Int, tertiary: Boolean = false) {
+internal fun RoundIcon(icon: Int, tertiary: Boolean = false) {
     val c = MaterialTheme.colorScheme
     Box(
         Modifier.size(40.dp).background(if (tertiary) c.tertiaryContainer else c.secondaryContainer, CircleShape),

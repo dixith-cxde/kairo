@@ -81,7 +81,7 @@ private val Lengths = listOf(30L to "30 min", 60L to "1 hr", 120L to "2 hr", 144
  * and length chips; the calendar, reminder and repeat; location and meeting link; a note.
  */
 @Composable
-fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () -> Unit) {
+fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () -> Unit, initialStart: java.time.LocalDateTime? = null) {
     val c = MaterialTheme.colorScheme
     val k = KairoTheme.colors
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -92,7 +92,7 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> granted = r.values.all { it } }
     val cals by produceState(emptyList(), granted) { value = calendar.writableCalendars() }
 
-    val start0 = initialDay.atTime(if (initialDay == LocalDate.now()) LocalTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0) else LocalTime.of(9, 0))
+    val start0 = initialStart ?: initialDay.atTime(if (initialDay == LocalDate.now()) LocalTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0) else LocalTime.of(9, 0))
     var title by remember { mutableStateOf("") }
     var from by remember { mutableStateOf(start0) }
     var to by remember { mutableStateOf(start0.plusHours(1)) }

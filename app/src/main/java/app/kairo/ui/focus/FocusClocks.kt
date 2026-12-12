@@ -70,21 +70,13 @@ fun FocusClock(view: ClockView, f: ClockFace, size: Dp, modifier: Modifier = Mod
 }
 
 /**
- * Ring: the native M3 CircularWavyProgressIndicator (owner, 2026-12-04: native, slower waves).
- * Starts as a flat track; the wave grows with the time spent. Waves drift at 6dp/s (default ~ one
- * wavelength a second felt busy).
+ * Ring: the native M3 Expressive CircularWavyProgressIndicator with its own defaults (owner,
+ * 2026-12-12: the tuned wavelength, speed and stroke weren't spec-accurate). Only the size is ours.
  */
 @Composable
 private fun RingClock(f: ClockFace, size: Dp) {
-    val c = MaterialTheme.colorScheme
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        val d = androidx.compose.ui.platform.LocalDensity.current
-        val stroke = with(d) { androidx.compose.ui.graphics.drawscope.Stroke(6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round) }
-        androidx.compose.material3.CircularWavyProgressIndicator(
-            progress = { 1f - f.left }, modifier = Modifier.size(size - 12.dp),
-            color = c.primary, trackColor = c.onSurface.copy(alpha = 0.14f), stroke = stroke, trackStroke = stroke,
-            wavelength = 28.dp, waveSpeed = 6.dp,
-        )
+        androidx.compose.material3.CircularWavyProgressIndicator(progress = { 1f - f.left }, modifier = Modifier.size(size - 12.dp))
         Digits(f, size)
     }
 }
@@ -141,17 +133,3 @@ private fun Digits(f: ClockFace, size: Dp, color: androidx.compose.ui.graphics.C
         Text(f.ends, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, maxLines = 1)
     }
 }
-
-/** Pomodoro session dots: done (filled), now (wide pill), to go (track). */
-@Composable
-fun SessionDots(n: Int, of: Int, doneThrough: Int, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
-    Row(modifier.semantics { contentDescription = "Session $n of $of" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        (1..of).forEach { i ->
-            val now = i == n && i > doneThrough
-            val w by androidx.compose.animation.core.animateDpAsState(if (now) 24.dp else 10.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dot")
-            Box(Modifier.size(w, 10.dp).background(if (i <= doneThrough || now) c.primary else c.surfaceContainerHighest, CircleShape))
-        }
-    }
-}
-

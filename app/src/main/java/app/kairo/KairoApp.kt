@@ -75,6 +75,7 @@ import app.kairo.ui.detail.TaskDetailScreen
 import app.kairo.ui.detail.TaskDetailViewModel
 import app.kairo.ui.search.SearchScreen
 import app.kairo.ui.common.LocalOpenSearch
+import app.kairo.ui.common.LocalOpenFocus
 import app.kairo.ui.money.AccountScreen
 import app.kairo.ui.money.BudgetsScreen
 import app.kairo.ui.money.InsightsScreen
@@ -193,7 +194,7 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
     LaunchedEffect(pager.settledPage, backStack.size) { tabVisit++ }
     CompositionLocalProvider(
         LocalKairoApp provides app, LocalAppSnackbar provides snackbar, LocalSelecting provides selecting,
-        LocalOpenSearch provides { open(Route.SearchRoute) },
+        LocalOpenSearch provides { open(Route.SearchRoute) }, LocalOpenFocus provides { while (backStack.size > 1) back(); select(Tab.Focus) },
         LocalTabVisit provides tabVisit,
     ) {
     // The Tasks drawer (canvas "drawer" board): a real M3 modal navigation drawer over the whole app.

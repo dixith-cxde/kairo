@@ -81,8 +81,8 @@ fun TasksScreen(
     // List or Timeline, remembered across launches (like Calendar's view).
     val prefs = androidx.compose.ui.platform.LocalContext.current.let { remember { it.getSharedPreferences("tasks", android.content.Context.MODE_PRIVATE) } }
     var mode by rememberSaveable { mutableStateOf(TasksMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: TasksMode.List) }
-    // The week strip's day; the Today view shows it (other views put it back to today).
-    var dayEpoch by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    // The week strip's day; null = today, so an app left open past midnight moves on with the date.
+    var dayEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     val now = rememberNow()
     // null = every list; 0 = Inbox (tasks with no list); else a list id.
     var pickedList by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -93,7 +93,7 @@ fun TasksScreen(
     var rescheduleOverdue by remember { mutableStateOf<List<Long>?>(null) }
     val tasks0 = all ?: return
     val today = LocalDate.now()
-    val day = LocalDate.ofEpochDay(dayEpoch)
+    val day = dayEpoch?.let(LocalDate::ofEpochDay) ?: today
     val listMap = lists.associateBy { it.id }
     val tasks = when (pickedList) {
         null -> tasks0
@@ -148,9 +148,22 @@ fun TasksScreen(
         Column(Modifier.fillMaxSize()) {
             TabSearchBar("Search in tasks", onSearch = onSearch, onVoice = onVoice, onMenu = onLists, onAccount = onAccount)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Height the timeline can spread into: the page less the header, list filter and nav.
-            val room = maxHeight - 12.dp - 160.dp - 120.dp
+            // Height the timeline can spread into: from where it starts on screen down to the nav, measured
+            // (not guessed), so a taller header, a bigger font or a smaller phone all fit.
+            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            // Measured from the page top only (scroll offset added back), so scrolling never changes it.
+            var room by remember { mutableStateOf(maxHeight - 292.dp) }
+            androidx.compose.runtime.LaunchedEffect(listState, maxHeight) {
+                androidx.compose.runtime.snapshotFlow {
+                    val info = listState.layoutInfo
+                    if (listState.firstVisibleItemIndex != 0) null
+                    else info.visibleItemsInfo.firstOrNull { it.key == "tl-gap" }
+                        ?.let { info.viewportEndOffset - (it.offset + listState.firstVisibleItemScrollOffset) - it.size }
+                }.collect { px -> if (px != null) room = with(density) { px.toDp() } - 168.dp }
+            }
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 168.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -170,12 +183,12 @@ fun TasksScreen(
                 // While a chip view shows, no day is picked in the week.
                 item(key = "week") {
                     TaskWeek(if (view == TaskView.Today) day else null, today, { it in openDays }) { d ->
-                        dayEpoch = d.toEpochDay(); view = TaskView.Today; selection.clear()
+                        dayEpoch = d.toEpochDay().takeIf { d != today }; view = TaskView.Today; selection.clear()
                     }
                 }
                 // The bottom gap sits outside the tour target, so the outline hugs the 40dp group.
                 item(key = "views") {
-                    ViewGroup(view, Modifier.padding(bottom = 4.dp).tourTarget("views", 20.dp)) { view = it; dayEpoch = today.toEpochDay(); selection.clear() }
+                    ViewGroup(view, Modifier.padding(bottom = 4.dp).tourTarget("views", 20.dp)) { view = it; dayEpoch = null; selection.clear() }
                 }
                 // Nothing to show: the filters fold away, leaving the empty state (owner, 2026-12-04).
                 // A picked list keeps its filters so you can switch back.
@@ -199,7 +212,9 @@ fun TasksScreen(
             }
             }
         }
-        SelectionTopBar(selection, sections.flatMap { s -> s.tasks.map { it.id } }, Modifier.align(Alignment.TopCenter).statusBarsPadding())
+        // Select all covers what's on screen: in Timeline only today's Anytime rows can be selected.
+        val selectable = if (mode == TasksMode.Timeline) tasks.filter { it.due == today && it.time == null }.map { it.id } else sections.flatMap { s -> s.tasks.map { it.id } }
+        SelectionTopBar(selection, selectable, Modifier.align(Alignment.TopCenter).statusBarsPadding())
         TaskSelectionToolbar(selection, tasks, lists, onOpen, modifier = Modifier.align(Alignment.BottomCenter))
     }
     rescheduleOverdue?.let { ids ->

@@ -159,14 +159,21 @@ private fun TimelineTask(task: Task, list: TaskList?, now: LocalTime, first: Boo
         // No swipe on the timeline (owner, 2026-12-12): tap opens, the node completes. [space] spreads
         // a short day down the screen.
         Box(Modifier.weight(1f).padding(bottom = 8.dp + space / 3)) {
-            Column(
+            val focusOn = rememberFocusOn()
+            Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(k.item).clickable { onOpen(task) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                    .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(task.title, style = MaterialTheme.typography.bodyLarge, color = if (task.done) c.onSurfaceVariant else c.onSurface,
-                    textDecoration = if (task.done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Meta(task.copy(time = null), list, task.due ?: LocalDate.now(), noDay = true)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(task.title, style = MaterialTheme.typography.bodyLarge, color = if (task.done) c.onSurfaceVariant else c.onSurface,
+                        textDecoration = if (task.done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Meta(task.copy(time = null), list, task.due ?: LocalDate.now(), noDay = true)
+                }
+                // Focus on this task (owner, 2026-12-12), only while it's open.
+                if (!task.done) androidx.compose.material3.IconButton(onClick = { focusOn(task) }, shapes = androidx.compose.material3.IconButtonDefaults.shapes()) {
+                    Icon(painterResource(R.drawable.ic_timer), "Focus on ${task.title}", tint = c.onSurfaceVariant)
+                }
             }
         }
     }

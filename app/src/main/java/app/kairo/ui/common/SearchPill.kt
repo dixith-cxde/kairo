@@ -24,6 +24,9 @@ import app.kairo.ui.theme.KairoTheme
 /** Opens the universal search screen (provided by the app shell). */
 val LocalOpenSearch = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
 
+/** Opens the Focus tab (back to the tabs first if a page is open). */
+val LocalOpenFocus = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
+
 /** Universal search entry: a wide pill (icon + "Search") in every tab's app bar. */
 @Composable
 fun SearchPill(onClick: () -> Unit, modifier: Modifier = Modifier) {

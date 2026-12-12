@@ -17,6 +17,7 @@ import app.kairo.KairoApplication
 import app.kairo.MainActivity
 import app.kairo.R
 import app.kairo.habits.HabitReminders
+import app.kairo.habits.HabitCatchUp
 import app.kairo.data.model.Task
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -178,6 +179,7 @@ class RescheduleReceiver : BroadcastReceiver() {
             try {
                 app.reminders.sync(app.repository.tasks.first(), force = true)
                 HabitReminders(context).sync(app.habits.habits.first())
+                HabitCatchUp.schedule(context, app.settings.settings.first().habitCatchUp)
             } finally { pending.finish() }
         }
     }

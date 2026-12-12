@@ -159,6 +159,35 @@ class PhoneCalendar(private val context: Context) {
             id
         }
 
+    /**
+     * Moves or resizes one event (Calendar drag, owner 2026-12-12). Returns null when done, or why
+     * not: repeating events (one occurrence needs an exception row, not built yet), all-day events
+     * and calendars we can only read are left alone.
+     */
+    suspend fun moveEvent(eventId: Long, start: LocalDateTime, end: LocalDateTime): String? = withContext(Dispatchers.IO) {
+        if (!canWrite()) return@withContext "Allow calendar access to move events"
+        val uri = ContentUris.withAppendedId(E.CONTENT_URI, eventId)
+        val row = context.contentResolver.query(
+            uri, arrayOf(E.RRULE, E.CALENDAR_ACCESS_LEVEL, E.ALL_DAY, E.ORGANIZER, E.OWNER_ACCOUNT, E.GUESTS_CAN_MODIFY), null, null, null,
+        )?.use { c -> if (c.moveToFirst()) listOf(c.getString(0), c.getInt(1), c.getInt(2) == 1, c.getString(3), c.getString(4), c.getInt(5) == 1) else null }
+            ?: return@withContext "Couldn't find that event"
+        val rrule = row[0] as String?; val access = row[1] as Int; val allDay = row[2] as Boolean
+        val organizer = row[3] as String?; val owner = row[4] as String?; val guestsCanModify = row[5] as Boolean
+        // An invitation sits in your own calendar but belongs to its organiser: moving it locally would
+        // fight the server (Google Calendar blocks it too), unless guests may change it.
+        val mine = organizer.isNullOrBlank() || organizer.equals(owner, ignoreCase = true)
+        if (!mine && !guestsCanModify) return@withContext "Only the organiser can move this event"
+        if (!rrule.isNullOrBlank()) return@withContext "Repeating events can't be moved here yet"
+        if (access < android.provider.CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) return@withContext "That calendar is read-only"
+        if (allDay) return@withContext "All-day events can't be moved on the hours"
+        val zone = ZoneId.systemDefault()
+        val values = android.content.ContentValues().apply {
+            put(E.DTSTART, start.atZone(zone).toInstant().toEpochMilli())
+            put(E.DTEND, end.atZone(zone).toInstant().toEpochMilli())
+        }
+        if (context.contentResolver.update(uri, values, null, null) == 1) null else "Couldn't move the event"
+    }
+
     /** Instances (not Events) so repeating events expand into each occurrence. */
     suspend fun events(from: LocalDate, toExclusive: LocalDate): List<CalEvent> = withContext(Dispatchers.IO) {
         if (!hasPermission()) return@withContext emptyList()

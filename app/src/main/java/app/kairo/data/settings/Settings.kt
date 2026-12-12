@@ -35,6 +35,8 @@ data class AppSettings(
     val calHidden: Set<String> = emptySet(),
     /** Finance: account ids left out of the total (the tick on each account tile). */
     val finExcluded: Set<String> = emptySet(),
+    /** Habits: one 8 PM note listing what's still open today (owner, 2026-12-12: on by default). */
+    val habitCatchUp: Boolean = true,
 )
 
 private val Context.store by preferencesDataStore("settings")
@@ -57,6 +59,7 @@ class SettingsStore(private val context: Context) {
     private val avatarKey = androidx.datastore.preferences.core.intPreferencesKey("avatar")
     private val calHiddenKey = androidx.datastore.preferences.core.stringSetPreferencesKey("calHidden")
     private val finExKey = androidx.datastore.preferences.core.stringSetPreferencesKey("finExcluded")
+    private val catchUpKey = booleanPreferencesKey("habitCatchUp")
 
     val settings: Flow<AppSettings> = context.store.data.map { p: Preferences ->
         AppSettings(
@@ -74,6 +77,7 @@ class SettingsStore(private val context: Context) {
             avatar = p[avatarKey] ?: 0,
             calHidden = p[calHiddenKey] ?: emptySet(),
             finExcluded = p[finExKey] ?: emptySet(),
+            habitCatchUp = p[catchUpKey] ?: true,
         )
     }
 
@@ -87,6 +91,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setAppLock(v: Boolean) = context.store.edit { it[appLock] = v }
     suspend fun setLockAfter(sec: Int) = context.store.edit { it[lockAfter] = sec }
     suspend fun setBlockScreenshots(v: Boolean) = context.store.edit { it[secure] = v }
+    suspend fun setHabitCatchUp(v: Boolean) = context.store.edit { it[catchUpKey] = v }
     suspend fun setOnboarded(v: Boolean) = context.store.edit { it[onboardedKey] = v }
     suspend fun setTourSeen(tab: String) = context.store.edit { it[toursKey] = (it[toursKey] ?: emptySet()) + tab }
     /** Settings → Replay the tour: every tab explains itself again on its next visit. */

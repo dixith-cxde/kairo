@@ -54,7 +54,7 @@ internal data class Block(
     val bg: Color, val fg: Color, val task: Task?, val event: CalEvent?, val done: Boolean,
 )
 
-internal class Placed(val block: Block, val lane: Int, val lanes: Int)
+internal data class Placed(val block: Block, val lane: Int, val lanes: Int) // data: a stable gesture key
 
 /** Shortest a block draws (minutes), so a 15-min item still reads as a block. Canvas: 22. */
 internal const val MinBlock = 22

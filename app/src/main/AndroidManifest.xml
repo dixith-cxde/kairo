@@ -46,6 +46,7 @@
         <receiver android:name=".focus.TimerAlarmStop" android:exported="false" />
         <receiver android:name=".habits.HabitReminderReceiver" android:exported="false" />
         <receiver android:name=".habits.HabitActionReceiver" android:exported="false" />
+        <receiver android:name=".habits.HabitCatchUpReceiver" android:exported="false" />
         <receiver android:name=".reminders.ReminderActionReceiver" android:exported="false" />
         <receiver android:name=".reminders.RescheduleReceiver" android:exported="true">
             <intent-filter>

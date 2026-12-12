@@ -38,7 +38,7 @@ import java.time.ZoneId
 
 /**
  * The Focus tab (canvas "focus" board): what to focus on, Pomodoro / Timer / From–To, the clock,
- * Start, and Today. While a session runs, a bar opens its full page ([FocusPage], its own route).
+ * Start. While a session runs, the tab shows the session itself; its clock opens the full page ([FocusPage]).
  */
 @Composable
 fun FocusScreen(
@@ -65,7 +65,10 @@ fun FocusScreen(
             // Mode on the left (idle only), stats and settings on the right (owner, 2026-12-04: stats live on their own page).
             ModeRow(s.mode, editable = !s.active, focus::setMode, onStats = onOpenStats) { sheet = "settings" }
             AnimatedContent(s.active, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "focusIdle") { active ->
-                if (active) MiniBar(faceOf(s, now), item, onOpenRun)
+                // Running: the whole session right here (owner, 2026-12-12), clean like the idle screen; tap the clock for full screen.
+                if (active) Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    RunningSession(app, now, 280.dp, onClockTap = onOpenRun) // one clock loop, so the end haptic fires once
+                }
                 else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Clean and minimal (owner, 2026-12-04): a small chip, the clock on the plain screen, Start.
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -73,7 +76,6 @@ fun FocusScreen(
                         // Pomodoro: tap the clock for presets and custom timing.
                         val tap = if (s.mode == FocusMode.Pomodoro) Modifier.clickable(role = Role.Button, onClickLabel = "Change timer") { sheet = "custom" } else Modifier
                         FocusClock(ClockView.of(prefs.view), faceOf(s, now), 280.dp, Modifier.tourTarget("focus.clock", 140.dp).then(tap))
-                        if (s.mode == FocusMode.Pomodoro) SessionDots(0, s.sessions, 0)
                     }
                     when (s.mode) {
                         FocusMode.Pomodoro -> {}

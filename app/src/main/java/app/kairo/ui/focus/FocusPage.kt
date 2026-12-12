@@ -9,6 +9,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,12 +69,7 @@ fun FocusPage(app: KairoApplication, onBack: () -> Unit) {
     val focus = app.focus
     val s by focus.state.collectAsStateWithLifecycle()
     val prefs by focus.settings.collectAsStateWithLifecycle()
-    val items = rememberFocusItems(app)
-    val now = rememberFocusNow(s, focus)
-    val item = items.of(s)
     val c = MaterialTheme.colorScheme
-    var asking by rememberSaveable { mutableStateOf(false) }
-    var wasRunning by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(s.active) { if (!s.active) onBack() } // stopped (here, the widget or the notification)
     // Settings "Keep the screen on": only while this page shows a running clock.
     val view = LocalView.current
@@ -95,31 +91,50 @@ fun FocusPage(app: KairoApplication, onBack: () -> Unit) {
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ItemTile(item, 32.dp)
-                Text(item.title, style = MaterialTheme.typography.titleMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-            AnimatedContent(s.done, transitionSpec = { (scaleIn(spring, 0.9f) + fadeIn()) togetherWith fadeOut() }, label = "done") { done ->
-                if (done == null) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    FocusClock(ClockView.of(prefs.view), faceOf(s, now), 300.dp)
-                    if (s.pomodoro) SessionDots(s.session, s.sessions, if (s.phase == Phase.Break) s.session else s.session - 1)
-                    Controls(
-                        running = s.running, waiting = s.waiting,
-                        onStop = {
-                            // In a break, Stop skips it; in focus it asks (canvas zAskStop) and pauses meanwhile.
-                            if (s.phase == Phase.Break) focus.nextFocus()
-                            else if (s.waiting) focus.stopByUser()
-                            else { wasRunning = s.running; focus.pause(); asking = true }
-                        },
-                        onToggle = focus::toggle, onPlus5 = focus::addFive,
-                    )
-                } else FocusDone(app, s, item, done)
-            }
-        }
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) { RunningSession(app, rememberFocusNow(s, focus), 300.dp) }
     }
+    }
+}
+
+/**
+ * The running session itself: the item, the live clock, session dots and Stop · Pause · +5, or what's
+ * next when a phase runs out. Shared by the full page and the Focus tab (owner, 2026-12-12: the tab
+ * shows the whole session, not a one-line bar). [onClockTap] opens the full page from the tab.
+ */
+@Composable
+internal fun RunningSession(app: KairoApplication, now: Long, clockSize: androidx.compose.ui.unit.Dp, onClockTap: (() -> Unit)? = null) {
+    val focus = app.focus
+    val s by focus.state.collectAsStateWithLifecycle()
+    val prefs by focus.settings.collectAsStateWithLifecycle()
+    val items = rememberFocusItems(app)
+    val item = items.of(s)
+    val c = MaterialTheme.colorScheme
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var wasRunning by rememberSaveable { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ItemTile(item, 32.dp)
+            Text(item.title, style = MaterialTheme.typography.titleMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        AnimatedContent(s.done, transitionSpec = { (scaleIn(spring, 0.9f) + fadeIn()) togetherWith fadeOut() }, label = "done") { done ->
+            if (done == null) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                val tap = onClockTap?.let { Modifier.clickable(onClickLabel = "Full screen", onClick = it) } ?: Modifier
+                FocusClock(ClockView.of(prefs.view), faceOf(s, now), clockSize, tap)
+                // The session count lives in the clock ("Focus · 1 of 4"), not in dots too (owner, 2026-12-12).
+                Controls(
+                    running = s.running, waiting = s.waiting,
+                    onStop = {
+                        // In a break, Stop skips it; in focus it asks (canvas zAskStop) and pauses meanwhile.
+                        if (s.phase == Phase.Break) focus.nextFocus()
+                        else if (s.waiting) focus.stopByUser()
+                        else { wasRunning = s.running; focus.pause(); asking = true }
+                    },
+                    onToggle = focus::toggle, onPlus5 = focus::addFive,
+                )
+            } else FocusDone(app, s, item, done)
+        }
     }
     if (asking) StopSheet(
         summary = "${minText((s.focusedMs() / 60_000).toInt())} of ${minText((s.lengthMs / 60_000).toInt())} on ${item.title}",
@@ -164,7 +179,14 @@ private fun Controls(running: Boolean, waiting: Boolean, onStop: () -> Unit, onT
             }
         }
         FilledTonalIconButton(onClick = onPlus5, enabled = !waiting, shapes = sideShapes, modifier = Modifier.size(side)) {
-            Text("+5", style = MaterialTheme.typography.titleLarge)
+            // A glyph "+" sits low beside the digit; an icon plus a trimmed "5" centres optically.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp))
+                Text("5", style = MaterialTheme.typography.titleLarge.copy(
+                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                        androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
+                ))
+            }
         }
     }
 }

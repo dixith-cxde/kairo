@@ -34,6 +34,7 @@ import app.kairo.ui.common.DateSheet
 import app.kairo.ui.common.ListPickerSheet
 import app.kairo.ui.common.LocalAppSnackbar
 import app.kairo.ui.common.LocalKairoApp
+import app.kairo.ui.common.LocalOpenFocus
 import app.kairo.ui.common.deleteTaskWithUndo
 import kotlinx.coroutines.launch
 
@@ -54,10 +55,12 @@ fun TaskRowMenu(task: Task, onOpen: (Task) -> Unit, onToggle: (Task) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var reschedule by remember { mutableStateOf(false) }
     var move by remember { mutableStateOf(false) }
+    val focusOn = rememberFocusOn()
     fun pick(f: () -> Unit) = { open = false; f() }
     val groups = listOf(
         listOf(MenuEntry(R.drawable.ic_open_in_full, "Open", act = pick { onOpen(task) }),
-            MenuEntry(if (task.done) R.drawable.ic_radio_button_unchecked else R.drawable.ic_check_circle, if (task.done) "Mark not done" else "Mark done", act = pick { onToggle(task) })),
+            MenuEntry(if (task.done) R.drawable.ic_radio_button_unchecked else R.drawable.ic_check_circle, if (task.done) "Mark not done" else "Mark done", act = pick { onToggle(task) }))
+            + (if (task.done) emptyList() else listOf(MenuEntry(R.drawable.ic_timer, "Focus on this", act = pick { focusOn(task) }))),
         listOf(MenuEntry(R.drawable.ic_event, "Reschedule", act = pick { reschedule = true }),
             MenuEntry(R.drawable.ic_drive_file_move, "Move to list", act = pick { move = true })),
         listOf(MenuEntry(R.drawable.ic_content_copy, "Duplicate", act = pick { scope.launch { app.repository.duplicate(task) } }),
@@ -90,5 +93,24 @@ fun TaskRowMenu(task: Task, onOpen: (Task) -> Unit, onToggle: (Task) -> Unit) {
     if (move) ListPickerSheet(lists, title = "Move to…", selectedId = task.listId, onDismiss = { move = false }) { l ->
         scope.launch { app.repository.move(listOf(task.id), l.id.takeIf { it > 0 }) }
         move = false
+    }
+}
+
+/**
+ * "Focus on this" (owner, 2026-12-12): picks the task in Focus and opens the tab, ready to Start.
+ * A session already running is left alone (switching its task mid-way would mislabel the time).
+ */
+@Composable
+internal fun rememberFocusOn(): (Task) -> Unit {
+    val app = LocalKairoApp.current
+    val openFocus = LocalOpenFocus.current
+    val snackbar = LocalAppSnackbar.current
+    return remember(app, openFocus, snackbar) {
+        { t: Task ->
+            // App scope on the main thread: the row that asked leaves the screen as the tab switches.
+            if (app.focus.state.value.active) app.appScope.launch(kotlinx.coroutines.Dispatchers.Main) { snackbar.showSnackbar("A focus session is already running") }
+            else app.focus.setTask(t.id)
+            openFocus()
+        }
     }
 }

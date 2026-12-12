@@ -135,6 +135,21 @@ fun CalendarScreen(
     val allDay = dE.filter { span(it, day) == null }.map { e -> Block("e${e.eventId}${e.start}", e.title, "All day", 0, 0, c.tertiaryContainer, c.onTertiaryContainer, null, e, false) } +
         dT.filter { it.time == null }.map { t -> val (bg, fg) = taskColors(t); Block("t${t.id}", t.title, "", 0, 0, bg, fg, t, null, t.done) }
     val openBlock: (Block) -> Unit = { b -> b.task?.let(onOpenTask) ?: b.event?.let(onOpenEvent) }
+    // Drag on the hours (owner, 2026-12-12): a task gets the new time; an event is moved in the phone's
+    // calendar when it's a one-day, non-repeating event in a calendar we can write (else a note says why).
+    val snackbar = app.kairo.ui.common.LocalAppSnackbar.current
+    var createAt by remember { mutableStateOf<java.time.LocalDateTime?>(null) }
+    fun moveBlock(b: Block, start: Int, end: Int) {
+        fun at(m: Int) = if (m >= 1440) day.plusDays(1).atStartOfDay() else day.atTime(m / 60, m % 60)
+        b.task?.let { t -> if (start < 1440) scope.launch { repo.update(t.copy(time = LocalTime.of(start / 60, start % 60))) } }
+        b.event?.let { e ->
+            val oneDay = e.start.toLocalDate() == day && (e.end.toLocalDate() == day || e.end == day.plusDays(1).atStartOfDay())
+            scope.launch {
+                val why = if (!oneDay) "Events over more than a day can't be moved here" else calendar.moveEvent(e.eventId, at(start), at(end))
+                if (why != null) snackbar.showSnackbar(why) else tick++
+            }
+        }
+    }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val toggle: (Task) -> Unit = { t ->
         haptic.performHapticFeedback(if (!t.done) androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn else androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOff)
@@ -201,13 +216,14 @@ fun CalendarScreen(
                         swipe.padding(top = if (allDay.isEmpty()) 16.dp else 0.dp).height(cardH).clip(RoundedCornerShape(28.dp))
                             .nestedScroll(collapse).verticalScroll(hours),
                     ) {
-                        Column { DayTimeline(timed, day == today, openBlock); Spacer(Modifier.height(168.dp)) }
+                        Column { DayTimeline(timed, day == today, openBlock, onMove = ::moveBlock, onCreate = { m -> createAt = day.atTime(m / 60, m % 60) }); Spacer(Modifier.height(168.dp)) }
                     }
                 }
             }
         }
         }
     }
+    createAt?.let { NewEventSheet(calendar, day, onDismiss = { createAt = null }, initialStart = it) }
 }
 
 /**
@@ -227,4 +243,3 @@ private fun fmtRange(a: Int, b: Int): String {
     fun t(m: Int) = if (m >= 1440) "12:00 AM" else LocalTime.of(m / 60, m % 60).format(Clock)
     return t(a) + " – " + t(b)
 }
-
