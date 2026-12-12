@@ -148,11 +148,12 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
     }
 
     // The floating nav hides while content scrolls down and returns on scroll up (canvas AppBars board).
+    // Only real scrolling counts: a drag on a page that can't scroll moves nothing, so the nav stays.
     var navVisible by remember { mutableStateOf(true) }
     val hideOnScroll = remember {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -4f) navVisible = false else if (available.y > 4f) navVisible = true
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y < -4f) navVisible = false else if (consumed.y > 4f || available.y > 4f) navVisible = true
                 return Offset.Zero
             }
         }

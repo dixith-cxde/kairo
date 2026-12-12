@@ -83,8 +83,7 @@ import java.util.Locale
 data class DateChoice(val date: LocalDate?, val time: LocalTime?, val reminder: Boolean)
 
 /**
- * Date & reminder drawer (canvas DatePicker board): Date / Duration group, four big quick picks
- * (the picked one turns solid primary and its corners tighten full → 16), month grid in a
+ * Date & reminder drawer (canvas DatePicker board): the month grid in a
  * 28-corner container with tertiary dots on days that have tasks, Time / Reminder rows, Clear + Done.
  */
 @Composable
@@ -92,7 +91,7 @@ fun DateSheet(
     initial: DateChoice,
     taskDays: Set<LocalDate> = emptySet(),
     title: String = "Date and reminder",
-    /** Planning a task: Duration picks, Reminder, Clear. Off for a record (a payment, a bill's due
+    /** Planning a task: Reminder, Clear. Off for a record (a payment, a bill's due
      *  date): just the day, it can't be cleared, and nothing reminds you (owner, 2026-12-04). */
     planning: Boolean = true,
     /** Shows the Time row; its time is what Done returns (no second time picker after this). */
@@ -112,7 +111,6 @@ fun DateSheet(
     var time by rememberSaveable { mutableStateOf(initial.time?.toString()) }
     var reminder by rememberSaveable { mutableStateOf(initial.reminder) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(initial.date ?: today).toString()) }
-    var durationMode by rememberSaveable { mutableStateOf(false) }
     var editingTime by rememberSaveable { mutableStateOf(false) }
     val picked = date?.let(LocalDate::parse)
     val pickedTime = time?.let(LocalTime::parse)
@@ -126,41 +124,6 @@ fun DateSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 4.dp))
-            // Date / Duration: M3 Expressive connected button group.
-            if (planning) ExpressiveGroup(
-                listOf(false, true), { it == durationMode }, { durationMode = it },
-                height = 40.dp,
-                colors = ToggleButtonDefaults.colors(),
-                contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
-            ) { mode, _ ->
-                Icon(painterResource(if (mode) R.drawable.ic_timelapse else R.drawable.ic_event), null, Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                FitText(if (mode) "Duration" else "Date")
-            }
-
-            AnimatedContent(durationMode, label = "mode") { dur ->
-                // Date mode: just the calendar below (Today / Tomorrow / Next Mon removed, owner
-                // 2026-11-30; "No date" moved into the calendar's header).
-                if (!dur) Spacer(Modifier.height(0.dp)) else {
-                    // Duration: "from now" picks that set both date and time.
-                    val now = LocalDateTime.now().withSecond(0).withNano(0)
-                    val opts = listOf(
-                        "In 1 hour" to now.plusHours(1),
-                        "In 3 hours" to now.plusHours(3),
-                        "Tonight" to today.atTime(20, 0),
-                        "Weekend" to today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).atTime(10, 0),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        opts.forEach { (label, at) ->
-                            val on = picked == at.toLocalDate() && pickedTime == at.toLocalTime()
-                            QuickPick(R.drawable.ic_timelapse, label, on, Modifier.weight(1f)) {
-                                date = at.toLocalDate().toString(); time = at.toLocalTime().toString()
-                            }
-                        }
-                    }
-                }
-            }
-
             // Month grid.
             val ym = YearMonth.parse(month)
             Column(Modifier.clip(RoundedCornerShape(28.dp)).background(k.item).padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {

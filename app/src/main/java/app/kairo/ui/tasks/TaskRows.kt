@@ -81,7 +81,7 @@ internal fun SectionTitle(title: String, count: Int, error: Boolean, modifier: M
 
 internal fun LazyListScope.rows(
     s: Section, lists: Map<Long, TaskList>, today: LocalDate, selection: Selection,
-    toggle: (Task) -> Unit, onOpen: (Task) -> Unit, sectionIndex: Int,
+    toggle: (Task) -> Unit, onOpen: (Task) -> Unit, sectionIndex: Int, swipe: Boolean = true,
 ) {
     itemsIndexed(s.tasks, key = { _, t -> "${s.key}-${t.id}" }) { i, t ->
         val motion = MaterialTheme.motionScheme
@@ -90,7 +90,7 @@ internal fun LazyListScope.rows(
                 fadeInSpec = motion.defaultEffectsSpec(), placementSpec = motion.defaultSpatialSpec(), fadeOutSpec = motion.fastEffectsSpec(),
             ),
         ) {
-            TaskRowV2(t, lists[t.listId], i, s.tasks.size, today, selection, toggle, onOpen, noDay = s.key.startsWith("u") && s.key != "u")
+            TaskRowV2(t, lists[t.listId], i, s.tasks.size, today, selection, toggle, onOpen, noDay = s.key.startsWith("u") && s.key != "u", swipe = swipe)
             if (i < s.tasks.lastIndex) Spacer(Modifier.height(3.dp))
         }
     }
@@ -100,7 +100,7 @@ internal fun LazyListScope.rows(
 @Composable
 fun TaskRowV2(
     task: Task, list: TaskList?, index: Int, count: Int, today: LocalDate, selection: Selection,
-    toggle: (Task) -> Unit, onOpen: (Task) -> Unit, noDay: Boolean = false,
+    toggle: (Task) -> Unit, onOpen: (Task) -> Unit, noDay: Boolean = false, swipe: Boolean = true,
 ) {
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
@@ -111,7 +111,7 @@ fun TaskRowV2(
         topStart = if (index == 0) big else small, topEnd = if (index == 0) big else small,
         bottomStart = if (index == count - 1) big else small, bottomEnd = if (index == count - 1) big else small,
     )
-    TaskSwipe(task, enabled = !selection.active, onComplete = toggle) {
+    TaskSwipe(task, enabled = swipe && !selection.active, onComplete = toggle) {
         SegmentedListItem(
             selected = selected,
             onClick = { if (selection.active) selection.toggle(task.id) else onOpen(task) },

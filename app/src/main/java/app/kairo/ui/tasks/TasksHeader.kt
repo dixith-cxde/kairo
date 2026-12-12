@@ -65,15 +65,19 @@ import app.kairo.ui.common.fullBleed
 import app.kairo.ui.common.slowSpin
 import app.kairo.ui.shapes.polygon
 import app.kairo.ui.theme.KairoTheme
-/** Canvas .cg: the shared Expressive connected group, chip grey; the picked one is solid primary. */
+/**
+ * All · Overdue · Upcoming · Done across the full width, under the week (owner, 2026-12-12: no
+ * Today chip; the week picks the day). Nothing is picked while the day view shows; tapping the
+ * picked chip again goes back to the day.
+ */
 @Composable
 internal fun ViewGroup(view: TaskView, modifier: Modifier = Modifier, onPick: (TaskView) -> Unit) {
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
     ExpressiveGroup(
-        TaskView.entries, { it == view }, onPick, modifier,
+        TaskView.entries.filter { it != TaskView.Today }, { it == view }, { onPick(if (it == view) TaskView.Today else it) }, modifier,
         height = 40.dp,
-        weight = { it.name.length + 2f },
+        weight = { it.name.length + 3f },
         colors = ToggleButtonDefaults.colors(
             containerColor = k.chip, contentColor = c.onSurfaceVariant,
             checkedContainerColor = c.primary, checkedContentColor = c.onPrimary,

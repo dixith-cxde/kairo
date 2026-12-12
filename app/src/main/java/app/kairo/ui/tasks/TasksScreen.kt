@@ -147,6 +147,9 @@ fun TasksScreen(
     Box(Modifier.fillMaxSize().background(k.bg)) {
         Column(Modifier.fillMaxSize()) {
             TabSearchBar("Search in tasks", onSearch = onSearch, onVoice = onVoice, onMenu = onLists, onAccount = onAccount)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Height the timeline can spread into: the page less the header, list filter and nav.
+            val room = maxHeight - 12.dp - 160.dp - 120.dp
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 168.dp),
                 modifier = Modifier.fillMaxSize(),
@@ -160,12 +163,13 @@ fun TasksScreen(
                 if (timeline) {
                     item(key = "lists") { ListRow(lists, pickedList) { pickedList = it; selection.clear() } }
                     item(key = "tl-gap") { Spacer(Modifier.height(16.dp)) }
-                    timeline(today, now, tasks, listMap, selection, toggle, onOpen)
+                    timeline(today, now, tasks, listMap, selection, room, toggle, onOpen)
                     return@LazyColumn
                 }
-                // The week replaces the blue hero card (owner, 2026-12-11); picking a day shows it in Today.
+                // The week replaces the blue hero card (owner, 2026-12-11); picking a day shows that day.
+                // While a chip view shows, no day is picked in the week.
                 item(key = "week") {
-                    TaskWeek(if (view == TaskView.Today) day else today, today, { it in openDays }) { d ->
+                    TaskWeek(if (view == TaskView.Today) day else null, today, { it in openDays }) { d ->
                         dayEpoch = d.toEpochDay(); view = TaskView.Today; selection.clear()
                     }
                 }
@@ -192,6 +196,7 @@ fun TasksScreen(
                     rows(s, listMap, today, selection, toggle, onOpen, si)
                 }
                 if (sections.isEmpty()) item(key = "empty") { Empty(view, hadToday, day == today) }
+            }
             }
         }
         SelectionTopBar(selection, sections.flatMap { s -> s.tasks.map { it.id } }, Modifier.align(Alignment.TopCenter).statusBarsPadding())

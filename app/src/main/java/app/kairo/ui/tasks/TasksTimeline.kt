@@ -45,7 +45,6 @@ import app.kairo.data.model.Task
 import app.kairo.data.model.TaskList
 import app.kairo.ui.common.EmptyState
 import app.kairo.ui.common.Selection
-import app.kairo.ui.common.TaskSwipe
 import app.kairo.ui.shapes.polygon
 import app.kairo.ui.theme.KairoTheme
 import kotlinx.coroutines.delay
@@ -76,7 +75,7 @@ internal fun rememberNow(): LocalTime = produceState(LocalTime.now()) {
  */
 internal fun LazyListScope.timeline(
     today: LocalDate, now: LocalTime, tasks: List<Task>, lists: Map<Long, TaskList>, selection: Selection,
-    toggle: (Task) -> Unit, onOpen: (Task) -> Unit,
+    room: Dp, toggle: (Task) -> Unit, onOpen: (Task) -> Unit,
 ) {
     val day = tasks.filter { it.due == today }
     val timed = day.filter { it.time != null }.sortedBy { it.time }
@@ -98,17 +97,24 @@ internal fun LazyListScope.timeline(
         }
         if (timed.isNotEmpty() && now > timed.last().time) add(Step.Now)
     }
+    // A short day fills the screen (owner, 2026-12-12): the room left over after every row's own height
+    // is shared between the task rows, up to 64dp each. A long day keeps rows at their own height and scrolls.
+    val natural = steps.sumOf { s -> when (s) { is Step.Item -> 78; is Step.Gap -> 36; Step.Now -> 28 }.toInt() }.dp +
+        (if (anytime.isNotEmpty()) 52.dp + 75.dp * anytime.size else 0.dp)
+    // Each "free" row takes a full share (its label stays centred in the open time), each task a third.
+    val shares = timed.size / 3f + steps.count { it is Step.Gap }
+    val space = if (timed.isEmpty()) 0.dp else ((room - natural) / shares).coerceIn(0.dp, 96.dp)
     steps.forEachIndexed { i, s ->
         val first = i == 0; val last = i == steps.lastIndex
         when (s) {
-            is Step.Item -> item(key = "tl-${s.task.id}") { TimelineTask(s.task, lists[s.task.listId], now, first, last, toggle, onOpen) }
-            is Step.Gap -> item(key = "tl-gap-$i") { GapRow(s.minutes, first, last) }
+            is Step.Item -> item(key = "tl-${s.task.id}") { TimelineTask(s.task, lists[s.task.listId], now, first, last, space, toggle, onOpen) }
+            is Step.Gap -> item(key = "tl-gap-$i") { GapRow(s.minutes, first, last, space) }
             Step.Now -> item(key = "tl-now") { NowRow(now, first, last) }
         }
     }
     if (anytime.isNotEmpty()) {
         item(key = "tl-any") { SectionTitle("Anytime", anytime.size, false) {} }
-        rows(Section("a", "Anytime", anytime), lists, today, selection, toggle, onOpen, 0)
+        rows(Section("a", "Anytime", anytime), lists, today, selection, toggle, onOpen, 0, swipe = false)
     }
 }
 
@@ -126,7 +132,7 @@ private fun Rail(first: Boolean, last: Boolean, nodeY: Dp, modifier: Modifier = 
 }
 
 @Composable
-private fun TimelineTask(task: Task, list: TaskList?, now: LocalTime, first: Boolean, last: Boolean, toggle: (Task) -> Unit, onOpen: (Task) -> Unit) {
+private fun TimelineTask(task: Task, list: TaskList?, now: LocalTime, first: Boolean, last: Boolean, space: Dp, toggle: (Task) -> Unit, onOpen: (Task) -> Unit) {
     val c = MaterialTheme.colorScheme
     val k = KairoTheme.colors
     val time = task.time!!
@@ -150,17 +156,17 @@ private fun TimelineTask(task: Task, list: TaskList?, now: LocalTime, first: Boo
                 } else Box(Modifier.size(22.dp).background(k.bg, shape).border(2.dp, accent, shape))
             }
         }
-        Box(Modifier.weight(1f).padding(bottom = 8.dp)) {
-            TaskSwipe(task, enabled = true, onComplete = toggle) {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(k.item).clickable { onOpen(task) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(task.title, style = MaterialTheme.typography.bodyLarge, color = if (task.done) c.onSurfaceVariant else c.onSurface,
-                        textDecoration = if (task.done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Meta(task.copy(time = null), list, task.due ?: LocalDate.now(), noDay = true)
-                }
+        // No swipe on the timeline (owner, 2026-12-12): tap opens, the node completes. [space] spreads
+        // a short day down the screen.
+        Box(Modifier.weight(1f).padding(bottom = 8.dp + space / 3)) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(k.item).clickable { onOpen(task) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(task.title, style = MaterialTheme.typography.bodyLarge, color = if (task.done) c.onSurfaceVariant else c.onSurface,
+                    textDecoration = if (task.done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Meta(task.copy(time = null), list, task.due ?: LocalDate.now(), noDay = true)
             }
         }
     }
@@ -182,8 +188,8 @@ private fun NowRow(now: LocalTime, first: Boolean, last: Boolean) {
 
 /** An hour or more with nothing on: "2 h 30 min free". */
 @Composable
-private fun GapRow(minutes: Int, first: Boolean, last: Boolean) {
-    Rail(first, last, nodeY = 0.dp, Modifier.height(36.dp)) {
+private fun GapRow(minutes: Int, first: Boolean, last: Boolean, space: Dp) {
+    Rail(first, last, nodeY = 0.dp, Modifier.height(36.dp + space)) {
         Spacer(Modifier.width(TimeW + RailW + 16.dp))
         Text(minText(minutes) + " free", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterVertically).padding(bottom = 8.dp))

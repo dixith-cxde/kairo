@@ -86,27 +86,7 @@ import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
-// Quick pick and month grid for the date drawer (split out to keep files under 300 lines).
-
-/** Big quick pick: full pill at rest; picked = solid primary with corners tightening to 16dp. */
-@Composable
-internal fun QuickPick(icon: Int, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
-    val corner by animateDpAsState(if (on) 16.dp else 36.dp, motion.fastSpatialSpec(), label = "qpCorner")
-    val bg by animateColorAsState(if (on) c.primary else KairoTheme.colors.item, motion.defaultEffectsSpec(), label = "qpBg")
-    val fg by animateColorAsState(if (on) c.onPrimary else c.onSurface, motion.defaultEffectsSpec(), label = "qpFg")
-    Column(
-        modifier.height(72.dp).clip(RoundedCornerShape(corner)).background(bg)
-            .clickable(role = Role.RadioButton, onClick = onClick).semantics { selected = on },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(painterResource(icon), null, tint = fg, modifier = Modifier.size(22.dp))
-        Text(label, style = if (on) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium,
-            color = fg, maxLines = 1, textAlign = TextAlign.Center)
-    }
-}
+// The month grid for the date drawer (split out to keep files under 300 lines).
 
 @Composable
 internal fun DayGrid(ym: YearMonth, picked: LocalDate?, today: LocalDate, taskDays: Set<LocalDate>, onPick: (LocalDate) -> Unit) {
