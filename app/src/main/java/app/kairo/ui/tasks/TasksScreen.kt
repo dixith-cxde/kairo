@@ -78,9 +78,9 @@ fun TasksScreen(
     val all by app.repository.tasks.collectAsStateWithLifecycle(initialValue = null)
     val lists by app.repository.lists.collectAsStateWithLifecycle(initialValue = emptyList())
     var view by rememberSaveable { mutableStateOf(TaskView.Today) }
-    // List or Timeline, remembered across launches (like Calendar's view).
+    // List or Timeline, remembered across launches (like Calendar's view); Timeline unless you picked List (owner, 2026-12-12).
     val prefs = androidx.compose.ui.platform.LocalContext.current.let { remember { it.getSharedPreferences("tasks", android.content.Context.MODE_PRIVATE) } }
-    var mode by rememberSaveable { mutableStateOf(TasksMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: TasksMode.List) }
+    var mode by rememberSaveable { mutableStateOf(TasksMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: TasksMode.Timeline) }
     // The week strip's day; null = today, so an app left open past midnight moves on with the date.
     var dayEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     val now = rememberNow()
@@ -170,7 +170,7 @@ fun TasksScreen(
                 val timeline = mode == TasksMode.Timeline
                 item(key = "head") {
                     TasksHead(if (timeline || view != TaskView.Today) today else day, today, mode) { m ->
-                        mode = m; selection.clear(); prefs.edit().putString("mode", m.name).apply()
+                        mode = m; selection.clear(); prefs.edit().putString("mode", m.name).commit() // written now, so closing the app right after can't lose it
                     }
                 }
                 if (timeline) {

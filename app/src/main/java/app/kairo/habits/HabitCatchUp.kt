@@ -33,8 +33,7 @@ object HabitCatchUp {
 
     /** The habits the 8 PM note would list on [day]. */
     fun open(habits: List<Habit>, day: LocalDate): List<Habit> = habits.filter { h ->
-        !h.archived && h.scheduled(day) && !h.settled(day) &&
-            (h.perWeek == null || h.weekDone(day, day) < h.perWeek!!) &&
+        !h.archived && h.wantsReminder(day) &&
             HabitReminders.times(h).none { it >= AT } // its own reminder at or after 8 PM covers it
     }
 

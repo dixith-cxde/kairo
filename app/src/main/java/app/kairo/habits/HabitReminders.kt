@@ -42,7 +42,8 @@ import java.time.ZoneId
  * One alarm per habit with a reminder time (request code 8,000,000 + id), always set for the next
  * reminder that hasn't passed. A habit can remind once a day, or from its time every N minutes
  * until its end time (v14). When it fires it notifies and sets the next one. A habit already
- * checked today skips the rest of today.
+ * checked (or swiped "not done") today skips the rest of today, and a "times a week" habit whose
+ * goal is met skips the rest of that week ([Habit.wantsReminder]).
  */
 class HabitReminders(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -93,8 +94,8 @@ class HabitReminders(private val context: Context) {
         fun nextReminder(h: Habit, now: LocalDateTime): LocalDateTime? {
             val slots = times(h).ifEmpty { return null }
             val today = now.toLocalDate()
-            if (h.scheduled(today) && !h.settled(today)) slots.map { LocalDateTime.of(today, it) }.firstOrNull { it.isAfter(now) }?.let { return it }
-            val day = (1L..366L).map { today.plusDays(it) }.firstOrNull { h.scheduled(it) } ?: return null
+            if (h.wantsReminder(today)) slots.map { LocalDateTime.of(today, it) }.firstOrNull { it.isAfter(now) }?.let { return it }
+            val day = (1L..366L).map { today.plusDays(it) }.firstOrNull { h.wantsReminder(it) } ?: return null
             return LocalDateTime.of(day, slots.first())
         }
 
@@ -120,7 +121,7 @@ class HabitReminderReceiver : BroadcastReceiver() {
             try {
                 val h = app.habits.habits.first().firstOrNull { it.id == id } ?: return@launch
                 val today = LocalDate.now()
-                if (h.reminderTime != null && h.scheduled(today) && !h.settled(today)) notify(context, h, app.settings.settings.first().appLock)
+                if (h.reminderTime != null && h.wantsReminder(today)) notify(context, h, app.settings.settings.first().appLock)
                 HabitReminders(context).schedule(h) // the next one: later today, or tomorrow
             } finally { pending.finish() }
         }

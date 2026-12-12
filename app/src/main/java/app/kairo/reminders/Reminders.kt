@@ -53,14 +53,24 @@ class ReminderScheduler(private val context: Context) {
         val seen = HashSet<Long>(tasks.size)
         for (t in tasks) {
             seen += t.id
-            if (t.done) NotificationManagerCompat.from(context).cancel(t.id.toInt()) // done in the app: clear its ping
             val at = triggerAt(t)
             if (synced.containsKey(t.id) && synced[t.id] == at) continue
             if (at != null) schedule(t.id, at) else if (synced[t.id] != null || !synced.containsKey(t.id)) cancel(t.id)
             synced[t.id] = at
         }
         val gone = synced.keys.filter { it !in seen }
-        gone.forEach { id -> if (synced[id] != null) cancel(id); synced.remove(id); NotificationManagerCompat.from(context).cancel(id.toInt()) }
+        gone.forEach { id -> if (synced[id] != null) cancel(id); synced.remove(id) }
+        clearStale(tasks)
+    }
+
+    /**
+     * A reminder still showing for a task that's done, deleted or archived goes away. Read from what's
+     * on screen (not from memory), so this also covers changes made while the app wasn't running.
+     */
+    private fun clearStale(tasks: List<Task>) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val open = tasks.asSequence().filter { !it.done }.map { it.id.toInt() }.toHashSet()
+        nm.activeNotifications.filter { it.notification.channelId == CHANNEL && it.id !in open }.forEach { nm.cancel(it.id) }
     }
 
     fun schedule(taskId: Long, at: LocalDateTime) {

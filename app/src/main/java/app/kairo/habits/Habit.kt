@@ -56,6 +56,15 @@ data class Habit(val e: HabitEntity, val logs: Map<LocalDate, DayLog>) {
     /** Marked done, or swiped to "not done": either way, no more reminders that day. */
     fun settled(d: LocalDate) = done(d) || dropped(d)
 
+    /**
+     * Should [d] still remind? Due that day, not settled, and for a "times a week" habit, the week's
+     * goal not met yet (counting days up to [d]). One rule for per-habit reminders and the 8 PM catch-up.
+     */
+    fun wantsReminder(d: LocalDate): Boolean {
+        val goal = perWeek
+        return scheduled(d) && !settled(d) && (goal == null || weekDone(d, d) < goal)
+    }
+
     /** The day's count or minutes (a plain check counts as the full goal). */
     fun count(d: LocalDate): Double {
         val l = logs[d] ?: return 0.0

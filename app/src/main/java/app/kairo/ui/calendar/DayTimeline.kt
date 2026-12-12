@@ -41,6 +41,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -163,7 +165,17 @@ internal fun DayTimeline(
                             }
                             .clickable { onOpen(b) }
                             .alpha(if (b.done) 0.5f else 1f)
-                            .semantics { contentDescription = "${b.title}, ${b.sub}" + if (b.done) ", done" else "" }
+                            .semantics {
+                                contentDescription = "${b.title}, ${b.sub}" + if (b.done) ", done" else ""
+                                // TalkBack can do what the drag does, 15 minutes at a time.
+                                val len = b.end - b.start
+                                customActions = buildList {
+                                    if (b.start >= 15) add(CustomAccessibilityAction("Move 15 minutes earlier") { move(b, b.start - 15, b.end - 15); true })
+                                    if (b.start + 15 <= maxStart(b)) add(CustomAccessibilityAction("Move 15 minutes later") { move(b, b.start + 15, b.end + 15); true })
+                                    if (b.event != null && b.end + 15 <= 1440) add(CustomAccessibilityAction("Make 15 minutes longer") { move(b, b.start, b.end + 15); true })
+                                    if (b.event != null && len >= 30) add(CustomAccessibilityAction("Make 15 minutes shorter") { move(b, b.start, b.end - 15); true })
+                                }
+                            }
                             .padding(horizontal = 10.dp, vertical = if (short) 0.dp else 6.dp),
                         verticalArrangement = if (short) Arrangement.Center else Arrangement.spacedBy(2.dp),
                     ) {
