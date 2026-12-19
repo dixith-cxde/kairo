@@ -59,4 +59,37 @@ internal fun DataSection() {
         leadingContent = { RoundIcon(R.drawable.ic_drive_file_move) },
         supportingContent = { Text(exporting ?: "Ivy Wallet CSV with all transactions. Opens in Ivy, Kairo or a spreadsheet.") },
     ) { Text("Export as Ivy Wallet CSV") }
+
+    // Debug builds only: test data you can add and take back out (owner, 2026-12-19).
+    val debug = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    if (debug) {
+        Gap()
+        var seeded by remember { mutableStateOf(app.kairo.data.TestData.present(context)) }
+        var busy by remember { mutableStateOf(false) }
+        SegmentedListItem(
+            onClick = {
+                if (busy) return@SegmentedListItem
+                busy = true
+                scope.launch {
+                    if (seeded) app.kairo.data.TestData.remove(kairo) else app.kairo.data.TestData.add(kairo)
+                    seeded = app.kairo.data.TestData.present(context); busy = false
+                }
+            },
+            shapes = ListItemDefaults.segmentedShapes(0, 2),
+            colors = ListItemDefaults.segmentedColors(containerColor = k.item),
+            leadingContent = { RoundIcon(if (seeded) R.drawable.ic_delete else R.drawable.ic_add) },
+            supportingContent = { Text(if (busy) "Working…" else if (seeded) "Takes out only the test tasks, money and habits" else "Tasks, money and habits on top of yours. Debug builds only.") },
+        ) { Text(if (seeded) "Remove test data" else "Add test data") }
+        Gap()
+        var lab by remember { mutableStateOf(false) }
+        if (lab) ThemeLabSheet { lab = false }
+        val pick = app.kairo.ui.theme.ThemeLab.pick
+        SegmentedListItem(
+            onClick = { lab = true },
+            shapes = ListItemDefaults.segmentedShapes(1, 2),
+            colors = ListItemDefaults.segmentedColors(containerColor = k.item),
+            leadingContent = { RoundIcon(R.drawable.ic_wallpaper) },
+            supportingContent = { Text(pick?.let { p -> "${app.kairo.ui.theme.ThemeLab.seeds.firstOrNull { it.second == p.seed }?.first ?: "Custom"} · ${p.style.label}" } ?: "Try seeds and Material scheme styles live") },
+        ) { Text("Theme lab") }
+    }
 }

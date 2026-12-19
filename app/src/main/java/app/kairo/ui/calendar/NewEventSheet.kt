@@ -2,6 +2,7 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.MenuScroll
 import app.kairo.ui.common.rememberKeyboardCloser
 
 import android.Manifest
@@ -172,13 +173,13 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
                         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Calendar", style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.weight(1f))
                             Box(Modifier.size(8.dp).background(cal?.let { Color(it.color) } ?: c.tertiary, CircleShape))
-                            FilledTonalButton(onClick = { calMenu = true }, enabled = cals.size > 1, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(start = 8.dp)) {
+                            FilledTonalButton(onClick = { closeKeyboard(); calMenu = true }, enabled = cals.size > 1, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(start = 8.dp)) {
                                 Text(cal?.name ?: "No calendar", maxLines = 1)
                                 if (cals.size > 1) Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(18.dp))
                             }
                         }
                         DropdownMenuPopup(expanded = calMenu, onDismissRequest = { calMenu = false }) {
-                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                            MenuScroll { DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                                 cals.forEach { pc ->
                                     SelectableDropdownMenuItem(
                                         selected = pc.id == cal?.id, onClick = { calId = pc.id; calMenu = false },
@@ -186,7 +187,7 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
                                         leadingIcon = { Box(Modifier.size(14.dp).background(Color(pc.color), CircleShape)) },
                                     )
                                 }
-                            }
+                            } }
                         }
                     }
                 }

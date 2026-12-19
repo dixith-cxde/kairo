@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentHeight
 import app.kairo.R
 import app.kairo.ui.theme.KairoTheme
 import java.time.DayOfWeek
@@ -182,24 +189,34 @@ internal fun WeekStrip(monday: LocalDate, today: LocalDate, picked: LocalDate, l
     }
 }
 
-/** Canvas .csumc: the picked day in counts only (the date is already on screen). */
+/**
+ * The picked day in counts, no card (owner, 2026-12-19).
+ * One centred line: the day, events, tasks and done. It's one text, so it shrinks to fit rather than
+ * spill; counts over 99 read "99+" (see [capCount]), so it can't grow without limit.
+ */
 @Composable
-internal fun SummaryCard(label: String, big: String, chips: List<Pair<Int, String>>) {
+internal fun SummaryCard(label: String, counts: List<Pair<Int, String>>) {
     val c = MaterialTheme.colorScheme
-    val k = KairoTheme.colors
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).tourTarget("cal.summary", 28.dp).clip(RoundedCornerShape(28.dp)).background(k.item).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-        if (big.isNotEmpty()) Text(big, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = c.onSurface)
-        if (chips.isNotEmpty()) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            chips.forEach { (icon, t) ->
-                Row(Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).background(k.chip).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(icon), null, Modifier.size(16.dp), tint = c.onSurfaceVariant)
-                    Text(t, style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontFeatureSettings = "tnum"), color = c.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
-                }
-            }
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).tourTarget("cal.summary", 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val text = androidx.compose.ui.text.buildAnnotatedString {
+            withStyle(androidx.compose.ui.text.SpanStyle(color = c.onSurface, fontWeight = FontWeight.SemiBold)) { append(label) }
+            counts.forEachIndexed { i, (_, t) -> append("    "); appendInlineContent("i$i", "•"); append("  $t") }
         }
+        val icons = counts.mapIndexed { i, (icon, _) ->
+            "i$i" to androidx.compose.foundation.text.InlineTextContent(
+                androidx.compose.ui.text.Placeholder(1.15.em, 1.15.em, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter),
+            ) { Icon(painterResource(icon), null, Modifier.fillMaxSize(), tint = c.onSurfaceVariant) }
+        }.toMap()
+        val style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
+        Text(
+            text, Modifier.fillMaxWidth().height(28.dp).wrapContentHeight(), color = c.onSurfaceVariant, style = style, textAlign = TextAlign.Center,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, inlineContent = icons,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+        )
     }
 }
+
+/** A count for the summary: past 99 it reads "99+", so the line keeps a fixed most-width. */
+internal fun capCount(n: Int) = if (n > 99) "99+" else n.toString()
 
 private val Aria = DateTimeFormatter.ofPattern("EEEE d MMMM")

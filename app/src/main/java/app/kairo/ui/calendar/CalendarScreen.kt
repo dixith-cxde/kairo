@@ -114,15 +114,11 @@ fun CalendarScreen(
     // Summary card (canvas calCard): counts only.
     val dE = ev(day); val dT = tk(day).sortedWith(compareBy(nullsLast()) { it.time })
     val open = dT.count { !it.done }
-    val busy = load(dE, dT, day)
-    val nowMin = LocalTime.now().toSecondOfDay() / 60
-    val next = if (day == today) dE.mapNotNull { e -> span(e, day)?.let { e to it.first } }.filter { it.second > nowMin }.minByOrNull { it.second } else null
     val label = when (day) { today -> "Today"; today.plusDays(1) -> "Tomorrow"; today.minusDays(1) -> "Yesterday"; else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) }
-    val big = if (dE.isNotEmpty()) "${dE.size} event" + (if (dE.size == 1) "" else "s") else if (open > 0) "No events" else "" // a free day shows just the day; the empty state below says it (owner, 2026-11-30)
-    val chips = listOfNotNull(
-        if (dT.isNotEmpty()) R.drawable.ic_task_alt to ("$open task" + (if (open == 1) "" else "s") + (if (dT.size > open) " · ${dT.size - open} done" else "")) else null,
-        if (busy > 0) R.drawable.ic_hourglass_bottom to (hoursMinutes(busy) + " booked") else null,
-        next?.let { (e, m) -> R.drawable.ic_arrow_forward to ("Next " + LocalTime.of(m / 60, m % 60).format(Clock) + " · " + e.title) },
+    // A free day shows just the day; the empty state below says it (owner, 2026-11-30).
+    val counts = listOfNotNull(
+        if (dE.isNotEmpty()) R.drawable.ic_event to ("${capCount(dE.size)} event" + (if (dE.size == 1) "" else "s")) else null,
+        if (dT.isNotEmpty()) R.drawable.ic_task_alt to ("${capCount(open)} task" + (if (open == 1) "" else "s") + (if (dT.size > open) " · ${capCount(dT.size - open)} done" else "")) else null,
     )
 
     // Blocks for the hours: phone events on tertiaryContainer, tasks in their list colour.
@@ -195,7 +191,7 @@ fun CalendarScreen(
                     CalView.Day -> {}
                 }
             }
-            item(key = "sum") { SummaryCard(label, big, chips) }
+            item(key = "sum") { SummaryCard(label, counts) }
             if (view == CalView.Month) {
                 item(key = "gap") { Spacer(Modifier.height(16.dp)) }
                 val n = dE.size + dT.size

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -57,21 +59,27 @@ import java.time.LocalTime
 /** One hour on the timeline (canvas HH = 56). */
 internal val HourHeight = 56.dp
 
-/** Canvas .callday: the day's all-day events and undated-time tasks as chips, beside a today icon. */
+/**
+ * The day's all-day events and untimed tasks as plain names on one line, no chips (owner,
+ * 2026-12-19, like the summary's text). Each has a small dot in its colour; open ones first, done
+ * ones faded. Full titles: swipe the line sideways when it runs past the screen. Tap a name to open it.
+ */
 @Composable
 internal fun AllDayRow(chips: List<Block>, onOpen: (Block) -> Unit) {
     if (chips.isEmpty()) return
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
-        Icon(painterResource(R.drawable.ic_today), "All day", Modifier.padding(top = 6.dp).width(36.dp).size(18.dp), tint = c.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            chips.forEach { b ->
-                Text(
-                    b.title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = b.fg, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(b.bg).clickable { onOpen(b) }.padding(horizontal = 10.dp, vertical = 6.dp)
-                        .alpha(if (b.done) 0.5f else 1f),
-                )
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_today), "All day", Modifier.padding(start = 12.dp, end = 4.dp).size(16.dp), tint = c.onSurfaceVariant)
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            chips.sortedBy { it.done }.forEach { b ->
+                Row(
+                    Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpen(b) }.padding(horizontal = 8.dp, vertical = 8.dp).alpha(if (b.done) 0.5f else 1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).background(b.bg, CircleShape))
+                    Text(b.title, style = MaterialTheme.typography.labelLarge, color = c.onSurface, maxLines = 1, softWrap = false,
+                        textDecoration = if (b.done) TextDecoration.LineThrough else null, modifier = Modifier.padding(start = 6.dp))
+                }
             }
         }
     }

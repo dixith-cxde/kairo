@@ -52,8 +52,25 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-private val TimeW = 60.dp
 private val RailW = 32.dp
+
+/**
+ * The time column is as wide as the widest time shown today (plus its 8dp gap), so the times sit
+ * on the same 16dp margin as the cards' right edge (owner, 2026-12-19: a fixed 60dp left a wide
+ * gap on the left).
+ */
+@Composable
+internal fun rememberTimeWidth(times: List<LocalTime>, now: LocalTime): Dp {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val big = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+    val small = MaterialTheme.typography.labelSmall
+    val nowStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val px = listOf(measurer.measure(now.format(HourMin), nowStyle).size.width) +
+        times.map { measurer.measure(it.format(HourMin), big).size.width } +
+        times.map { measurer.measure(it.format(AmPm), small).size.width }
+    return with(density) { px.max().toDp() } + 8.dp + 1.dp // +1: rounding, so a label never wraps
+}
 
 /** One step on the timeline. */
 private sealed interface Step {
@@ -75,7 +92,7 @@ internal fun rememberNow(): LocalTime = produceState(LocalTime.now()) {
  */
 internal fun LazyListScope.timeline(
     today: LocalDate, now: LocalTime, tasks: List<Task>, lists: Map<Long, TaskList>, selection: Selection,
-    room: Dp, toggle: (Task) -> Unit, onOpen: (Task) -> Unit,
+    room: Dp, timeW: Dp, toggle: (Task) -> Unit, onOpen: (Task) -> Unit,
 ) {
     val day = tasks.filter { it.due == today }
     val timed = day.filter { it.time != null }.sortedBy { it.time }
@@ -107,9 +124,9 @@ internal fun LazyListScope.timeline(
     steps.forEachIndexed { i, s ->
         val first = i == 0; val last = i == steps.lastIndex
         when (s) {
-            is Step.Item -> item(key = "tl-${s.task.id}") { TimelineTask(s.task, lists[s.task.listId], now, first, last, space, toggle, onOpen) }
-            is Step.Gap -> item(key = "tl-gap-$i") { GapRow(s.minutes, first, last, space) }
-            Step.Now -> item(key = "tl-now") { NowRow(now, first, last) }
+            is Step.Item -> item(key = "tl-${s.task.id}") { TimelineTask(s.task, lists[s.task.listId], now, first, last, space, timeW, toggle, onOpen) }
+            is Step.Gap -> item(key = "tl-gap-$i") { GapRow(s.minutes, first, last, space, timeW) }
+            Step.Now -> item(key = "tl-now") { NowRow(now, first, last, timeW) }
         }
     }
     if (anytime.isNotEmpty()) {
@@ -120,11 +137,11 @@ internal fun LazyListScope.timeline(
 
 /** A row with the rail drawn behind it: from the node down, or from the top, or both. */
 @Composable
-private fun Rail(first: Boolean, last: Boolean, nodeY: Dp, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+private fun Rail(first: Boolean, last: Boolean, nodeY: Dp, timeW: Dp, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val line = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier.fillMaxWidth().drawBehind {
-            val x = (TimeW + RailW / 2).toPx(); val y = nodeY.toPx()
+            val x = (timeW + RailW / 2).toPx(); val y = nodeY.toPx()
             drawLine(line, Offset(x, if (first) y else 0f), Offset(x, if (last) y else size.height), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
         },
         content = content,
@@ -132,15 +149,15 @@ private fun Rail(first: Boolean, last: Boolean, nodeY: Dp, modifier: Modifier = 
 }
 
 @Composable
-private fun TimelineTask(task: Task, list: TaskList?, now: LocalTime, first: Boolean, last: Boolean, space: Dp, toggle: (Task) -> Unit, onOpen: (Task) -> Unit) {
+private fun TimelineTask(task: Task, list: TaskList?, now: LocalTime, first: Boolean, last: Boolean, space: Dp, timeW: Dp, toggle: (Task) -> Unit, onOpen: (Task) -> Unit) {
     val c = MaterialTheme.colorScheme
     val k = KairoTheme.colors
     val time = task.time!!
     val late = !task.done && time < now
     val accent = list?.let { k.accent(it.color) } ?: c.onSurfaceVariant
     val shape = list?.shape?.polygon?.toShape() ?: CircleShape
-    Rail(first, last, nodeY = 30.dp) {
-        Column(Modifier.width(TimeW).padding(top = 14.dp, end = 8.dp), horizontalAlignment = Alignment.End) {
+    Rail(first, last, nodeY = 30.dp, timeW) {
+        Column(Modifier.width(timeW).padding(top = 14.dp, end = 8.dp), horizontalAlignment = Alignment.End) {
             Text(time.format(HourMin), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
                 color = when { late -> c.error; task.done -> c.onSurfaceVariant; else -> c.onSurface }, maxLines = 1)
             Text(time.format(AmPm), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
@@ -181,11 +198,11 @@ private fun TimelineTask(task: Task, list: TaskList?, now: LocalTime, first: Boo
 
 /** "Now 3:42 PM" on a primary line across the content. */
 @Composable
-private fun NowRow(now: LocalTime, first: Boolean, last: Boolean) {
+private fun NowRow(now: LocalTime, first: Boolean, last: Boolean, timeW: Dp) {
     val c = MaterialTheme.colorScheme
-    Rail(first, last, nodeY = 14.dp, Modifier.height(28.dp).padding(bottom = 0.dp)) {
+    Rail(first, last, nodeY = 14.dp, timeW, Modifier.height(28.dp).padding(bottom = 0.dp)) {
         Text(now.format(HourMin), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
-            color = c.primary, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(TimeW).padding(end = 8.dp).align(Alignment.CenterVertically))
+            color = c.primary, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(timeW).padding(end = 8.dp).align(Alignment.CenterVertically))
         Box(Modifier.width(RailW).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) {
             Box(Modifier.size(14.dp).background(KairoTheme.colors.bg, CircleShape).padding(2.dp).background(c.primary, CircleShape))
         }
@@ -195,9 +212,9 @@ private fun NowRow(now: LocalTime, first: Boolean, last: Boolean) {
 
 /** An hour or more with nothing on: "2 h 30 min free". */
 @Composable
-private fun GapRow(minutes: Int, first: Boolean, last: Boolean, space: Dp) {
-    Rail(first, last, nodeY = 0.dp, Modifier.height(36.dp + space)) {
-        Spacer(Modifier.width(TimeW + RailW + 16.dp))
+private fun GapRow(minutes: Int, first: Boolean, last: Boolean, space: Dp, timeW: Dp) {
+    Rail(first, last, nodeY = 0.dp, timeW, Modifier.height(36.dp + space)) {
+        Spacer(Modifier.width(timeW + RailW + 16.dp))
         Text(minText(minutes) + " free", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterVertically).padding(bottom = 8.dp))
     }

@@ -33,6 +33,7 @@ class KairoApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        app.kairo.ui.theme.ThemeLab.init(this)
         val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ReminderScheduler.createChannel(this)
         app.kairo.focus.FocusController.createChannels(this)

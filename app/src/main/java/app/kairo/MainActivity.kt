@@ -1,5 +1,7 @@
 package app.kairo
 
+import app.kairo.data.TestData
+import app.kairo.ui.theme.ThemeLab
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,6 +62,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent.getStringExtra(EXTRA_ACTION))
+        if (savedInstanceState == null) testData(intent)
         val cold = savedInstanceState == null
         setContent {
             // The logo draws at once, before settings load, and over whatever comes up under it.
@@ -90,7 +93,7 @@ class MainActivity : FragmentActivity() {
                 ThemeMode.Dark -> true
             }
             val context = LocalContext.current
-            KairoTheme(darkTheme = dark, colorScheme = remember(s, dark) { kairoScheme(context, s, dark) }) {
+            KairoTheme(darkTheme = dark, colorScheme = remember(s, dark, ThemeLab.pick) { kairoScheme(context, s, dark) }) {
                 val locked = AppLock.locked && s.appLock
                 Box {
                     // While locked, the app underneath is hidden from TalkBack and other
@@ -127,6 +130,16 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent.getStringExtra(EXTRA_ACTION))
+        testData(intent)
+    }
+
+    /** Debug only: `adb shell am start -n app.kairo/.MainActivity --es kairo.test seed` (or `remove`). */
+    private fun testData(intent: Intent) {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        val what = intent.getStringExtra("kairo.test") ?: return
+        intent.removeExtra("kairo.test")
+        val app = application as KairoApplication
+        app.appScope.launch { if (what == "remove") TestData.remove(app) else TestData.add(app) }
     }
 
     companion object {

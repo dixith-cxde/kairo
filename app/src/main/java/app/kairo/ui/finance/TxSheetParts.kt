@@ -4,6 +4,8 @@ package app.kairo.ui.finance
 
 import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.FitText
+import app.kairo.ui.common.MenuScroll
+import app.kairo.ui.common.rememberKeyboardCloser
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,9 +86,12 @@ internal fun <T> PickRow(
 ) {
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
+    // The keyboard goes away when the menu opens and stays away after a pick: the menu used to take
+    // focus and hand it back to the text field, popping the keyboard up again (owner, 2026-12-19).
+    val closeKeyboard = rememberKeyboardCloser()
     Box(Modifier.fillMaxWidth().padding(bottom = 3.dp)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(KairoTheme.colors.item).clickable(role = Role.DropdownList) { if (options.isEmpty() && newLabel != null) onNew() else open = true }.padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(KairoTheme.colors.item).clickable(role = Role.DropdownList) { closeKeyboard(); if (options.isEmpty() && newLabel != null) onNew() else open = true }.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.weight(1f))
@@ -96,14 +101,14 @@ internal fun <T> PickRow(
         }
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.align(Alignment.TopEnd)) {
             val groups = if (newLabel != null) 2 else 1
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, groups)) {
+            MenuScroll { DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, groups)) {
                 options.forEach { o ->
                     SelectableDropdownMenuItem(
                         selected = o == selected, onClick = { onPick(o); open = false }, text = { Text(name(o)) }, shapes = MenuDefaults.itemShapes(),
                         leadingIcon = optIcon(o)?.let { ic -> { Icon(painterResource(ic), null, Modifier.size(20.dp), tint = optTint(o)) } },
                     )
                 }
-            }
+            } }
             if (newLabel != null) {
                 Spacer(Modifier.height(MenuDefaults.GroupSpacing))
                 DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {

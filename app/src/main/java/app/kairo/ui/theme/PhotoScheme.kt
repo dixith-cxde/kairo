@@ -7,10 +7,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.material3.ColorScheme
-import androidx.compose.ui.graphics.Color
-import com.google.android.material.color.utilities.DynamicColor
 import com.google.android.material.color.utilities.Hct
-import com.google.android.material.color.utilities.MaterialDynamicColors
 import com.google.android.material.color.utilities.QuantizerCelebi
 import com.google.android.material.color.utilities.Score
 import com.google.android.material.color.utilities.SchemeContent
@@ -49,27 +46,7 @@ object PhotoScheme {
         cache?.let { (k, s) -> if (k == key) return s }
         val seed = seed(context, version) ?: return null
         val ds = SchemeContent(Hct.fromInt(seed), dark, contrast)
-        val m = MaterialDynamicColors()
-        fun c(d: DynamicColor) = Color(d.getArgb(ds))
-        val out = base.copy(
-            primary = c(m.primary()), onPrimary = c(m.onPrimary()),
-            primaryContainer = c(m.primaryContainer()), onPrimaryContainer = c(m.onPrimaryContainer()),
-            inversePrimary = c(m.inversePrimary()),
-            secondary = c(m.secondary()), onSecondary = c(m.onSecondary()),
-            secondaryContainer = c(m.secondaryContainer()), onSecondaryContainer = c(m.onSecondaryContainer()),
-            tertiary = c(m.tertiary()), onTertiary = c(m.onTertiary()),
-            tertiaryContainer = c(m.tertiaryContainer()), onTertiaryContainer = c(m.onTertiaryContainer()),
-            error = c(m.error()), onError = c(m.onError()),
-            errorContainer = c(m.errorContainer()), onErrorContainer = c(m.onErrorContainer()),
-            outline = c(m.outline()), outlineVariant = c(m.outlineVariant()),
-            surfaceTint = c(m.primary()),
-            primaryFixed = c(m.primaryFixed()), primaryFixedDim = c(m.primaryFixedDim()),
-            onPrimaryFixed = c(m.onPrimaryFixed()), onPrimaryFixedVariant = c(m.onPrimaryFixedVariant()),
-            secondaryFixed = c(m.secondaryFixed()), secondaryFixedDim = c(m.secondaryFixedDim()),
-            onSecondaryFixed = c(m.onSecondaryFixed()), onSecondaryFixedVariant = c(m.onSecondaryFixedVariant()),
-            tertiaryFixed = c(m.tertiaryFixed()), tertiaryFixedDim = c(m.tertiaryFixedDim()),
-            onTertiaryFixed = c(m.onTertiaryFixed()), onTertiaryFixedVariant = c(m.onTertiaryFixedVariant()),
-        )
+        val out = base.withAccents(ds)
         cache = key to out
         return out
     }

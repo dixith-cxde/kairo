@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -334,7 +335,7 @@ fun ListPickerMenu(expanded: Boolean, lists: List<TaskList>, selectedId: Long?, 
     val k = KairoTheme.colors
     // Not focusable: opening it keeps the keyboard up (owner, 2026-11-21).
     DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss, properties = KeepKeyboard) {
-        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+        MenuScroll { DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
             (listOf(TaskList.None) + lists).forEach { l ->
                 SelectableDropdownMenuItem(
                     selected = l.id == (selectedId ?: 0L),
@@ -344,10 +345,22 @@ fun ListPickerMenu(expanded: Boolean, lists: List<TaskList>, selectedId: Long?, 
                     leadingIcon = { Box(Modifier.size(18.dp).background(k.accent(l.color), l.shape.polygon.toShape())) },
                 )
             }
-        }
+        } }
     }
 }
 
 
 /** Menu popups that don't take focus, so an open keyboard stays open (owner, 2026-11-21). */
 val KeepKeyboard = androidx.compose.ui.window.PopupProperties(focusable = false)
+
+/**
+ * Long menus scroll (owner report, 2026-12-19: a long category list ran off the screen and "New
+ * category" was out of reach). M3 1.5.0's DropdownMenuPopup doesn't scroll by itself, so the
+ * picks go in here; a group placed after this (like "New …") stays pinned under it.
+ */
+@Composable
+fun androidx.compose.foundation.layout.ColumnScope.MenuScroll(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    androidx.compose.foundation.layout.Column(
+        Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+        content = content,
+    )

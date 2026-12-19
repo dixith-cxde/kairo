@@ -15,9 +15,13 @@ import app.kairo.data.settings.Seed
  */
 fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
     val base = if (dark) KairoDarkColors else KairoLightColors
-    val photo = if (s.photoColor && s.avatar != 0)
+    val photo = if (ThemeLab.pick == null && s.photoColor && s.avatar != 0)
         PhotoScheme.scheme(context, s.avatar, dark, when (s.contrast) { Contrast.Standard -> 0.0; Contrast.Medium -> 0.5; Contrast.High -> 1.0 }, base) else null
-    val accents: ColorScheme = if (photo != null) photo else if (s.wallpaperColor) {
+    val contrast = when (s.contrast) { Contrast.Standard -> 0.0; Contrast.Medium -> 0.5; Contrast.High -> 1.0 }
+    // Debug theme lab wins over everything while it's on (owner, 2026-12-19).
+    val lab = ThemeLab.pick
+    val accents: ColorScheme = if (lab != null) base.withAccents(ThemeLab.dynamic(lab, dark, contrast))
+    else if (photo != null) photo else if (s.wallpaperColor) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (s.seed == Seed.Default) {
         // v2 default: the Google blue/green palette from the canvas (one contrast level for now).

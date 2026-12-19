@@ -2,6 +2,7 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.MenuScroll
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -284,7 +285,7 @@ internal fun AccountSelect(label: String, accounts: List<AccountEntity>, selecte
             Icon(painterResource(R.drawable.ic_expand_more), null, tint = c.onSurfaceVariant)
         }
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }, properties = app.kairo.ui.common.KeepKeyboard) {
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 2)) {
+            MenuScroll { DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 2)) {
                 accounts.forEach { a ->
                     SelectableDropdownMenuItem(
                         selected = a.id == selected,
@@ -294,7 +295,7 @@ internal fun AccountSelect(label: String, accounts: List<AccountEntity>, selecte
                         leadingIcon = { Icon(painterResource(accountIcon(a.type)), null, tint = k.accent(a.color), modifier = Modifier.size(20.dp)) },
                     )
                 }
-            }
+            } }
             Spacer(Modifier.height(MenuDefaults.GroupSpacing))
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
                 NewItem("New account") { open = false; onNew() }

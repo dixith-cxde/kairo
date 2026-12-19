@@ -162,6 +162,7 @@ fun TasksScreen(
                         ?.let { info.viewportEndOffset - (it.offset + listState.firstVisibleItemScrollOffset) - it.size }
                 }.collect { px -> if (px != null) room = with(density) { px.toDp() } - 168.dp }
             }
+            val timeW = rememberTimeWidth(tasks.filter { it.due == today && it.time != null }.mapNotNull { it.time }, now)
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 168.dp),
@@ -176,7 +177,7 @@ fun TasksScreen(
                 if (timeline) {
                     item(key = "lists") { ListRow(lists, pickedList) { pickedList = it; selection.clear() } }
                     item(key = "tl-gap") { Spacer(Modifier.height(16.dp)) }
-                    timeline(today, now, tasks, listMap, selection, room, toggle, onOpen)
+                    timeline(today, now, tasks, listMap, selection, room, timeW, toggle, onOpen)
                     return@LazyColumn
                 }
                 // The week replaces the blue hero card (owner, 2026-12-11); picking a day shows that day.
