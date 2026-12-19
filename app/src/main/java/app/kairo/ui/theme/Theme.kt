@@ -15,7 +15,9 @@ fun KairoTheme(
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
-        LocalKairoColors provides if (darkTheme) KairoDarkColorTokens else KairoLightColorTokens,
+        LocalKairoColors provides androidx.compose.runtime.remember(colorScheme, darkTheme) {
+            (if (darkTheme) KairoDarkColorTokens else KairoLightColorTokens).themed(colorScheme ?: if (darkTheme) KairoDarkColors else KairoLightColors, darkTheme)
+        },
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme ?: if (darkTheme) KairoDarkColors else KairoLightColors,

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import app.kairo.R
 import app.kairo.data.money.Money
 import app.kairo.ui.theme.KairoTheme
+import app.kairo.data.model.ListColor
 
 /** One bar: its label under it, the full label when picked, and the amount. */
 class Bucket(val label: String, val full: String, val paise: Long)
@@ -68,9 +69,9 @@ internal fun Bars(buckets: List<Bucket>, avg: Long, income: Boolean, picked: Int
                         contentAlignment = Alignment.TopCenter,
                     ) {
                         if (good && b.paise > 0 && chartH * h > 48.dp) Box(
-                            Modifier.padding(top = 4.dp).size(28.dp).background(if (dark) Color(0xFFC4EED0) else Color(0xFF6DD58C), MaterialShapes.Cookie12Sided.toShape()),
+                            Modifier.padding(top = 4.dp).size(28.dp).background(if (dark) k.onContainer(ListColor.Green) else k.container(ListColor.Green), MaterialShapes.Cookie12Sided.toShape()),
                             contentAlignment = Alignment.Center,
-                        ) { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = Color(0xFF0F5223)) }
+                        ) { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = if (dark) k.container(ListColor.Green) else k.onContainer(ListColor.Green)) }
                     }
                 }
             }

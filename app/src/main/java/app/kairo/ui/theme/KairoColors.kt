@@ -1,7 +1,12 @@
 package app.kairo.ui.theme
 
 import androidx.compose.runtime.Immutable
+import android.annotation.SuppressLint
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.google.android.material.color.utilities.Blend
+import com.google.android.material.color.utilities.Hct
+import com.google.android.material.color.utilities.TonalPalette
 import app.kairo.data.model.ListColor
 
 /**
@@ -9,6 +14,7 @@ import app.kairo.data.model.ListColor
  * Neutral surfaces don't map to the same M3 role in light and dark (light item = white =
  * surfaceContainerLowest, dark item = surfaceContainer), so screens read these names.
  */
+@SuppressLint("RestrictedApi")
 @Immutable
 data class KairoColors(
     val bg: Color,          // screen background
@@ -31,7 +37,42 @@ data class KairoColors(
     fun accent(c: ListColor) = accents.getValue(c)
     fun container(c: ListColor) = containers.getValue(c)
     fun onContainer(c: ListColor) = onContainers.getValue(c)
+
+    /**
+     * These tokens fitted to the current colour scheme, the way Material 3 handles app-specific
+     * colours ("custom colors" + harmonization, m3 color guide; MDC's Blend.harmonize):
+     * - Each list colour keeps its own hue family but turns toward primary, at most 15°, and its
+     *   roles come from one tonal palette at the same tones M3 gives the accent roles
+     *   (dark: 80 / container 30 / on 90; light: 40 / 90 / 10). So Coral stays coral and Violet
+     *   stays violet, yet under a green theme they all lean green and sit together.
+     * - Priority colours turn the same way (red stays red, as MDC does for error by default).
+     * - Chart bars take primary; the "good" bar and income stay green (harmonized), since green
+     *   means money in.
+     * Surfaces stay neutral gray (rule 3).
+     */
+    fun themed(scheme: androidx.compose.material3.ColorScheme, dark: Boolean): KairoColors {
+        val p = scheme.primary.toArgb()
+        fun turn(c: Color) = Color(Blend.harmonize(c.toArgb(), p))
+        val pal = ListColor.entries.associateWith { lc ->
+            val h = Hct.fromInt(Blend.harmonize(KeyColors.getValue(lc).toArgb(), p))
+            TonalPalette.fromHueAndChroma(h.hue, h.chroma)
+        }
+        fun tones(t: Int) = pal.mapValues { Color(it.value.tone(t)) }
+        val acc = tones(if (dark) 80 else 40)
+        return copy(
+            chartBlue = scheme.primary, chartGreen = acc.getValue(ListColor.Green),
+            prioHigh = turn(prioHigh), prioMed = turn(prioMed), prioLow = turn(prioLow),
+            accents = acc, containers = tones(if (dark) 30 else 90), onContainers = tones(if (dark) 90 else 10),
+        )
+    }
 }
+
+// Key colour per list: the light accents (tone 40), where each hue is at its fullest.
+private val KeyColors = mapOf(
+    ListColor.Indigo to Color(0xFF3351D3), ListColor.Coral to Color(0xFFAB3514), ListColor.Amber to Color(0xFF7C5800),
+    ListColor.Green to Color(0xFF006E24), ListColor.Teal to Color(0xFF006A6A), ListColor.Pink to Color(0xFFAE236D),
+    ListColor.Violet to Color(0xFF753FC1),
+)
 
 private fun m(vararg p: Pair<ListColor, Long>) = p.associate { it.first to Color(it.second) }
 

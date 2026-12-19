@@ -5,6 +5,8 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.google.android.material.color.utilities.Blend
 import app.kairo.data.settings.AppSettings
 import app.kairo.data.settings.Contrast
 import app.kairo.data.settings.Seed
@@ -13,6 +15,7 @@ import app.kairo.data.settings.Seed
  * Builds the color scheme from settings: wallpaper (dynamic) colors or a seed, at a contrast level.
  * Whatever the source, surfaces are replaced with neutral grays (rule 3).
  */
+@android.annotation.SuppressLint("RestrictedApi")
 fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
     val base = if (dark) KairoDarkColors else KairoLightColors
     val photo = if (ThemeLab.pick == null && s.photoColor && s.avatar != 0)
@@ -50,8 +53,13 @@ fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
             onTertiaryFixed = r.getValue("onTertiaryFixed"), onTertiaryFixedVariant = r.getValue("onTertiaryFixedVariant"),
         )
     }
-    // Neutral gray surfaces, always.
+    // Error turns toward primary, at most 15°, so red sits with any theme and still reads as red
+    // (what MDC's HarmonizedColors does for the error roles by default). Then neutral gray surfaces, always.
+    val p = accents.primary.toArgb()
+    fun turn(c: Color) = Color(Blend.harmonize(c.toArgb(), p))
     return accents.copy(
+        error = turn(accents.error), onError = turn(accents.onError),
+        errorContainer = turn(accents.errorContainer), onErrorContainer = turn(accents.onErrorContainer),
         background = base.background, surface = base.surface, surfaceDim = base.surfaceDim, surfaceBright = base.surfaceBright,
         surfaceContainerLowest = base.surfaceContainerLowest, surfaceContainerLow = base.surfaceContainerLow,
         surfaceContainer = base.surfaceContainer, surfaceContainerHigh = base.surfaceContainerHigh,
