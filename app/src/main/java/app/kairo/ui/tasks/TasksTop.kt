@@ -2,6 +2,7 @@
 
 package app.kairo.ui.tasks
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
@@ -69,7 +70,34 @@ internal fun TasksHead(day: LocalDate, today: LocalDate, mode: TasksMode, onMode
             Text(day.format(MonthYear), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1)
             FitText(name, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
         }
-        ModeMenu(mode, onMode)
+        ModeToggle(mode, onMode)
+    }
+}
+
+/**
+ * One tap switches List ↔ Timeline (owner, 2026-12-22, replaces the drop-down): a 48dp squircle,
+ * tonal on List, solid primary on Timeline; the icon pops in on change.
+ */
+@Composable
+private fun ModeToggle(mode: TasksMode, onMode: (TasksMode) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val timeline = mode == TasksMode.Timeline
+    androidx.compose.material3.FilledIconButton(
+        onClick = { onMode(if (timeline) TasksMode.List else TasksMode.Timeline) },
+        shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+            containerColor = if (timeline) c.primary else c.tertiaryContainer,
+            contentColor = if (timeline) c.onPrimary else c.onTertiaryContainer,
+        ),
+        modifier = Modifier.size(48.dp),
+    ) {
+        androidx.compose.animation.AnimatedContent(
+            timeline, label = "mode",
+            transitionSpec = { (androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f)) togetherWith androidx.compose.animation.fadeOut() },
+        ) { t ->
+            Icon(painterResource(if (t) R.drawable.ic_schedule else R.drawable.ic_view_agenda),
+                if (t) "Timeline, switch to list" else "List, switch to timeline", Modifier.size(24.dp))
+        }
     }
 }
 
