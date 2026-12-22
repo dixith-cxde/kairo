@@ -78,13 +78,12 @@ class HabitRepository(private val app: KairoApplication, scope: CoroutineScope) 
         Goal.Time -> if (h.done(d)) clear(h.id, d) else log(h.id, d, h.target)
     }
 
-    /** Swipe right = done (a count adds one step, from 0 after "not done"); swipe left = not done. */
+    /** Swipe right = fully done (a count jumps to its goal, owner 2026-12-22); swipe left = not done. Tap still adds one step. */
     suspend fun swipe(h: Habit, d: LocalDate, done: Boolean) {
         if (!done) { notDone(h.id, d); return }
         when (h.goal) {
             Goal.Yes -> dao.put(HabitCheckEntity(h.id, d))
-            Goal.Count -> log(h.id, d, minOf(h.target, (if (h.dropped(d)) 0.0 else h.count(d)) + h.e.step))
-            Goal.Time -> log(h.id, d, h.target)
+            Goal.Count, Goal.Time -> log(h.id, d, h.target)
         }
     }
 

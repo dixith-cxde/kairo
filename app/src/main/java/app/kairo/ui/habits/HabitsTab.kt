@@ -140,12 +140,7 @@ fun HabitsTab(
             scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(if (done) doneMsg else notMsg) }
             return
         }
-        val msg = when {
-            !done -> notMsg
-            h.goal == Goal.Count -> minOf(h.target, (if (h.dropped(day)) 0.0 else h.count(day)) + h.e.step).let { n ->
-                if (n >= h.target) doneMsg else "${num(n)} of ${num(h.target)} ${h.e.unit}".trim() }
-            else -> doneMsg
-        }
+        val msg = if (done) doneMsg else notMsg
         act(h, msg, completes = done) { app.habits.swipe(h, day, done) }
     }
 
