@@ -3,23 +3,6 @@
 package app.kairo.ui.nav
 
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import app.kairo.ui.shapes.SmoothCornerShape
-import app.kairo.ui.theme.Motion
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -79,20 +62,20 @@ import app.kairo.ui.onboarding.tourTarget
 import app.kairo.navigation.Tab
 import app.kairo.ui.theme.KairoTheme
 
-// design-system navigation-and-chrome.md: FloatingNavBarContainer + CustomNavigationBarItem.
-private val BarHeight = 90.dp     // with labels
-private val BarRadius = 32.dp     // R, smooth corners
-private val Fab = 56.dp
-private val FabCorner = 16.dp
-private val FabMenu = 56.dp
-
-/** Bottom padding a root-tab list needs to scroll clear of the floating bar (bar + inset + 30dp). */
-val NavBarClearance = BarHeight + 30.dp
+// Sizes from the v2 canvas (.dock / .nav / .item / .ind / .fab).
+private val BarHeight = 64.dp
+private val IndHeight = 40.dp
+private val Fab = 64.dp          // matches the bar
+private val FabCorner = 20.dp
+private val FabBig = 80.dp       // alone while the bar is tucked away (M3 medium FAB)
+private val FabBigCorner = 24.dp
+private val FabMenu = 56.dp      // round × while the create menu is open
 
 /**
- * The floating bottom bar: a squircle surfaceContainer card across the screen (14dp gutters with
- * 3-button nav, else the inset), 90dp tall, five tabs with icon + label and a bouncy pill
- * indicator. The create (+) FAB floats 16dp above its right end and opens Kairo's create menu.
+ * v2 floating nav (rule 5): a grey pill sized to its tabs and the + beside it, centred together,
+ * 8dp apart. Icons only (owner, 2026-11-28: the label pushed the group to the screen edge on a
+ * 360dp phone); the selected tab is a solid primary pill, its name is read out by TalkBack.
+ * Scrolling down tucks the pill away and grows the + (80dp); opening the menu turns + into ×.
  */
 @Composable
 fun FloatingNavBar(
@@ -105,104 +88,114 @@ fun FloatingNavBar(
     menu: @Composable FloatingActionButtonMenuScope.() -> Unit,
 ) {
     val k = KairoTheme.colors
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val insets = androidx.compose.foundation.layout.WindowInsets.navigationBars
-    val inset = with(density) { insets.getBottom(density).toDp() }.coerceIn(0.dp, 96.dp)
-    val gutter = if (inset > 30.dp) 14.dp else inset.coerceAtLeast(8.dp)
-    Box(modifier.fillMaxWidth()) {
-        // Bottom fade (design-system 1.9): lists fade out under the floating bar.
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(inset + BarHeight + 16.dp)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 0.2f to Color.Transparent, 0.8f to k.bg, 1f to k.bg)),
-        )
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = gutter + 4.dp, bottom = inset + BarHeight + 16.dp)) {
-            CreateButton(open = menuOpen, onClick = { onMenu(!menuOpen) }, menu = menu)
-        }
-        val shape = SmoothCornerShape(BarRadius)
+    val motion = MaterialTheme.motionScheme
+    val hide by animateFloatAsState(if (collapsed || menuOpen) 1f else 0f, motion.fastSpatialSpec(), label = "barHide")
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(bottom = 16.dp)
+            // Sized to its items and centred; on narrow phones with a long label the group may run
+            // into the 16dp side margins evenly rather than squeeze the + (canvas .dock behaves the same).
+            .wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val barShape = RoundedCornerShape(BarHeight / 2)
         Row(
             Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = inset, start = gutter, end = gutter)
-                .fillMaxWidth()
+                .graphicsLayer { translationY = hide * 120.dp.toPx(); alpha = (1f - hide * 1.4f).coerceIn(0f, 1f) }
                 .height(BarHeight)
-                .tourTarget("nav", BarRadius)
-                .graphicsLayer { this.shape = shape; clip = true; shadowElevation = 3.dp.toPx() }
-                .background(k.navBg)
-                .padding(horizontal = 10.dp)
+                .tourTarget("nav", BarHeight / 2)
+                .floatShadow(barShape, k.floatShadow)
+                .background(k.navBg, barShape)
+                .padding(horizontal = 8.dp)
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Tab.entries.forEach { tab -> NavItem(tab, tab == selected) { onSelect(tab) } }
+            Tab.entries.forEach { tab -> NavItem(tab, tab == selected, enabled = hide < 0.5f) { onSelect(tab) } }
         }
+        CreateButton(open = menuOpen, big = collapsed && !menuOpen, onClick = { onMenu(!menuOpen) }, menu = menu)
     }
 }
 
-/** CustomNavigationBarItem: 56×32 pill (secondaryContainer) that springs in, icon pops to 1.1. */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.NavItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(tab: Tab, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val iconColor by animateColorAsState(if (selected) c.primary else c.onSurfaceVariant, tween(150), label = "navIcon")
-    val textColor by animateColorAsState(if (selected) c.primary else c.onSurfaceVariant, tween(150), label = "navText")
-    val scale by animateFloatAsState(if (selected) 1.1f else 1f, Motion.bouncy(), label = "navScale")
-    Column(
+    val motion = MaterialTheme.motionScheme
+    val bg by animateColorAsState(if (selected) c.primary else Color.Transparent, motion.defaultEffectsSpec(), label = "navBg")
+    val fg by animateColorAsState(if (selected) c.onPrimary else c.onSurfaceVariant, motion.defaultEffectsSpec(), label = "navFg")
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    // Pressed: 20dp → 8dp corners (canvas .item:active .ind), on the fast spatial spring.
+    val corner by animateDpAsState(if (pressed) 8.dp else IndHeight / 2, motion.fastSpatialSpec(), label = "navCorner")
+    // The icon pops when it becomes selected.
+    val pop = remember { Animatable(1f) }
+    LaunchedEffect(selected) { if (selected) { pop.snapTo(0.8f); pop.animateTo(1f, motion.fastSpatialSpec()) } }
+    Box(
         Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            // No ripple (design-system) and no vibration on tab change (owner, 2026-11-30).
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick, interactionSource = remember { MutableInteractionSource() }, indication = null)
+            .height(BarHeight)
+            .selectable(
+                // No vibration on tab change (owner, 2026-11-30: tiring in the long run).
+                selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick,
+                interactionSource = interaction, indication = ripple(bounded = false, radius = 24.dp),
+            )
             .semantics { contentDescription = tab.label },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(64.dp, 32.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = selected,
-                enter = fadeIn(tween(100)) + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)),
-                exit = fadeOut(tween(100)) + scaleOut(tween(100, easing = Motion.EaseInQuart)),
-            ) {
-                Box(Modifier.fillMaxSize().padding(horizontal = 4.dp).background(c.secondaryContainer, RoundedCornerShape(16.dp)))
-            }
+        Row(
+            Modifier
+                .heightIn(min = IndHeight)
+                .widthIn(min = 48.dp)
+                .clip(RoundedCornerShape(corner))
+                .background(bg)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
             Icon(
-                painterResource(if (selected) tab.selectedIcon else tab.icon), null, tint = iconColor,
-                modifier = Modifier.size(24.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+                painterResource(if (selected) tab.selectedIcon else tab.icon), null, tint = fg,
+                modifier = Modifier.size(24.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
             )
         }
-        Text(
-            tab.label, maxLines = 1,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal),
-            color = textColor, modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { },
-        )
     }
 }
 
 /**
- * Solid primary, bold plus (Kairo). It is the button of the real M3 Expressive FAB menu, so the menu
+ * Rule 4: solid primary, bold plus. It is the button of the real M3 Expressive FAB menu, so the menu
  * items rise from it. The menu reports only the button's size to the row, so opening it doesn't
  * shift the centred group.
  */
 @Composable
-private fun CreateButton(open: Boolean, onClick: () -> Unit, menu: @Composable FloatingActionButtonMenuScope.() -> Unit) {
+private fun CreateButton(open: Boolean, big: Boolean, onClick: () -> Unit, menu: @Composable FloatingActionButtonMenuScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val rest = Fab
-    val side by animateDpAsState(if (open) FabMenu else rest, motion.fastSpatialSpec(), label = "fabSide")
+    val side by animateDpAsState(when { open -> FabMenu; big -> FabBig; else -> rest }, motion.fastSpatialSpec(), label = "fabSide")
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val corner by animateDpAsState(
-        when { open -> FabMenu / 2; pressed -> 12.dp; else -> FabCorner },
+        when { open -> FabMenu / 2; pressed -> 12.dp; big -> FabBigCorner; else -> FabCorner },
         motion.fastSpatialSpec(), label = "fabCorner",
     )
     val turn by animateFloatAsState(if (open) 90f else 0f, motion.defaultSpatialSpec(), label = "fabTurn")
     val slot = rest // the row always reserves the resting size
+    // Open, the menu moves out to the screen's edge (16dp margin) instead of hanging off the
+    // centred group, which left it near the middle on phones wider than 360dp (owner, 2026-11-30).
+    val winW = LocalWindowInfo.current.containerSize.width
+    val margin = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() } // + the ×'s own 4dp inset = 16dp
+    var toEdge by remember { mutableIntStateOf(0) }
+    val shift by animateFloatAsState(if (open) toEdge.toFloat() else 0f, motion.defaultSpatialSpec(), label = "fabEdge")
     Box(
-        Modifier.layout { m, _ ->
+        Modifier.onGloballyPositioned { toEdge = (winW - it.boundsInRoot().right.roundToInt() - margin).coerceAtLeast(0) }
+            .layout { m, _ ->
             val p = m.measure(Constraints())
             val s = slot.roundToPx()
-            // Bottom-right of the menu (where its button sits) lines up with the slot's bottom-right.
+            // Bottom-right of the menu (where its button sits) lines up with the slot's bottom-right,
+            // centred vertically on the 64dp bar.
             // FloatingActionButtonMenu pads its button by 16dp at the end and bottom; cancel that.
             val extra = (side.roundToPx() - s) / 2 + 16.dp.roundToPx()
-            layout(s, s) { p.place(s - p.width + extra, s - p.height + extra) }
+            layout(s, s) { p.place(s - p.width + extra + shift.roundToInt(), s - p.height + extra) }
         },
     ) {
         FloatingActionButtonMenu(
@@ -221,7 +214,7 @@ private fun CreateButton(open: Boolean, onClick: () -> Unit, menu: @Composable F
                     Icon(
                         painterResource(if (open) R.drawable.ic_close else R.drawable.ic_add_bold),
                         contentDescription = if (open) "Close create menu" else "Create",
-                        modifier = Modifier.size(if (open) 20.dp else 28.dp).graphicsLayer { rotationZ = if (open) turn - 90f else turn },
+                        modifier = Modifier.size(if (open) 20.dp else if (big) 32.dp else 28.dp).graphicsLayer { rotationZ = if (open) turn - 90f else turn },
                     )
                 }
             },
