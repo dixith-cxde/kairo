@@ -28,6 +28,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -104,9 +105,9 @@ internal fun TaskWeek(picked: LocalDate?, today: LocalDate, hasOpen: (LocalDate)
                     color = if (isToday) c.primary else c.onSurfaceVariant)
                 Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     val shape = MaterialShapes.Cookie9Sided.toShape()
-                    val grow by animateFloatAsState(if (on) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dayMark")
+                    val grow by animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.spring(0.45f, 700f), label = "dayMark") // design-system week strip: bouncy pop
                     if (isToday && !on) Box(Modifier.size(40.dp).border(2.dp, c.primary, shape))
-                    if (grow > 0.01f) Box(Modifier.size(40.dp).scale(grow).background(c.primary, shape))
+                    if (grow > 0.01f) Box(Modifier.size(40.dp).graphicsLayer { scaleX = grow; scaleY = grow; rotationZ = 60f * (1f - grow) }.background(c.primary, shape))
                     Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = if (on || isToday) FontWeight.Bold else FontWeight.Medium),
                         color = when { on -> c.onPrimary; isToday -> c.primary; else -> c.onSurface })
                 }

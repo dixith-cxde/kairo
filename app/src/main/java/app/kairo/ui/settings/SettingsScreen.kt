@@ -2,6 +2,7 @@
 
 package app.kairo.ui.settings
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.material3.ButtonDefaults
@@ -84,18 +85,15 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
     val context = LocalContext.current
     val alarms = remember { context.getSystemService(AlarmManager::class.java) }
 
+    val scroll = rememberScrollState()
+    val header = app.kairo.ui.common.rememberCollapsingHeader(scroll)
     Scaffold(
         containerColor = k.bg,
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = k.bg),
-            )
-        },
+        modifier = Modifier.nestedScroll(header.connection),
+        topBar = { app.kairo.ui.common.CollapsingTopBar("Settings", header, onBack) },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp).padding(bottom = 104.dp),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(padding).padding(horizontal = 16.dp).padding(bottom = 104.dp),
         ) {
             ProfileCard(settings)
 

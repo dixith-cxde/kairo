@@ -2,6 +2,7 @@
 
 package app.kairo.ui.lists
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -68,8 +69,11 @@ fun ListDetailScreen(vm: ListDetailViewModel, onBack: () -> Unit, onOpenTask: (T
     val c = MaterialTheme.colorScheme
     val selection = rememberSelection()
     val entrance = rememberEntrance()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val header = app.kairo.ui.common.rememberCollapsingHeader(listState)
 
     Scaffold(
+        modifier = Modifier.nestedScroll(header.connection),
         containerColor = k.bg,
         bottomBar = {
             TaskSelectionToolbar(
@@ -79,22 +83,14 @@ fun ListDetailScreen(vm: ListDetailViewModel, onBack: () -> Unit, onOpenTask: (T
         },
         topBar = {
           Box {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        s.list?.let { ListBadge(it, 32) }
-                        Text(s.title, style = MaterialTheme.typography.titleLargeEmphasized)
-                    }
-                },
-                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = k.bg),
-            )
+            app.kairo.ui.common.CollapsingTopBar(s.title, header, onBack)
             SelectionTopBar(selection, s.sections.flatMap { it.second }.map { it.id })
           }
         },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = 120.dp),
+            state = listState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 120.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             // Same Expressive connected group as Stats and Money (owner, 2026-11-21).

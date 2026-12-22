@@ -51,6 +51,9 @@ import app.kairo.data.model.Priority
 import app.kairo.data.model.Task
 import app.kairo.data.model.TaskList
 import app.kairo.ui.common.Selection
+import app.kairo.ui.common.ExpressiveCheck
+import app.kairo.ui.common.pressScale
+import androidx.compose.ui.graphics.graphicsLayer
 import app.kairo.ui.common.SelectBadge
 import app.kairo.ui.common.TaskOptionsSheet
 import app.kairo.ui.common.TaskSwipe
@@ -111,6 +114,8 @@ fun TaskRowV2(
         topStart = if (index == 0) big else small, topEnd = if (index == 0) big else small,
         bottomStart = if (index == count - 1) big else small, bottomEnd = if (index == count - 1) big else small,
     )
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val fade by androidx.compose.animation.core.animateFloatAsState(if (task.done) 0.55f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "fade")
     TaskSwipe(task, enabled = swipe && !selection.active, onComplete = toggle) {
         SegmentedListItem(
             selected = selected,
@@ -119,14 +124,16 @@ fun TaskRowV2(
             onLongClickLabel = "Select",
             shapes = ListItemDefaults.shapes(shape = shape, selectedShape = RoundedCornerShape(big), pressedShape = RoundedCornerShape(big)),
             colors = selectableRowColors(),
-            contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            modifier = Modifier.heightIn(min = 72.dp),
+            contentPadding = PaddingValues(start = 0.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            interactionSource = press,
+            modifier = Modifier.heightIn(min = 72.dp).pressScale(press),
             leadingContent = {
                 if (selection.active) SelectBadge(selected)
                 else {
-                    val bar = when { task.done -> Color.Transparent; task.priority == Priority.High -> c.error
-                        task.priority == Priority.Medium -> k.prioMed; task.priority == Priority.Low -> k.prioLow; else -> Color.Transparent }
-                    Box(Modifier.size(width = 4.dp, height = 24.dp).background(bar, RoundedCornerShape(2.dp)))
+                    // design-system expressive check; the ring carries the priority colour (was a side bar).
+                    val ring = when { task.priority == Priority.High -> c.error
+                        task.priority == Priority.Medium -> k.prioMed; task.priority == Priority.Low -> k.prioLow; else -> c.outline }
+                    ExpressiveCheck(task.done, { toggle(task) }, ring, label = if (task.done) "Mark not done" else "Complete")
                 }
             },
             supportingContent = { Meta(task, list, today, noDay) },
@@ -141,7 +148,7 @@ fun TaskRowV2(
             Text(
                 task.title, style = MaterialTheme.typography.bodyLarge, color = titleColor,
                 textDecoration = if (task.done) TextDecoration.LineThrough else null,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer { alpha = fade },
             )
         }
     }

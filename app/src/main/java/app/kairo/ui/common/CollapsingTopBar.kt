@@ -60,7 +60,33 @@ class CollapsingHeader(val height: Dp, val fraction: Float, val connection: Nest
  * once the list is at its top, and snaps to the nearer end when the finger lifts.
  */
 @Composable
-fun rememberCollapsingHeader(list: LazyListState, max: Dp = 180.dp): CollapsingHeader {
+fun rememberCollapsingHeader(list: LazyListState, max: Dp = 180.dp): CollapsingHeader =
+    rememberCollapsingHeader({ list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }, list.isScrollInProgress, max)
+
+/** The same header for a plain scrolling Column. */
+@Composable
+fun rememberCollapsingHeader(scroll: androidx.compose.foundation.ScrollState, max: Dp = 180.dp): CollapsingHeader =
+    rememberCollapsingHeader({ scroll.value == 0 }, scroll.isScrollInProgress, max)
+
+/** For any scrolling content: "at the top" is learnt from scroll left over after the content moved. */
+@Composable
+fun rememberCollapsingHeader(max: Dp = 180.dp): CollapsingHeader {
+    val top = remember { booleanArrayOf(true) }
+    val inner = rememberCollapsingHeader({ top[0] }, false, max)
+    val connection = remember(inner.connection) {
+        object : NestedScrollConnection by inner.connection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y < 0f) top[0] = false
+                if (available.y > 0f) top[0] = true
+                return Offset.Zero
+            }
+        }
+    }
+    return CollapsingHeader(inner.height, inner.fraction, connection)
+}
+
+@Composable
+private fun rememberCollapsingHeader(atTop: () -> Boolean, scrolling: Boolean, max: Dp): CollapsingHeader {
     val density = LocalDensity.current
     val min = 64.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val minPx = with(density) { min.toPx() }
@@ -72,7 +98,7 @@ fun rememberCollapsingHeader(list: LazyListState, max: Dp = 180.dp): CollapsingH
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
                 val up = dy < 0 // content moving up: collapse first
-                if (!up && (list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0)) return Offset.Zero
+                if (!up && !atTop()) return Offset.Zero
                 val prev = h.value
                 val next = (prev + dy).coerceIn(minPx, maxPx)
                 if ((next - prev).roundToInt() != 0) scope.launch { h.snapTo(next) }
@@ -80,10 +106,9 @@ fun rememberCollapsingHeader(list: LazyListState, max: Dp = 180.dp): CollapsingH
             }
         }
     }
-    LaunchedEffect(list.isScrollInProgress) {
-        if (!list.isScrollInProgress) {
-            val atTop = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0
-            val target = if (h.value > (minPx + maxPx) / 2 && atTop) maxPx else minPx
+    LaunchedEffect(scrolling) {
+        if (!scrolling) {
+            val target = if (h.value > (minPx + maxPx) / 2 && atTop()) maxPx else minPx
             if (h.value != target) h.animateTo(target, spring(stiffness = Spring.StiffnessMedium))
         }
     }

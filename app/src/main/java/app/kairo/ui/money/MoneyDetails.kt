@@ -2,6 +2,7 @@
 
 package app.kairo.ui.money
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.material3.ButtonDefaults
@@ -86,16 +87,11 @@ private fun DetailScaffold(
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val header = app.kairo.ui.common.rememberCollapsingHeader()
     Scaffold(
         containerColor = KairoTheme.colors.bg,
-        topBar = {
-            TopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleLargeEmphasized) },
-                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") } },
-                actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = KairoTheme.colors.bg),
-            )
-        },
+        modifier = Modifier.nestedScroll(header.connection),
+        topBar = { app.kairo.ui.common.CollapsingTopBar(title, header, onBack, actions = actions) },
         content = content,
     )
 }
