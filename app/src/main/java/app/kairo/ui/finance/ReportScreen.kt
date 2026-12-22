@@ -72,7 +72,7 @@ fun ReportScreen(money: MoneyRepository, onBack: () -> Unit) {
     val cats by money.categories.collectAsStateWithLifecycle(initialValue = emptyList())
     val balances by money.balances.collectAsStateWithLifecycle(initialValue = emptyList())
     val kindCats = cats.filter { it.income == q.income }
-    val allTags = txs.flatMap { t -> t.tags.split(' ').filter { it.isNotBlank() }.map { it.removePrefix("#") } }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(12)
+    val allTags = txs.flatMap { t -> t.tags.split(' ').filter { it.isNotBlank() }.map { it.removePrefix("#") } }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding()) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -81,30 +81,7 @@ fun ReportScreen(money: MoneyRepository, onBack: () -> Unit) {
         }
         if (filtering) {
             Box(Modifier.weight(1f)) {
-                LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
-                    item { ChipCard("Show", 0, 5) { ShowGroup(q.income) { q = q.copy(income = it, categories = emptySet()) } } }
-                    item {
-                        ChipCard("Period", 1, 5) {
-                            Period.entries.forEach { p -> Pick(p.label, q.period == p) { q = q.copy(period = p) } }
-                            if (q.period == Period.Custom) Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                MonthStep("From", q.from) { m -> q = q.copy(from = m, to = maxOf(m, q.to)) }
-                                MonthStep("To", q.to) { m -> q = q.copy(to = m, from = minOf(m, q.from)) }
-                            }
-                        }
-                    }
-                    item { ChipCard("Accounts", 2, 5) {
-                        Pick("All", q.accounts.isEmpty()) { q = q.copy(accounts = emptySet()) }
-                        accounts.forEach { a -> Pick(a.name, a.id in q.accounts, k.accent(a.color)) { q = q.copy(accounts = q.accounts.flip(a.id, accounts.size)) } }
-                    } }
-                    item { ChipCard("Categories", 3, 5) {
-                        Pick("All", q.categories.isEmpty()) { q = q.copy(categories = emptySet()) }
-                        kindCats.forEach { ct -> Pick(ct.name, ct.id in q.categories, k.accent(ct.color)) { q = q.copy(categories = q.categories.flip(ct.id, kindCats.size)) } }
-                    } }
-                    item { ChipCard("Tags", 4, 5) {
-                        Pick("All", q.tags.isEmpty()) { q = q.copy(tags = emptySet()) }
-                        allTags.forEach { t -> Pick("#$t", t in q.tags) { q = q.copy(tags = q.tags.flip(t, allTags.size)) } }
-                    } }
-                }
+                ReportSetup(q, { q = it }, accounts, kindCats, allTags)
             }
             Button(onClick = { picked = -1; filtering = false }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(56.dp)) {
                 Icon(painterResource(R.drawable.ic_bar_chart), null, Modifier.size(20.dp)); Text("  Show report")
@@ -195,13 +172,3 @@ private fun buckets(start: LocalDate, end: LocalDate, unit: String, sum: (LocalD
         .map { m -> Bucket(m.format(DateTimeFormatter.ofPattern("MMM")), m.format(DateTimeFormatter.ofPattern("MMM yyyy")), sum(maxOf(m.atDay(1), start), minOf(m.atEndOfMonth(), end))) }.toList()
 }
 
-@Composable
-private fun MonthStep(label: String, m: YearMonth, onChange: (YearMonth) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.weight(1f))
-        IconButton(onClick = { onChange(m.minusMonths(1)) }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_left), "Earlier", tint = c.onSurface) }
-        Text(m.format(DateTimeFormatter.ofPattern("MMM yyyy")), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), color = c.onSurface)
-        IconButton(onClick = { onChange(m.plusMonths(1)) }, enabled = m < YearMonth.now(), shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_chevron_right), "Later", tint = c.onSurface) }
-    }
-}

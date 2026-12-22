@@ -133,10 +133,7 @@ fun BudgetSheet(
                 ) { s, _ -> Text(s.label, maxLines = 1, softWrap = false) }
             }
             when (kind) {
-                BudgetScope.Overall -> Text(
-                    "All spending this month, from every account.",
-                    style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
-                )
+                BudgetScope.Overall -> {}
                 BudgetScope.Category -> Picker(categories, categoryId, enabled = budget == null, label = { it.name }, id = { it.id },
                     badge = { CategoryBadge(it, 24) }) { categoryId = it }
                 BudgetScope.Account -> Picker(accounts, accountId, enabled = budget == null, label = { it.name }, id = { it.id },

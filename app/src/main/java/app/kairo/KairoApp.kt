@@ -2,6 +2,7 @@
 
 package app.kairo
 
+import app.kairo.ui.finance.BudgetsPage
 import app.kairo.ui.focus.FocusPage
 import app.kairo.ui.focus.FocusStatsPage
 import app.kairo.ui.calendar.EventPage
@@ -236,7 +237,7 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
                         }
                         Route.SettingsRoute -> SettingsScreen(app.settings, onBack = ::back, onReplayTour = { scope.launch { app.settings.resetTours() }; select(Tab.Tasks) })
                         is Route.AccountRoute -> AccountScreen(app.money, route.accountId, onBack = ::back)
-                        Route.BudgetsRoute -> BudgetsScreen(app.money, onBack = ::back)
+                        Route.BudgetsRoute -> BudgetsPage(app.money, onBack = ::back)
                         Route.InsightsRoute -> InsightsScreen(app.money, onBack = ::back)
                         Route.RecurringRoute -> BillsPage(app.money, onBack = ::back)
                         Route.FocusRoute -> FocusPage(app, onBack = ::back)

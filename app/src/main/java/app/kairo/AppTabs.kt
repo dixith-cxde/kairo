@@ -63,7 +63,7 @@ internal fun TabPage(
         )
         Tab.Finance -> FinanceScreen(
             app.money, onSearch = { open(Route.SearchRoute) }, onVoice = onVoice,
-            onAccount = { open(Route.SettingsRoute) }, onReports = { open(Route.ReportRoute) }, onOpenTx = { open(Route.TxRoute(it)) }, onBills = { open(Route.RecurringRoute) },
+            onAccount = { open(Route.SettingsRoute) }, onReports = { open(Route.ReportRoute) }, onOpenTx = { open(Route.TxRoute(it)) }, onBills = { open(Route.RecurringRoute) }, onBudgets = { open(Route.BudgetsRoute) },
             onMenu = onDrawer,
         )
         Tab.Focus -> FocusScreen(
@@ -139,13 +139,14 @@ private fun DrawerHost(
 /** Finance drawer → a page or a sheet ("account", "category" in [CreateSheets]). */
 internal fun financeAction(a: FinanceAction, open: (Route) -> Unit, sheet: (String) -> Unit) = when (a) {
     FinanceAction.Bills -> open(Route.RecurringRoute)
+    FinanceAction.Budgets -> open(Route.BudgetsRoute)
     FinanceAction.Reports -> open(Route.ReportRoute)
     FinanceAction.AddAccount -> sheet("account")
     FinanceAction.AddCategory -> sheet("category")
 }
 
 /** v2 pages with their own bottom toolbar or main button: the floating nav steps aside on these. */
-internal fun fullPage(r: Route) = r is Route.TaskRoute || r is Route.HabitRoute || r is Route.EventRoute || r is Route.TxRoute || r == Route.ReportRoute || r == Route.RecurringRoute || r == Route.FocusStatsRoute
+internal fun fullPage(r: Route) = r is Route.TaskRoute || r is Route.HabitRoute || r is Route.EventRoute || r is Route.TxRoute || r == Route.ReportRoute || r == Route.RecurringRoute || r == Route.BudgetsRoute || r == Route.FocusStatsRoute
 
 /** The v2 detail pages opened from a tab. */
 @Composable

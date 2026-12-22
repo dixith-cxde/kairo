@@ -8,6 +8,7 @@ import app.kairo.ui.common.FitText
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,12 +62,12 @@ import java.time.temporal.ChronoUnit
 
 /** Canvas spent card: "Spent in November", the big amount, a wavy budget bar (error when over), Income and Net chips. */
 @Composable
-internal fun SpentCard(month: String, spent: Long, income: Long, budget: Long?) {
+internal fun SpentCard(month: String, spent: Long, income: Long, budget: Long?, onBudgets: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val k = KairoTheme.colors
     val over = budget != null && spent > budget
     val p by animateFloatAsState(if (budget == null || budget == 0L) 0f else (spent.toFloat() / budget).coerceIn(0f, 1f), MaterialTheme.motionScheme.slowSpatialSpec(), label = "budget")
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).tourTarget("fin.spent", 28.dp).clip(RoundedCornerShape(28.dp)).background(k.item).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).tourTarget("fin.spent", 28.dp).clip(RoundedCornerShape(28.dp)).background(k.item).clickable(onClickLabel = "Budgets", onClick = onBudgets).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Spent in $month", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
         Text(Money.format(spent), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = c.onSurface)
         if (budget != null) {

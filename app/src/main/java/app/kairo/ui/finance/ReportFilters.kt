@@ -31,33 +31,47 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
-/** Period presets (canvas report filters). Custom uses its own From / To months. */
-enum class Period(val label: String) { ThisMonth("This month"), LastMonth("Last month"), Last3("Last 3 months"), Last6("Last 6 months"), ThisYear("This year"), Custom("Custom") }
+/** Period presets (report filters). Custom is any From – To range of days. */
+enum class Period(val label: String, val icon: Int) {
+    ThisMonth("This month", app.kairo.R.drawable.ic_today), LastMonth("Last month", app.kairo.R.drawable.ic_history),
+    Last3("Last 3 months", app.kairo.R.drawable.ic_date_range), Last6("Last 6 months", app.kairo.R.drawable.ic_date_range),
+    ThisYear("This year", app.kairo.R.drawable.ic_calendar_month), Custom("Custom", app.kairo.R.drawable.ic_edit),
+}
 
 /** What a report covers. Empty sets mean "All". */
 data class ReportQuery(
     val income: Boolean = false, val period: Period = Period.Last6,
-    val from: YearMonth = YearMonth.now().minusMonths(5), val to: YearMonth = YearMonth.now(),
+    val from: LocalDate = LocalDate.now().minusMonths(1).plusDays(1), val to: LocalDate = LocalDate.now(),
     val accounts: Set<Long> = emptySet(), val categories: Set<Long> = emptySet(), val tags: Set<String> = emptySet(),
 ) {
     /** First and last day the report covers. */
-    fun range(today: LocalDate = LocalDate.now()): Pair<LocalDate, LocalDate> {
-        val now = YearMonth.from(today)
-        return when (period) {
-            Period.ThisMonth -> now.atDay(1) to today
-            Period.LastMonth -> now.minusMonths(1).let { it.atDay(1) to it.atEndOfMonth() }
-            Period.Last3 -> now.minusMonths(2).atDay(1) to today
-            Period.Last6 -> now.minusMonths(5).atDay(1) to today
-            Period.ThisYear -> today.withDayOfYear(1) to today
-            Period.Custom -> from.atDay(1) to minOf(to.atEndOfMonth(), today)
-        }
-    }
-    fun title(): String = if (period != Period.Custom) period.label
-        else if (from == to) from.format(MonthYear) else from.format(Mon) + " – " + to.format(MonthYear)
+    fun range(today: LocalDate = LocalDate.now()): Pair<LocalDate, LocalDate> = period.range(today, from, to)
+    fun title(): String = if (period != Period.Custom) period.label else span(from, to)
 }
 
-private val Mon = DateTimeFormatter.ofPattern("MMM")
-private val MonthYear = DateTimeFormatter.ofPattern("MMM yyyy")
+/** A preset's days; Custom uses [from]–[to], never past today. */
+fun Period.range(today: LocalDate, from: LocalDate, to: LocalDate): Pair<LocalDate, LocalDate> {
+    val now = YearMonth.from(today)
+    return when (this) {
+        Period.ThisMonth -> now.atDay(1) to today
+        Period.LastMonth -> now.minusMonths(1).let { it.atDay(1) to it.atEndOfMonth() }
+        Period.Last3 -> now.minusMonths(2).atDay(1) to today
+        Period.Last6 -> now.minusMonths(5).atDay(1) to today
+        Period.ThisYear -> today.withDayOfYear(1) to today
+        Period.Custom -> from to minOf(to, today)
+    }
+}
+
+/** "3 – 19 Dec", "3 Oct – 19 Dec", "3 Oct 2025 – 19 Dec 2026": only as much as needed. */
+fun span(a: LocalDate, b: LocalDate): String = when {
+    a == b -> a.format(DMonY)
+    a.year != b.year -> a.format(DMonY) + " – " + b.format(DMonY)
+    a.month == b.month -> "${a.dayOfMonth} – " + b.format(DMon)
+    else -> a.format(DMon) + " – " + b.format(DMon)
+}
+
+private val DMon = DateTimeFormatter.ofPattern("d MMM")
+private val DMonY = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 /** Show: Spending | Income (the shared Expressive connected group). */
 @Composable
@@ -70,26 +84,6 @@ internal fun ShowGroup(income: Boolean, onPick: (Boolean) -> Unit) {
         colors = ToggleButtonDefaults.colors(containerColor = k.chip, contentColor = c.onSurfaceVariant, checkedContainerColor = c.primary, checkedContentColor = c.onPrimary),
         contentPadding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight),
     ) { v, _ -> FitText(if (v) "Income" else "Spending", style = MaterialTheme.typography.labelLarge) }
-}
-
-/** A titled card of filter chips; [all] is the "All" chip state when [allLabel] is set. */
-@Composable
-internal fun ChipCard(title: String, i: Int, n: Int, content: @Composable () -> Unit) {
-    GroupItem(i, n) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) { content() }
-    }
-}
-
-/** One filter chip, with a colour dot when [dot] is set (canvas: accounts and categories). */
-@Composable
-internal fun Pick(label: String, on: Boolean, dot: Color? = null, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    FilterChip(
-        selected = on, onClick = onClick, label = { FitText(label) },
-        leadingIcon = dot?.let { { Box(Modifier.size(8.dp).background(it, CircleShape)) } },
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.secondaryContainer, selectedLabelColor = c.onSecondaryContainer),
-    )
 }
 
 /** Toggle one id in a set; picking every one means All (an empty set). */

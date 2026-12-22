@@ -74,7 +74,7 @@ import java.util.Locale
  * ‹ › move by month. Tap an account tile to see its activity.
  */
 @Composable
-fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> Unit, onAccount: () -> Unit, onReports: () -> Unit, onOpenTx: (Long) -> Unit = {}, onBills: () -> Unit = {}, onMenu: () -> Unit = {}) {
+fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> Unit, onAccount: () -> Unit, onReports: () -> Unit, onOpenTx: (Long) -> Unit = {}, onBills: () -> Unit = {}, onMenu: () -> Unit = {}, onBudgets: () -> Unit = {}) {
     val app = LocalKairoApp.current
     val c = MaterialTheme.colorScheme
     val k = KairoTheme.colors
@@ -166,7 +166,7 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                         }
                     }
                 } else {
-                    item(key = "spent") { SpentCard(monthName, spent, income, budget) }
+                    item(key = "spent") { SpentCard(monthName, spent, income, budget, onBudgets) }
                     if (monthOff == 0 && accFilter == null) item(key = "bills") {
                         BillsBlock(bills, today, billsOpen, onToggle = { billsOpen = !billsOpen },
                             onPay = { b -> haptic.performHapticFeedback(HapticFeedbackType.ToggleOn); scope.launch { money.pay(b); snackbar.showSnackbar("Paid ${b.name}") } },

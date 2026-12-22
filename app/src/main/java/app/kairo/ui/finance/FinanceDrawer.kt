@@ -22,7 +22,7 @@ import app.kairo.R
 import app.kairo.ui.theme.KairoTheme
 
 /** What the Finance drawer can open (canvas `finDrawer`). */
-enum class FinanceAction { Bills, Reports, AddAccount, AddCategory }
+enum class FinanceAction { Bills, Budgets, Reports, AddAccount, AddCategory }
 
 /**
  * Canvas "Finance drawer": Bills & subscriptions, Reports, Add account, Add category. Ivy Wallet
@@ -36,10 +36,11 @@ fun FinanceDrawerContent(onAction: (FinanceAction) -> Unit) {
             Text("Kairo", style = MaterialTheme.typography.headlineSmall, color = c.onSurface, modifier = Modifier.padding(start = 12.dp))
             Text("Finance", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 24.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Item(R.drawable.ic_event_repeat, "Bills & subscriptions", 0, 4) { onAction(FinanceAction.Bills) }
-                Item(R.drawable.ic_bar_chart, "Reports", 1, 4) { onAction(FinanceAction.Reports) }
-                Item(R.drawable.ic_add_card, "Add account", 2, 4) { onAction(FinanceAction.AddAccount) }
-                Item(R.drawable.ic_category, "Add category", 3, 4) { onAction(FinanceAction.AddCategory) }
+                Item(R.drawable.ic_event_repeat, "Bills & subscriptions", 0, 5) { onAction(FinanceAction.Bills) }
+                Item(R.drawable.ic_savings, "Budgets", 1, 5) { onAction(FinanceAction.Budgets) }
+                Item(R.drawable.ic_bar_chart, "Reports", 2, 5) { onAction(FinanceAction.Reports) }
+                Item(R.drawable.ic_add_card, "Add account", 3, 5) { onAction(FinanceAction.AddAccount) }
+                Item(R.drawable.ic_category, "Add category", 4, 5) { onAction(FinanceAction.AddCategory) }
             }
         }
     }
