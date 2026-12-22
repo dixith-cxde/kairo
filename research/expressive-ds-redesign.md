@@ -31,4 +31,7 @@ Each step: compile-check with `--max-workers=2`, install debug on the vivo at th
 ## Progress
 
 - [x] 1 Theme foundations (tonal surfaces, wallpaper default, DS type scale, SmoothCornerShape + Smooth.*, Segmented 24/8 on all SegmentedListItems, Motion tokens + DS push/pop)
-- [ ] 2 App shell + floating nav bar
+- [x] 2 Floating nav bar (90dp squircle surfaceContainer bar, icon + label tabs, bouncy secondaryContainer pill, bottom fade; + FAB 16dp above its right end; `NavBarClearance` for list bottom padding). Hide-on-scroll dropped (design-system keeps the bar). Installed on the vivo, not yet seen on screen (phone was locked).
+- [ ] 3 Shared components (rows, sheets, top bars, empty states), then ScreenSurface depth on pushed pages
+
+Notes: the owner's phone keeps its saved theme choices (Dark, wallpaper off) because only defaults changed; tonal surfaces show either way. Root-tab lists still use their old bottom padding (120–168dp): switch them to `NavBarClearance` + inset as each screen is rebuilt.
