@@ -2,6 +2,8 @@
 
 package app.kairo.ui.update
 
+import app.kairo.ui.common.KairoSheet
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -77,7 +79,7 @@ fun UpdatePrompt() {
         if (updater.canInstall()) updater.downloadAndInstall(scope, release) else allow.launch(updater.installPermissionIntent())
     }
 
-    ModalBottomSheet(onDismissRequest = ::later, sheetState = sheet) {
+    KairoSheet(onDismissRequest = ::later, sheetState = sheet) {
         Column(
             Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

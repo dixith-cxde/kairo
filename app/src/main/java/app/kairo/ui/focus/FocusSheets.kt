@@ -2,6 +2,8 @@
 
 package app.kairo.ui.focus
 
+import app.kairo.ui.common.KairoSheet
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -61,7 +63,7 @@ private fun FocusSheet(
     val scope = rememberCoroutineScope()
     val c = MaterialTheme.colorScheme
     fun close(then: () -> Unit) { scope.launch { sheet.hide() }.invokeOnCompletion { then(); onDismiss() } }
-    ModalBottomSheet(onDismissRequest = onCancel, sheetState = sheet, containerColor = KairoTheme.colors.bg) {
+    KairoSheet(onDismissRequest = onCancel, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             Text(title, style = MaterialTheme.typography.headlineSmall, color = c.onSurface, modifier = Modifier.padding(start = 8.dp))
             if (summary != null) Text(summary, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 4.dp))

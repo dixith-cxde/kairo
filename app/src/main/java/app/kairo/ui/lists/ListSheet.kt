@@ -2,6 +2,8 @@
 
 package app.kairo.ui.lists
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.rememberKeyboardCloser
 
 import androidx.compose.animation.core.animateDpAsState
@@ -83,7 +85,7 @@ fun ListSheet(list: TaskList?, openCount: Int, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { if (list == null) focus.requestFocus() }
     val closeKeyboard = rememberKeyboardCloser()
     fun close() = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.padding(horizontal = 8.dp)) {
                 Text(if (list == null) "New list" else "Edit list", style = MaterialTheme.typography.headlineSmall)

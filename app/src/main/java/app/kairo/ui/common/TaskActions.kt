@@ -83,7 +83,7 @@ fun TaskOptionsSheet(task: Task, onOpen: (Task) -> Unit, onToggle: (Task) -> Uni
     val closeKeyboard = rememberKeyboardCloser()
     fun close(then: () -> Unit = {}) = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text(task.title, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 2,
                 modifier = Modifier.padding(start = 4.dp, bottom = 16.dp))

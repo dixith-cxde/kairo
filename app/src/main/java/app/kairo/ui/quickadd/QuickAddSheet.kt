@@ -2,6 +2,8 @@
 
 package app.kairo.ui.quickadd
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.rememberKeyboardCloser
 
 import app.kairo.ui.common.FitText
@@ -151,7 +153,7 @@ fun QuickAddSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.padding(horizontal = 20.dp)) {
             Text(
                 "New task in ${list?.name ?: "Inbox"}",

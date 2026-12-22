@@ -2,6 +2,8 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.KairoSheet
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -117,7 +119,7 @@ fun BillSheet(money: MoneyRepository, bill: RecurringEntity?, onDismiss: () -> U
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

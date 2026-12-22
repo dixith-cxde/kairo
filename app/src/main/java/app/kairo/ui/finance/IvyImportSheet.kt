@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.rememberKeyboardCloser
 
 import android.net.Uri
@@ -98,7 +100,7 @@ fun IvyImportSheet(money: MoneyRepository, onDismiss: () -> Unit, onDone: (Strin
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val closeKeyboard = rememberKeyboardCloser()
     fun close() = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 16.dp)) {
             Text("Import from Ivy Wallet", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {

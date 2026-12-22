@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.rememberKeyboardCloser
 
 import androidx.compose.foundation.background
@@ -137,8 +139,8 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
         close()
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg,
+    KairoSheet(
+        onDismissRequest = onDismiss, sheetState = sheet,
         // A slim handle: the default one's 22dp above and below left a gap over the form.
         dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 10.dp).size(32.dp, 4.dp).background(c.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp))) },
     ) {

@@ -2,6 +2,8 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.animation.AnimatedVisibility
@@ -177,7 +179,7 @@ private fun CategoryListSheet(
 ) {
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text("Category", style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
             val rows: List<CategoryEntity?> = (if (optional) listOf(null) else emptyList<CategoryEntity?>()) + cats

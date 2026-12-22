@@ -2,6 +2,8 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.rememberKeyboardCloser
 
 import app.kairo.ui.common.FitText
@@ -137,7 +139,7 @@ internal fun TimeSheet(initial: LocalTime, onDismiss: () -> Unit, onPick: (Local
     var m by remember { mutableIntStateOf(initial.minute) }
     val closeKeyboard = rememberKeyboardCloser()
     fun close(then: () -> Unit = {}) = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = KairoTheme.colors.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             ExpressiveTimePicker(h, m, { hh, mm -> h = hh; m = mm })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

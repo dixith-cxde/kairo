@@ -2,6 +2,8 @@
 
 package app.kairo.ui.settings
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.shapes.Segmented
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,7 +115,7 @@ fun AboutSection() {
         supportingContent = { Text("CC BY-NC-SA 4.0 · © 2026 dixith-cxde") },
     ) { Text("Kairo's license") }
 
-    if (credits) ModalBottomSheet(onDismissRequest = { credits = false }) {
+    if (credits) KairoSheet(onDismissRequest = { credits = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text("Credits & licenses", style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
             Text("Tap one to read its license, or open its page.", style = MaterialTheme.typography.bodyMedium,
@@ -144,7 +146,7 @@ fun AboutSection() {
 private fun LicenseSheet(assetPath: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val text = remember(assetPath) { runCatching { context.assets.open(assetPath).bufferedReader().use { it.readText() } }.getOrDefault("") }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(
             text,
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),

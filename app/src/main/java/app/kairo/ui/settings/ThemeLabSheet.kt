@@ -3,6 +3,8 @@
 
 package app.kairo.ui.settings
 
+import app.kairo.ui.common.KairoSheet
+
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,7 +68,7 @@ internal fun ThemeLabSheet(onDismiss: () -> Unit) {
     var style by remember { mutableStateOf(current?.style ?: ThemeLab.Style.TonalSpot) }
     fun pick(seed: Int, s: ThemeLab.Style = style) = ThemeLab.set(context, ThemeLab.Pick(seed, s))
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = k.bg, scrimColor = Color.Transparent) {
+    KairoSheet(onDismissRequest = onDismiss, scrimColor = Color.Transparent) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Theme lab", style = MaterialTheme.typography.headlineSmallEmphasized, color = c.onSurface)
 

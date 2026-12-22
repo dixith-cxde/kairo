@@ -2,6 +2,8 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.KairoSheet
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,7 +104,7 @@ fun AccountSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -172,7 +174,7 @@ private fun DeleteAccountSheet(money: MoneyRepository, account: AccountEntity, o
     val scope = rememberCoroutineScope()
     var count by remember { mutableIntStateOf(-1) }
     LaunchedEffect(account.id) { count = money.transactionCount(account.id) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    KairoSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Delete ${account.name}?", style = MaterialTheme.typography.headlineSmallEmphasized)
             Text(

@@ -2,6 +2,8 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.MenuScroll
 import app.kairo.ui.common.rememberKeyboardCloser
 
@@ -134,7 +136,7 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
         close()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding()) {
             Text("New event", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
             if (!granted) {

@@ -2,6 +2,8 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.MenuScroll
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -170,7 +172,7 @@ fun AddTransactionSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Box {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 16.dp),
@@ -314,7 +316,7 @@ internal fun NewCategorySheet(income: Boolean, onDismiss: () -> Unit, onCreate: 
     var color by rememberSaveable { mutableStateOf(ListColor.Coral) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(if (income) "New income category" else "New category", style = MaterialTheme.typography.headlineSmallEmphasized)

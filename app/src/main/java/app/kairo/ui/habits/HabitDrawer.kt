@@ -2,6 +2,8 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.rememberKeyboardCloser
 
 import androidx.compose.foundation.background
@@ -122,7 +124,7 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
         else -> habit.streak().let { s -> "$s-day streak · " } + habit.total() + " check-ins"
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding()) {
             Text(title, style = MaterialTheme.typography.headlineSmall, color = c.onSurface, modifier = Modifier.padding(start = 8.dp))
             Text(sub, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = c.primary, modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 16.dp))

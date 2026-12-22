@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.rememberKeyboardCloser
 
 import app.kairo.ui.common.FitText
@@ -73,7 +75,7 @@ fun NewAccountSheet(money: MoneyRepository, onDismiss: () -> Unit, onDone: (Stri
     val types = listOf(AccountType.Bank, AccountType.UPI, AccountType.Cash, AccountType.Card, AccountType.Wallet)
     val closeKeyboard = rememberKeyboardCloser()
     fun close() = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding()) {
             Text("New account", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
             BasicTextField(

@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.foundation.layout.Arrangement
@@ -143,7 +145,7 @@ private fun PickSheet(title: String, allLabel: String, opts: List<Opt>, initial:
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf(initial) }
     fun close() = scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = KairoTheme.colors.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 20.dp, bottom = 12.dp))
         LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(horizontal = 16.dp)) {
             item {
@@ -184,7 +186,7 @@ private fun RangeSheet(from: LocalDate, to: LocalDate, onDismiss: () -> Unit, on
     )
     val a = state.selectedStartDateMillis?.day()
     val b = state.selectedEndDateMillis?.day()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = KairoTheme.colors.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         DateRangePicker(
             state, Modifier.fillMaxWidth().heightIn(max = 520.dp),
             title = { Text("Custom period", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 20.dp, top = 4.dp)) },

@@ -314,7 +314,7 @@ fun MoneySelectionToolbar(selection: Selection, txs: List<TransactionEntity>, mo
 fun ListPickerSheet(lists0: List<TaskList>, title: String, selectedId: Long? = null, onDismiss: () -> Unit, onPick: (TaskList) -> Unit) {
     val lists = listOf(TaskList.None) + lists0 // Inbox = no list
     val k = KairoTheme.colors
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    KairoSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
             lists.forEachIndexed { i, l ->

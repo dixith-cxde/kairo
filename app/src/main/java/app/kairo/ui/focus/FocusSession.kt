@@ -2,6 +2,8 @@
 
 package app.kairo.ui.focus
 
+import app.kairo.ui.common.KairoSheet
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +53,7 @@ fun SessionSheet(app: KairoApplication, x: FocusSessionEntity, item: FocusItem, 
     val haptic = LocalHapticFeedback.current
     val end = x.startedAt + x.minutes * 60_000L + x.pausedMs
     fun close(then: () -> Unit) { scope.launch { sheet.hide() }.invokeOnCompletion { then(); onDismiss() } }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = KairoTheme.colors.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.padding(start = 8.dp)) {
                 Text(item.title, style = MaterialTheme.typography.headlineSmall, color = c.onSurface)

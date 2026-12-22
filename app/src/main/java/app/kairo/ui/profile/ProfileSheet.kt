@@ -2,6 +2,8 @@
 
 package app.kairo.ui.profile
 
+import app.kairo.ui.common.KairoSheet
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,7 +54,7 @@ fun ProfileSheet(currentName: String, onDismiss: () -> Unit) {
         scope.launch { app.settings.setName(name) }
         close()
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = KairoTheme.colors.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text("Your profile", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 8.dp))
             ProfileEditor(name, { name = it }, onDone = ::save)

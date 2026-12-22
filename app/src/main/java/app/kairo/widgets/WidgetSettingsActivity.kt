@@ -2,6 +2,8 @@
 
 package app.kairo.widgets
 
+import app.kairo.ui.common.KairoSheet
+
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -67,7 +69,7 @@ class WidgetSettingsActivity : ComponentActivity() {
                     if (save) { WidgetPrefs.setAlpha(this@WidgetSettingsActivity, id, alpha); app.appScope.launch { updateAllWidgets(app) } }
                     sheet.hide()
                 }.invokeOnCompletion { finish() }
-                ModalBottomSheet(onDismissRequest = { finish() }, sheetState = sheet) {
+                KairoSheet(onDismissRequest = { finish() }, sheetState = sheet) {
                     Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Widget", style = MaterialTheme.typography.headlineSmall)
                         Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {

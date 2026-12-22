@@ -120,7 +120,7 @@ fun DateSheet(
     val closeKeyboard = rememberKeyboardCloser()
     fun close(after: () -> Unit) = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { after() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

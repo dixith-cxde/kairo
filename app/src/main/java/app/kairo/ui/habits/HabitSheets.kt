@@ -2,6 +2,8 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.common.rememberKeyboardCloser
 
 import app.kairo.ui.common.ExpressiveGroup
@@ -55,7 +57,7 @@ private fun Drawer(title: String, onDismiss: () -> Unit, action: String, danger:
     val c = MaterialTheme.colorScheme
     val closeKeyboard = rememberKeyboardCloser()
     fun close(then: () -> Unit = {}) = scope.launch { closeKeyboard(); sheet.hide() }.invokeOnCompletion { onDismiss(); then() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = KairoTheme.colors.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp))
             body()

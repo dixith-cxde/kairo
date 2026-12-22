@@ -82,7 +82,7 @@ fun RepeatSheet(current: Repeat?, due: LocalDate?, onDismiss: () -> Unit, onPick
     var days by rememberSaveable { mutableStateOf(current?.days?.map { it.value }?.toSet() ?: setOf(day.value)) }
     val built = Repeat(unit, interval, if (unit == Repeat.Unit.Week) days.map(DayOfWeek::of).toSet() else emptySet())
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp),
         ) {

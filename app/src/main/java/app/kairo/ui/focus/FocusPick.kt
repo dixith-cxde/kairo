@@ -2,6 +2,8 @@
 
 package app.kairo.ui.focus
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.foundation.layout.Column
@@ -60,7 +62,7 @@ fun FocusPickSheet(items: FocusItems, selected: String, onDismiss: () -> Unit, o
         }
     }
     fun pick(it: FocusItem) { closeKeyboard(); scope.launch { sheet.hide() }.invokeOnCompletion { _ -> onPick(it); onDismiss() } }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = k.bg) {
+    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text("Focus on", style = MaterialTheme.typography.headlineSmall, color = c.onSurface, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
             TextField(

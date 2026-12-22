@@ -2,6 +2,8 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.KairoSheet
+
 import app.kairo.ui.shapes.Segmented
 
 import app.kairo.ui.common.ExpressiveTimePicker
@@ -132,7 +134,7 @@ fun HabitDetailSheet(habit: Habit, onEdit: () -> Unit, onDismiss: () -> Unit) {
     var month by remember { mutableStateOf(YearMonth.now()) }
     val today = LocalDate.now()
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    KairoSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(28.dp).background(k.accent(h.color), HabitLook.polygon(h.shapeName).toShape()))
