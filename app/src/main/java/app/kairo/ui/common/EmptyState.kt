@@ -50,9 +50,9 @@ fun EmptyState(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
-    size: Dp = 200.dp,
-    // Gray like the chips, not an accent: an empty state is quiet (owner, 2026-12-04).
-    color: Color = app.kairo.ui.theme.KairoTheme.colors.chip,
+    size: Dp = 120.dp,
+    // design-system: one shaped icon badge on an accent container, one line, one action.
+    color: Color = MaterialTheme.colorScheme.primaryContainer,
     /** v2 canvas empty state: a turning Cookie-12 with this icon on it (otherwise a random 1.3.1 shape). */
     icon: Int? = null,
     action: (@Composable () -> Unit)? = null,
@@ -72,12 +72,12 @@ fun EmptyState(
             Box(Modifier.matchParentSize().graphicsLayer { rotationZ = spin }.background(color, shape.toShape()))
             if (icon != null) androidx.compose.material3.Icon(
                 androidx.compose.ui.res.painterResource(icon), null, Modifier.size(size * 0.4f),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
-        Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.onSurface,
+        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-        Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (body.isNotEmpty()) Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (action != null) Box(Modifier.padding(top = 4.dp)) { action() }
     }
 }

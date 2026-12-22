@@ -28,12 +28,16 @@ Kept from Kairo because the design-system says nothing against them: tabular dig
 
 Each step: compile-check with `--max-workers=2`, install debug on the vivo at the end of a batch.
 
+## Owner feedback
+
+- 2026-12-22: "the UI still looks the same, nothing fun carried over". The fun parts (press-scale springs, shape badges, hero cards, morphing blobs, count-ups) must land with each screen rebuild, starting with Tasks.
+
 ## Progress
 
 - [x] 1 Theme foundations (tonal surfaces, wallpaper default, DS type scale, SmoothCornerShape + Smooth.*, Segmented 24/8 on all SegmentedListItems, Motion tokens + DS push/pop)
 - [x] 2 Floating nav bar (90dp squircle surfaceContainer bar, icon + label tabs, bouncy secondaryContainer pill, bottom fade; + FAB 16dp above its right end; `NavBarClearance` for list bottom padding). Hide-on-scroll dropped (design-system keeps the bar). Installed on the vivo, not yet seen on screen (phone was locked).
 - [x] 2b Owner, 2026-12-22: nav back to the earlier v2 bar — icons-only pill sized to its tabs, solid primary selected pill, the + right beside it at the end, hide-on-scroll. The design-system 90dp labelled bar is dropped.
 - [x] 2 checked on the vivo (Tasks, Finance): tonal surfaces, labelled bar, bottom fade all right.
-- [~] 3 Shared components: done — every drawer goes through `ui/common/KairoSheet` (surfaceContainerLow, 32dp squircle top). Still to do: collapsing large-title top bar, list row, empty state, undo bar, (rows, sheets, top bars, empty states), then ScreenSurface depth on pushed pages
+- [~] 3 Shared components: done — every drawer goes through `ui/common/KairoSheet` (surfaceContainerLow, 32dp squircle top). Also done: `CollapsingTopBar` + `rememberCollapsingHeader` (180dp → 64dp, width-axis title; on Trash so far), empty state = 120dp shape badge on primaryContainer. Tasks List view: view chips above the week, list chips below (owner). Still to do: list row press-scale, undo bar, (rows, sheets, top bars, empty states), then ScreenSurface depth on pushed pages
 
 Notes: the owner's phone keeps its saved theme choices (Dark, wallpaper off) because only defaults changed; tonal surfaces show either way. Root-tab lists still use their old bottom padding (120–168dp): switch them to `NavBarClearance` + inset as each screen is rebuilt.

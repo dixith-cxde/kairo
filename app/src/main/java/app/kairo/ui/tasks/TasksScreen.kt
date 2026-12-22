@@ -180,16 +180,17 @@ fun TasksScreen(
                     timeline(today, now, tasks, listMap, selection, room, timeW, toggle, onOpen)
                     return@LazyColumn
                 }
+                // Owner, 2026-12-22: the view chips sit above the week, the list chips below it.
+                // The bottom gap sits outside the tour target, so the outline hugs the 40dp group.
+                item(key = "views") {
+                    ViewGroup(view, Modifier.padding(top = 4.dp, bottom = 8.dp).tourTarget("views", 20.dp)) { view = it; dayEpoch = null; selection.clear() }
+                }
                 // The week replaces the blue hero card (owner, 2026-12-11); picking a day shows that day.
                 // While a chip view shows, no day is picked in the week.
                 item(key = "week") {
                     TaskWeek(if (view == TaskView.Today) day else null, today, { it in openDays }) { d ->
                         dayEpoch = d.toEpochDay().takeIf { d != today }; view = TaskView.Today; selection.clear()
                     }
-                }
-                // The bottom gap sits outside the tour target, so the outline hugs the 40dp group.
-                item(key = "views") {
-                    ViewGroup(view, Modifier.padding(bottom = 4.dp).tourTarget("views", 20.dp)) { view = it; dayEpoch = null; selection.clear() }
                 }
                 // Nothing to show: the filters fold away, leaving the empty state (owner, 2026-12-04).
                 // A picked list keeps its filters so you can switch back.
@@ -259,7 +260,7 @@ internal fun Empty(view: TaskView, hadToday: Boolean, isToday: Boolean = true) {
         TaskView.Done -> "Nothing done yet" to "Finished tasks show here."
         TaskView.All -> "No tasks" to "Add one with +."
     }
-    EmptyState(title = title, body = body, size = 120.dp, modifier = Modifier.padding(top = 24.dp),
+    EmptyState(title = title, body = body, modifier = Modifier.padding(top = 24.dp),
         icon = if (view == TaskView.Overdue || view == TaskView.Done) R.drawable.ic_check else R.drawable.ic_task_alt)
 }
 

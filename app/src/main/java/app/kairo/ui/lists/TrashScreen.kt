@@ -46,6 +46,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairo.R
 import app.kairo.data.model.Task
 import app.kairo.ui.common.EmptyState
+import app.kairo.ui.common.CollapsingTopBar
+import app.kairo.ui.common.rememberCollapsingHeader
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import app.kairo.ui.common.LocalAppSnackbar
 import app.kairo.ui.common.LocalKairoApp
 import app.kairo.ui.theme.KairoTheme
@@ -68,24 +73,12 @@ fun TrashScreen(onBack: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val trash by app.repository.trash.collectAsStateWithLifecycle(initialValue = emptyList())
     val now = System.currentTimeMillis()
-    Scaffold(
-        containerColor = k.bg,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Trash", style = MaterialTheme.typography.titleLargeEmphasized)
-                        Text("Deleted for good after 30 days", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                    }
-                },
-                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = k.bg),
-            )
-        },
-    ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 48.dp)) {
+    val list = rememberLazyListState()
+    val header = rememberCollapsingHeader(list)
+    Box(Modifier.fillMaxSize().background(k.bg).nestedScroll(header.connection)) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 180.dp + 8.dp, bottom = 48.dp)) {
             if (trash.isEmpty()) item(key = "empty") {
-                EmptyState("Trash is empty", "", Modifier.padding(top = 24.dp), size = 160.dp, icon = R.drawable.ic_auto_delete)
+                EmptyState("Trash is empty", "", Modifier.padding(top = 24.dp), icon = R.drawable.ic_auto_delete)
             }
             itemsIndexed(trash, key = { _, p -> "t${p.first.id}" }) { i, (t, at) ->
                 val left = (30 - ((now - at) / 86_400_000L)).coerceAtLeast(1)
@@ -108,6 +101,7 @@ fun TrashScreen(onBack: () -> Unit) {
                 }
             }
         }
+        CollapsingTopBar("Trash", header, onBack, subtitle = "Deleted for good after 30 days")
     }
 }
 

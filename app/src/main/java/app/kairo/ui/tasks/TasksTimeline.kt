@@ -98,7 +98,7 @@ internal fun LazyListScope.timeline(
     val timed = day.filter { it.time != null }.sortedBy { it.time }
     val anytime = day.filter { it.time == null }.sortedBy { it.done }
     if (day.isEmpty()) {
-        item(key = "tl-empty") { EmptyState("A clear day", "Nothing due today.", size = 120.dp, modifier = Modifier.padding(top = 24.dp), icon = R.drawable.ic_task_alt) }
+        item(key = "tl-empty") { EmptyState("A clear day", "Nothing due today.", modifier = Modifier.padding(top = 24.dp), icon = R.drawable.ic_task_alt) }
         return
     }
     val steps = buildList {

@@ -110,7 +110,7 @@ fun ListDetailScreen(vm: ListDetailViewModel, onBack: () -> Unit, onOpenTask: (T
                     filter == ListFilter.NoDate -> "Everything has a date" to "Tasks without a date show here."
                     else -> "All clear" to "Add a task with + and it lands in ${s.title}."
                 }
-                app.kairo.ui.common.EmptyState(title, body, Modifier.padding(top = 24.dp), size = 180.dp)
+                app.kairo.ui.common.EmptyState(title, body, Modifier.padding(top = 24.dp))
             }
             s.sections.forEach { (title, tasks) ->
                 item(key = "h-$title") {

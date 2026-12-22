@@ -66,7 +66,7 @@ import app.kairo.ui.common.slowSpin
 import app.kairo.ui.shapes.polygon
 import app.kairo.ui.theme.KairoTheme
 /**
- * All · Overdue · Upcoming · Done across the full width, under the week (owner, 2026-12-12: no
+ * All · Overdue · Upcoming · Done across the full width, above the week (owner, 2026-12-22; was under it, 2026-12-12: no
  * Today chip; the week picks the day). Nothing is picked while the day view shows; tapping the
  * picked chip again goes back to the day.
  */

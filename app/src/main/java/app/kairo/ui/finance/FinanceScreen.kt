@@ -186,7 +186,7 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                         ) { TypeFilter(kind) { kindName = it?.name } }
                     }
                     if (days.isEmpty() && !noAccounts) item(key = "empty") {
-                        EmptyState("No transactions", "", size = 120.dp, icon = R.drawable.ic_receipt_long, modifier = Modifier.padding(top = 16.dp))
+                        EmptyState("No transactions", "", icon = R.drawable.ic_receipt_long, modifier = Modifier.padding(top = 16.dp))
                     }
                     days.forEach { (d, list) ->
                         item(key = "d$d") { DayHeader(dayLabel(d), list.sumOf { if (it.kind == TxKind.Transfer) 0 else it.signedPaise() }) }
