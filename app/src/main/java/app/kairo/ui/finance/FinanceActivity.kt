@@ -2,6 +2,7 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.onboarding.tourTarget
 import app.kairo.ui.common.FitText
@@ -105,7 +106,7 @@ internal fun BillsBlock(bills: List<RecurringEntity>, today: LocalDate, open: Bo
     val shown = bills.take(3)
     val n = if (open) shown.size + 2 else 1
     Column(Modifier.padding(top = 16.dp)) {
-        SegmentedListItem(
+        SegmentedListItem(modifier = Modifier.pressBounce(), 
             onClick = onToggle,
             shapes = ListItemDefaults.shapes(shape = seg(0, n), pressedShape = RoundedCornerShape(28.dp)),
             colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -119,7 +120,7 @@ internal fun BillsBlock(bills: List<RecurringEntity>, today: LocalDate, open: Bo
                 onClick = {},
                 shapes = ListItemDefaults.shapes(shape = seg(i + 1, n)),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
-                modifier = Modifier.padding(top = 3.dp),
+                modifier = (Modifier.padding(top = 3.dp)).pressBounce(),
                 supportingContent = {
                     Text((if (days < 0) "Overdue · " else if (days == 0L) "Due today · " else "Due " + b.nextDue.format(Short) + " · ") + Money.format(b.amountPaise),
                         color = if (days < 0) c.error else c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
@@ -136,7 +137,7 @@ internal fun BillsBlock(bills: List<RecurringEntity>, today: LocalDate, open: Bo
         }
         if (open) SegmentedListItem(
             onClick = onAll, shapes = ListItemDefaults.shapes(shape = seg(n - 1, n), pressedShape = RoundedCornerShape(28.dp)),
-            colors = ListItemDefaults.segmentedColors(containerColor = k.item), modifier = Modifier.padding(top = 3.dp),
+            colors = ListItemDefaults.segmentedColors(containerColor = k.item), modifier = (Modifier.padding(top = 3.dp)).pressBounce(),
             trailingContent = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.onSurfaceVariant) },
         ) { Text("All bills", color = c.primary) }
     }
@@ -185,7 +186,7 @@ internal fun TxRowV2(
         shapes = ListItemDefaults.shapes(shape = seg(i, n), selectedShape = RoundedCornerShape(28.dp), pressedShape = RoundedCornerShape(28.dp)),
         colors = app.kairo.ui.common.selectableRowColors(),
         contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
-        modifier = Modifier.heightIn(min = 96.dp),
+        modifier = (Modifier.heightIn(min = 96.dp)).pressBounce(),
         leadingContent = {
             if (selecting) app.kairo.ui.common.SelectBadge(selected)
             else RoundIcon(if (tx.kind == TxKind.Transfer) R.drawable.ic_swap_vert else cat?.let { categoryIcon(it.icon) } ?: R.drawable.ic_category, color, size = 48.dp)

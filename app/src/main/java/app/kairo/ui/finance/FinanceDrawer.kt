@@ -2,6 +2,7 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.pressBounce
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -49,7 +50,7 @@ fun FinanceDrawerContent(onAction: (FinanceAction) -> Unit) {
 @Composable
 private fun Item(icon: Int, label: String, i: Int, n: Int, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = onClick,
         shapes = ListItemDefaults.shapes(shape = seg(i, n), pressedShape = RoundedCornerShape(28.dp)),
         colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),

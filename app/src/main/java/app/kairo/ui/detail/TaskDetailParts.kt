@@ -2,6 +2,7 @@
 
 package app.kairo.ui.detail
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.material3.ButtonDefaults
@@ -100,7 +101,7 @@ internal fun DetailRow(
     onClick: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = onClick,
         shapes = Segmented.shapes(index, count),
         colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),

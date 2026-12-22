@@ -2,6 +2,7 @@
 
 package app.kairo.ui.lists
 
+import app.kairo.ui.common.pressBounce
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -80,7 +81,7 @@ fun EditListsScreen(onBack: () -> Unit) {
                     pressedShape = RoundedCornerShape(big),
                 ),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
-                modifier = Modifier.animateItem(placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+                modifier = (Modifier.animateItem(placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec())).pressBounce(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_label_filled), null, tint = k.accent(l.color)) },
                 supportingContent = { val n = open[l.id] ?: 0; Text("$n open task" + if (n == 1) "" else "s") },
                 trailingContent = {
@@ -99,7 +100,7 @@ fun EditListsScreen(onBack: () -> Unit) {
                 onClick = { creating = true },
                 shapes = ListItemDefaults.shapes(shape = RoundedCornerShape(28.dp)),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = (Modifier.padding(top = 16.dp)).pressBounce(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_add), null, tint = c.primary) },
             ) { Text("New list", color = c.primary) }
         }

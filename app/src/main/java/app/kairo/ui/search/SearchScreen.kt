@@ -2,6 +2,7 @@
 
 package app.kairo.ui.search
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.foundation.layout.Column
@@ -119,7 +120,7 @@ fun SearchScreen(app: KairoApplication, onBack: () -> Unit, onOpenTask: (Task) -
                 item { Header("Lists") }
                 itemsIndexed(foundLists, key = { _, l -> "l${l.id}" }) { i, l ->
                     Column(with(entrance) { Modifier.enter("l${l.id}", i) }) {
-                        SegmentedListItem(
+                        SegmentedListItem(modifier = Modifier.pressBounce(), 
                             onClick = { onOpenList(l.id) },
                             shapes = Segmented.shapes(i, foundLists.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),
@@ -144,7 +145,7 @@ fun SearchScreen(app: KairoApplication, onBack: () -> Unit, onOpenTask: (Task) -
                 item { Header("Habits") }
                 itemsIndexed(foundHabits, key = { _, h -> "h${h.id}" }) { i, h ->
                     Column(with(entrance) { Modifier.enter("h${h.id}", i) }) {
-                        SegmentedListItem(
+                        SegmentedListItem(modifier = Modifier.pressBounce(), 
                             onClick = { onOpenHabit(h.id) },
                             shapes = Segmented.shapes(i, foundHabits.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),

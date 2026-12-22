@@ -2,6 +2,7 @@
 
 package app.kairo.ui.focus
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.common.KairoSheet
 
 import app.kairo.ui.shapes.Segmented
@@ -80,7 +81,7 @@ fun FocusPickSheet(items: FocusItems, selected: String, onDismiss: () -> Unit, o
                     }
                     rows.forEachIndexed { i, it ->
                         item(key = it.key) {
-                            SegmentedListItem(
+                            SegmentedListItem(modifier = Modifier.pressBounce(), 
                                 selected = it.key == selected, onClick = { pick(it) },
                                 shapes = Segmented.shapes(i, rows.size),
                                 colors = selectableRowColors(),

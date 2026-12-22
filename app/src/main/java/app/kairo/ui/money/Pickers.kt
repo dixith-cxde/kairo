@@ -2,6 +2,7 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.common.KairoSheet
 
 import app.kairo.ui.shapes.Segmented
@@ -185,7 +186,7 @@ private fun CategoryListSheet(
             val rows: List<CategoryEntity?> = (if (optional) listOf(null) else emptyList<CategoryEntity?>()) + cats
             rows.forEachIndexed { i, ct ->
                 val on = ct?.id == selected
-                SegmentedListItem(
+                SegmentedListItem(modifier = Modifier.pressBounce(), 
                     onClick = { onPick(ct?.id) },
                     shapes = Segmented.shapes(i, rows.size),
                     colors = ListItemDefaults.segmentedColors(containerColor = if (on) c.secondaryContainer else k.item),

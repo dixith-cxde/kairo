@@ -2,6 +2,7 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.pressBounce
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -80,7 +81,7 @@ private fun Section(t: String) = Text(t, style = MaterialTheme.typography.titleS
 @Composable
 private fun CheckRow(label: String, color: Color, on: Boolean, i: Int, n: Int, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val big = 28.dp; val small = 8.dp
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = { onChange(!on) }, enabled = enabled,
         shapes = ListItemDefaults.shapes(
             shape = RoundedCornerShape(

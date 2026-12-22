@@ -2,6 +2,8 @@
 
 package app.kairo.ui.settings
 
+import androidx.compose.ui.Modifier
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
 
 import android.content.Intent
@@ -29,7 +31,7 @@ internal fun RemindersSection(catchUp: Boolean, exact: Boolean, onCatchUp: (Bool
     val context = LocalContext.current
     val k = KairoTheme.colors
     val c = MaterialTheme.colorScheme
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = {
             if (!exact) context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
         },
@@ -40,7 +42,7 @@ internal fun RemindersSection(catchUp: Boolean, exact: Boolean, onCatchUp: (Bool
         trailingContent = if (exact) { { Icon(painterResource(R.drawable.ic_task_alt), null, tint = c.tertiary) } } else null,
     ) { Text("Exact alarms") }
     Gap()
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = { onCatchUp(!catchUp) },
         shapes = Segmented.shapes(1, 2),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),

@@ -24,6 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -69,5 +75,26 @@ fun ExpressiveCheck(checked: Boolean, onToggle: () -> Unit, ring: Color, modifie
             painterResource(R.drawable.ic_check), label, tint = c.onPrimary,
             modifier = Modifier.size(18.dp).graphicsLayer { scaleX = p; scaleY = p; alpha = p.coerceIn(0f, 1f) },
         )
+    }
+}
+
+/**
+ * Press scale for anything clickable, without sharing its interaction source: watches the finger
+ * in the initial pass (consumes nothing), so clicks, long-presses and swipes still work.
+ */
+fun Modifier.pressBounce(pressed: Float = 0.96f): Modifier = composed {
+    var down by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val s by animateFloatAsState(
+        if (down) pressed else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "bounce",
+    )
+    graphicsLayer { scaleX = s; scaleY = s }.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            down = true
+            do {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+            } while (e.changes.any { it.pressed })
+            down = false
+        }
     }
 }

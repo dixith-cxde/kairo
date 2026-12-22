@@ -2,6 +2,7 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.animation.core.Animatable
@@ -230,7 +231,7 @@ fun MoneyScreen(
                             item(key = "acc${b.account.id}") {
                                 val acc = b.account
                                 Column(springItem().then(slideIn).padding(horizontal = 16.dp)) {
-                                    SegmentedListItem(
+                                    SegmentedListItem(modifier = Modifier.pressBounce(), 
                                         onClick = { onAccount(acc.id) },
                                         shapes = Segmented.shapes(i, loaded.size),
                                         colors = ListItemDefaults.segmentedColors(containerColor = k.item),

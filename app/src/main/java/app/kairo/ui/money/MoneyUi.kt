@@ -2,6 +2,7 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.foundation.background
@@ -104,7 +105,7 @@ fun TxRow(
 ) {
     val c = MaterialTheme.colorScheme
     val signed = tx.signedPaise()
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         selected = selected,
         onClick = onClick,
         onLongClick = onLongClick,

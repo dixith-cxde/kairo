@@ -2,6 +2,7 @@
 
 package app.kairo.ui.lists
 
+import app.kairo.ui.common.pressBounce
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,7 +76,7 @@ private fun DrawerItem(
     val n = count
     val c = MaterialTheme.colorScheme
     val big = 28.dp; val small = 8.dp
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = onClick,
         shapes = ListItemDefaults.shapes(
             shape = if (selected) RoundedCornerShape(big) else RoundedCornerShape(

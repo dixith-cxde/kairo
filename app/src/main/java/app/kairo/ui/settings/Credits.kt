@@ -2,6 +2,7 @@
 
 package app.kairo.ui.settings
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.common.KairoSheet
 
 import app.kairo.ui.shapes.Segmented
@@ -77,7 +78,7 @@ fun AboutSection() {
 
     val updater = (context.applicationContext as app.kairo.KairoApplication).updater
     val update by updater.state.collectAsStateWithLifecycle()
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = {
             // An update already found: bring its drawer back. Otherwise ask GitHub now.
             if (update.release != null) updater.dismissed.value = null
@@ -99,7 +100,7 @@ fun AboutSection() {
         },
     ) { Text("App updates") }
     Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = { credits = true },
         shapes = Segmented.shapes(1, 3),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -107,7 +108,7 @@ fun AboutSection() {
         supportingContent = { Text("Fonts, icons and libraries Kairo is built with") },
     ) { Text("Credits & licenses") }
     Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = { reading = "licenses/kairo-cc-by-nc-sa-4.0.txt" },
         shapes = Segmented.shapes(2, 3),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -121,7 +122,7 @@ fun AboutSection() {
             Text("Tap one to read its license, or open its page.", style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
             Credits.forEachIndexed { i, cr ->
-                SegmentedListItem(
+                SegmentedListItem(modifier = Modifier.pressBounce(), 
                     onClick = {
                         if (cr.licenseFile != null) reading = cr.licenseFile
                         else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cr.url)))

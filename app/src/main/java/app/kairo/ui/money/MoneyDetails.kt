@@ -2,6 +2,7 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.pressBounce
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import app.kairo.ui.shapes.Segmented
 
@@ -356,7 +357,7 @@ fun BudgetsScreen(money: MoneyRepository, onBack: () -> Unit) {
             fun BudgetRow(i: Int, n: Int, name: String, used: Long, b: app.kairo.data.db.BudgetEntity, accent: Color, badge: @Composable () -> Unit) {
                 val over = used > b.limitPaise
                 Column {
-                    SegmentedListItem(
+                    SegmentedListItem(modifier = Modifier.pressBounce(), 
                         onClick = { editingId = b.id },
                         shapes = Segmented.shapes(i, n),
                         colors = ListItemDefaults.segmentedColors(containerColor = if (over) c.errorContainer else k.item),
@@ -489,7 +490,7 @@ fun InsightsScreen(money: MoneyRepository, onBack: () -> Unit) {
             slices.forEachIndexed { i, (cat, amt) ->
                 item(key = "s${cat.id}") {
                     Column(Modifier.padding(top = if (i == 0) 20.dp else 0.dp)) {
-                        SegmentedListItem(
+                        SegmentedListItem(modifier = Modifier.pressBounce(), 
                             onClick = { picked = if (picked == cat.id) null else cat.id },
                             shapes = Segmented.shapes(i, slices.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = if (picked == cat.id) k.itemHigh else k.item),
@@ -580,7 +581,7 @@ fun RecurringScreen(money: MoneyRepository, onBack: () -> Unit) {
                 item(key = "r${r.id}") {
                     val late = r.nextDue.isBefore(LocalDate.now())
                     Column {
-                        SegmentedListItem(
+                        SegmentedListItem(modifier = Modifier.pressBounce(), 
                             onClick = { editing = r.id },
                             shapes = Segmented.shapes(i, items.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = k.item),

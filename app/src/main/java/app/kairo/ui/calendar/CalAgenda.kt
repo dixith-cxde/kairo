@@ -2,6 +2,7 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.pressBounce
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -61,7 +62,7 @@ internal fun EventRow(e: CalEvent, day: LocalDate, i: Int, n: Int, onOpen: () ->
         shapes = ListItemDefaults.shapes(shape = shape(i, n), pressedShape = RoundedCornerShape(28.dp)),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         contentPadding = PaddingValues(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-        modifier = Modifier.heightIn(min = 64.dp),
+        modifier = (Modifier.heightIn(min = 64.dp)).pressBounce(),
         leadingContent = {
             Box(Modifier.size(40.dp).background(c.tertiary.copy(alpha = 0.22f).compositeOver(k.item), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_event_filled), null, Modifier.size(20.dp), tint = c.tertiary)
@@ -89,7 +90,7 @@ internal fun CalTaskRow(t: Task, list: TaskList?, i: Int, n: Int, onToggle: (Tas
             shapes = ListItemDefaults.shapes(shape = shape(i, n), pressedShape = RoundedCornerShape(28.dp)),
             colors = ListItemDefaults.segmentedColors(containerColor = k.item),
             contentPadding = PaddingValues(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-            modifier = Modifier.heightIn(min = 64.dp),
+            modifier = (Modifier.heightIn(min = 64.dp)).pressBounce(),
             leadingContent = {
                 val corner by animateDpAsState(if (t.done) 8.dp else 10.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "ck")
                 val fill by animateColorAsState(if (t.done) c.primary else Color.Transparent, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "ckfill")

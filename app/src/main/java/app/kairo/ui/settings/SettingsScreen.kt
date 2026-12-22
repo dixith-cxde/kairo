@@ -2,6 +2,7 @@
 
 package app.kairo.ui.settings
 
+import app.kairo.ui.common.pressBounce
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import app.kairo.ui.shapes.Segmented
 
@@ -98,7 +99,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
             ProfileCard(settings)
 
             Header("Appearance")
-            SegmentedListItem(
+            SegmentedListItem(modifier = Modifier.pressBounce(), 
                 onClick = { scope.launch { store.setWallpaper(!settings.wallpaperColor) } },
                 shapes = Segmented.shapes(0, 3),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -111,7 +112,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
             // Content-based dynamic colour from the profile photo (only once there is a photo).
             if (settings.avatar != 0) {
                 Gap()
-                SegmentedListItem(
+                SegmentedListItem(modifier = Modifier.pressBounce(), 
                     onClick = { scope.launch { store.setPhotoColor(!settings.photoColor) } },
                     shapes = Segmented.shapes(1, 3),
                     colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -159,7 +160,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
             Header("Privacy")
             val activity = context as androidx.fragment.app.FragmentActivity
             val snackbar = app.kairo.ui.common.LocalAppSnackbar.current
-            SegmentedListItem(
+            SegmentedListItem(modifier = Modifier.pressBounce(), 
                 onClick = {},
                 shapes = Segmented.shapes(0, if (settings.appLock) 3 else 2),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -196,7 +197,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
                 }
             }
             Gap()
-            SegmentedListItem(
+            SegmentedListItem(modifier = Modifier.pressBounce(), 
                 onClick = { scope.launch { store.setBlockScreenshots(!settings.blockScreenshots) } },
                 shapes = Segmented.shapes(if (settings.appLock) 2 else 1, if (settings.appLock) 3 else 2),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -222,7 +223,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
             ) { Text("Calendar events") }
 
             Header("Help")
-            SegmentedListItem(
+            SegmentedListItem(modifier = Modifier.pressBounce(), 
                 onClick = onReplayTour,
                 shapes = Segmented.shapes(0, 1),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),

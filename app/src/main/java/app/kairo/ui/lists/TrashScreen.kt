@@ -2,6 +2,7 @@
 
 package app.kairo.ui.lists
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.foundation.layout.Box
@@ -83,7 +84,7 @@ fun TrashScreen(onBack: () -> Unit) {
             itemsIndexed(trash, key = { _, p -> "t${p.first.id}" }) { i, (t, at) ->
                 val left = (30 - ((now - at) / 86_400_000L)).coerceAtLeast(1)
                 Column(Modifier.animateItem()) {
-                    SegmentedListItem(
+                    SegmentedListItem(modifier = Modifier.pressBounce(), 
                         onClick = {}, shapes = Segmented.shapes(i, trash.size),
                         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                         supportingContent = { Text(if (left == 1L) "1 day left" else "$left days left", color = if (left <= 3) c.error else c.onSurfaceVariant,

@@ -2,6 +2,7 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.common.KairoSheet
 
 import app.kairo.ui.shapes.Segmented
@@ -90,7 +91,7 @@ internal fun ReportSetup(
         itemsIndexed(Period.entries) { i, p ->
             val on = q.period == p
             val (a, b) = p.range(today, q.from, q.to)
-            SegmentedListItem(
+            SegmentedListItem(modifier = Modifier.pressBounce(), 
                 selected = on,
                 onClick = { if (p == Period.Custom) range = true else onQ(q.copy(period = p)) },
                 shapes = Segmented.shapes(i, Period.entries.size),
@@ -108,7 +109,7 @@ internal fun ReportSetup(
             if (tagOpts.isNotEmpty()) Triple("tags", "Tags", R.drawable.ic_label_filled) to summary(q.tags, tagOpts, "Any tag") else null,
         )
         itemsIndexed(rows) { i, (row, sum) ->
-            SegmentedListItem(
+            SegmentedListItem(modifier = Modifier.pressBounce(), 
                 onClick = { pick = row.first },
                 shapes = Segmented.shapes(i, rows.size),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -149,7 +150,7 @@ private fun PickSheet(title: String, allLabel: String, opts: List<Opt>, initial:
         Text(title, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 20.dp, bottom = 12.dp))
         LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(horizontal = 16.dp)) {
             item {
-                SegmentedListItem(
+                SegmentedListItem(modifier = Modifier.pressBounce(), 
                     selected = on.isEmpty(), onClick = { on = emptySet() },
                     shapes = Segmented.shapes(0, opts.size + 1), colors = selectableRowColors(),
                     leadingContent = { Icon(painterResource(R.drawable.ic_checklist), null) },
@@ -159,7 +160,7 @@ private fun PickSheet(title: String, allLabel: String, opts: List<Opt>, initial:
             }
             itemsIndexed(opts, key = { _, o -> o.key }) { i, o ->
                 val sel = o.key in on
-                SegmentedListItem(
+                SegmentedListItem(modifier = Modifier.pressBounce(), 
                     selected = sel, onClick = { on = on.flip(o.key, opts.size) },
                     shapes = Segmented.shapes(i + 1, opts.size + 1), colors = selectableRowColors(),
                     leadingContent = { RoundIcon(o.icon, o.color) },

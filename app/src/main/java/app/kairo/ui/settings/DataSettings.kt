@@ -2,6 +2,8 @@
 
 package app.kairo.ui.settings
 
+import androidx.compose.ui.Modifier
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -30,7 +32,7 @@ internal fun DataSection() {
     // The v2 import drawer: pick the CSV, see what it holds, then import (was in the Finance drawer).
     var ivy by remember { mutableStateOf(false) }
     if (ivy) app.kairo.ui.finance.IvyImportSheet(kairo.money, onDismiss = { ivy = false }) { msg -> ivy = false; importing = msg }
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = { ivy = true },
         shapes = Segmented.shapes(0, 2),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -54,7 +56,7 @@ internal fun DataSection() {
             } }.getOrElse { "Couldn't export: ${it.message}" }
         }
     }
-    SegmentedListItem(
+    SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = { save.launch("kairo-ivy-${java.time.LocalDate.now()}.csv") },
         shapes = Segmented.shapes(1, 2),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -68,7 +70,7 @@ internal fun DataSection() {
         Gap()
         var seeded by remember { mutableStateOf(app.kairo.data.TestData.present(context)) }
         var busy by remember { mutableStateOf(false) }
-        SegmentedListItem(
+        SegmentedListItem(modifier = Modifier.pressBounce(), 
             onClick = {
                 if (busy) return@SegmentedListItem
                 busy = true
@@ -86,7 +88,7 @@ internal fun DataSection() {
         var lab by remember { mutableStateOf(false) }
         if (lab) ThemeLabSheet { lab = false }
         val pick = app.kairo.ui.theme.ThemeLab.pick
-        SegmentedListItem(
+        SegmentedListItem(modifier = Modifier.pressBounce(), 
             onClick = { lab = true },
             shapes = Segmented.shapes(1, 2),
             colors = ListItemDefaults.segmentedColors(containerColor = k.item),
