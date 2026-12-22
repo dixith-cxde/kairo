@@ -141,7 +141,7 @@ class ReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL)
-            .setSmallIcon(R.drawable.ic_task_alt)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(task.title)
             .setContentText(task.time?.let { "Due ${it}" } ?: "Due today")
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -153,7 +153,7 @@ class ReminderReceiver : BroadcastReceiver() {
             .apply {
                 if (private) setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(
                     NotificationCompat.Builder(context, ReminderScheduler.CHANNEL)
-                        .setSmallIcon(R.drawable.ic_task_alt).setContentTitle("Task reminder")
+                        .setSmallIcon(R.drawable.ic_notification).setContentTitle("Task reminder")
                         .setContentText("Unlock to see it").setCategory(NotificationCompat.CATEGORY_REMINDER).build(),
                 )
             }

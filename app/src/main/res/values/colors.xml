@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="kairo_bg">#FF0E0E0E</color>
+    <color name="kairo_bg">#FFF8F8F8</color> <!-- light launch window and splash; dark in values-night -->
 </resources>

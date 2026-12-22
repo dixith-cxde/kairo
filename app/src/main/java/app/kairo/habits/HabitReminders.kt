@@ -140,7 +140,7 @@ class HabitReminderReceiver : BroadcastReceiver() {
         )
         val streak = h.streak()
         val n = NotificationCompat.Builder(context, HabitReminders.CHANNEL)
-            .setSmallIcon(R.drawable.ic_task_alt)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(h.name)
             .setContentText(if (streak > 0) "Keep your $streak-day streak going" else "Daily habit")
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -149,7 +149,7 @@ class HabitReminderReceiver : BroadcastReceiver() {
             .addAction(0, "Done", done)
             .apply {
                 if (private) setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(
-                    NotificationCompat.Builder(context, HabitReminders.CHANNEL).setSmallIcon(R.drawable.ic_task_alt)
+                    NotificationCompat.Builder(context, HabitReminders.CHANNEL).setSmallIcon(R.drawable.ic_notification)
                         .setContentTitle("Habit reminder").setContentText("Unlock to see it").build(),
                 )
             }

@@ -81,7 +81,7 @@ class HabitCatchUpReceiver : BroadcastReceiver() {
         val title = if (open.size == 1) "1 habit left today" else "${open.size} habits left today"
         val names = open.joinToString(", ") { it.name }
         val n = NotificationCompat.Builder(context, HabitReminders.CHANNEL)
-            .setSmallIcon(R.drawable.ic_task_alt)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(names)
             .setStyle(NotificationCompat.InboxStyle().also { st -> open.take(6).forEach { st.addLine(it.name) } })
@@ -89,7 +89,7 @@ class HabitCatchUpReceiver : BroadcastReceiver() {
             .setContentIntent(tap).setAutoCancel(true)
             .apply {
                 if (private) setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(
-                    NotificationCompat.Builder(context, HabitReminders.CHANNEL).setSmallIcon(R.drawable.ic_task_alt)
+                    NotificationCompat.Builder(context, HabitReminders.CHANNEL).setSmallIcon(R.drawable.ic_notification)
                         .setContentTitle(title).setContentText("Unlock to see them").build(),
                 )
             }

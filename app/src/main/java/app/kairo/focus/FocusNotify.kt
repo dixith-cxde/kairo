@@ -49,7 +49,7 @@ internal class FocusNotify(private val app: KairoApplication) {
             else -> "Focus"
         }
         val n = NotificationCompat.Builder(app, CHANNEL)
-            .setSmallIcon(R.drawable.ic_timer)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .apply {
                 when {
@@ -79,7 +79,7 @@ internal class FocusNotify(private val app: KairoApplication) {
         }
         if (!canNotify()) return
         val n = NotificationCompat.Builder(app, DONE_CHANNEL)
-            .setSmallIcon(R.drawable.ic_timer).setContentTitle(title).setContentText(text)
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle(title).setContentText(text)
             .setAutoCancel(true).setContentIntent(openApp()).setPriority(NotificationCompat.PRIORITY_HIGH)
             .apply { if (sound == "Chime") addAction(R.drawable.ic_close, "Stop", stopAlarm()).setDeleteIntent(stopAlarm()) }
             .setSilent(true) // the alarm tone plays; the notification itself makes no sound
