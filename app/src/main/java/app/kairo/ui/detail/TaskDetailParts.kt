@@ -2,6 +2,8 @@
 
 package app.kairo.ui.detail
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.background
@@ -100,7 +102,7 @@ internal fun DetailRow(
     val c = MaterialTheme.colorScheme
     SegmentedListItem(
         onClick = onClick,
-        shapes = ListItemDefaults.segmentedShapes(index, count),
+        shapes = Segmented.shapes(index, count),
         colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),
         leadingContent = {
             Box(

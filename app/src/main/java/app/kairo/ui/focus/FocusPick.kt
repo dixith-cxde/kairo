@@ -2,6 +2,8 @@
 
 package app.kairo.ui.focus
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,7 +80,7 @@ fun FocusPickSheet(items: FocusItems, selected: String, onDismiss: () -> Unit, o
                         item(key = it.key) {
                             SegmentedListItem(
                                 selected = it.key == selected, onClick = { pick(it) },
-                                shapes = ListItemDefaults.segmentedShapes(i, rows.size),
+                                shapes = Segmented.shapes(i, rows.size),
                                 colors = selectableRowColors(),
                                 leadingContent = { ItemTile(it) },
                                 supportingContent = if (it.meta.isNotEmpty()) { { Text(it.meta, maxLines = 1, overflow = TextOverflow.Ellipsis) } } else null,

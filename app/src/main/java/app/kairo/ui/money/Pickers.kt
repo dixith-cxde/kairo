@@ -2,6 +2,8 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -183,7 +185,7 @@ private fun CategoryListSheet(
                 val on = ct?.id == selected
                 SegmentedListItem(
                     onClick = { onPick(ct?.id) },
-                    shapes = ListItemDefaults.segmentedShapes(i, rows.size),
+                    shapes = Segmented.shapes(i, rows.size),
                     colors = ListItemDefaults.segmentedColors(containerColor = if (on) c.secondaryContainer else k.item),
                     leadingContent = { if (ct != null) MiniBadge(ct, 40) else Box(Modifier.size(40.dp)) },
                     trailingContent = { if (on) Icon(painterResource(R.drawable.ic_check), "Selected", tint = c.primary) },

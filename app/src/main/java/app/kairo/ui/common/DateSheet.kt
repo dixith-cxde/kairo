@@ -2,6 +2,8 @@
 
 package app.kairo.ui.common
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -171,7 +173,7 @@ fun DateSheet(
             if (rows > 0) Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             if (withTime) SegmentedListItem(
                 onClick = { editingTime = !editingTime },
-                shapes = ListItemDefaults.segmentedShapes(0, rows),
+                shapes = Segmented.shapes(0, rows),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { Icon(painterResource(R.drawable.ic_schedule), null) },
                 trailingContent = {
@@ -200,7 +202,7 @@ fun DateSheet(
             }
             if (planning) SegmentedListItem(
                 onClick = { reminder = !reminder },
-                shapes = ListItemDefaults.segmentedShapes(rows - 1, rows),
+                shapes = Segmented.shapes(rows - 1, rows),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { Icon(painterResource(R.drawable.ic_notifications), null) },
                 supportingContent = { Text(if (pickedTime != null) "At the due time" else "At 9:00 AM on the day") },

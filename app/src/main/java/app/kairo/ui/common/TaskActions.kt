@@ -2,6 +2,8 @@
 
 package app.kairo.ui.common
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -96,7 +98,7 @@ fun TaskOptionsSheet(task: Task, onOpen: (Task) -> Unit, onToggle: (Task) -> Uni
             items.forEachIndexed { i, (icon, label, act) ->
                 SegmentedListItem(
                     onClick = act,
-                    shapes = ListItemDefaults.segmentedShapes(i, items.size),
+                    shapes = Segmented.shapes(i, items.size),
                     colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                     leadingContent = { Icon(painterResource(icon), null, tint = c.onSurfaceVariant) },
                 ) { Text(label) }
@@ -105,7 +107,7 @@ fun TaskOptionsSheet(task: Task, onOpen: (Task) -> Unit, onToggle: (Task) -> Uni
             Spacer(Modifier.height(12.dp))
             SegmentedListItem(
                 onClick = { close { deleteTaskWithUndo(app, snackbar, haptic, scope, task) } },
-                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                shapes = Segmented.shapes(0, 1),
                 colors = ListItemDefaults.segmentedColors(containerColor = c.errorContainer),
                 leadingContent = { Icon(painterResource(R.drawable.ic_delete), null, tint = c.onErrorContainer) },
             ) { Text("Delete", color = c.onErrorContainer) }

@@ -2,6 +2,8 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.shapes.Segmented
+
 import app.kairo.ui.common.ExpressiveTimePicker
 import app.kairo.habits.HabitEntity
 import androidx.compose.foundation.layout.imePadding
@@ -96,7 +98,7 @@ internal fun LazyListScope.habitsSection(habits: List<Habit>, onAdd: () -> Unit,
             Column {
             SegmentedListItem(
                 onClick = { onOpen(h) },
-                shapes = ListItemDefaults.segmentedShapes(i, habits.size),
+                shapes = Segmented.shapes(i, habits.size),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { Box(Modifier.size(32.dp).background(k.accent(h.color), HabitLook.polygon(h.shapeName).toShape())) },
                 supportingContent = {

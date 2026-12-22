@@ -7,13 +7,19 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.google.android.material.color.utilities.Blend
+import com.google.android.material.color.utilities.DynamicColor
+import com.google.android.material.color.utilities.DynamicScheme
+import com.google.android.material.color.utilities.Hct
+import com.google.android.material.color.utilities.MaterialDynamicColors
+import com.google.android.material.color.utilities.SchemeTonalSpot
 import app.kairo.data.settings.AppSettings
 import app.kairo.data.settings.Contrast
 import app.kairo.data.settings.Seed
 
 /**
  * Builds the color scheme from settings: wallpaper (dynamic) colors or a seed, at a contrast level.
- * Whatever the source, surfaces are replaced with neutral grays (rule 3).
+ * Design-system (2026-12-22): surfaces are the scheme's own tonal ladder (surface →
+ * surfaceContainerLowest…Highest), tinted by the source colour, not neutral gray.
  */
 @android.annotation.SuppressLint("RestrictedApi")
 fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
@@ -23,12 +29,12 @@ fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
     val contrast = when (s.contrast) { Contrast.Standard -> 0.0; Contrast.Medium -> 0.5; Contrast.High -> 1.0 }
     // Debug theme lab wins over everything while it's on (owner, 2026-12-19).
     val lab = ThemeLab.pick
-    val accents: ColorScheme = if (lab != null) base.withAccents(ThemeLab.dynamic(lab, dark, contrast))
-    else if (photo != null) photo else if (s.wallpaperColor) {
+    val accents: ColorScheme = if (lab != null) ThemeLab.dynamic(lab, dark, contrast).let { base.withAccents(it).withSurfaces(it) }
+    else if (photo != null) photo else if (s.wallpaperColor && android.os.Build.VERSION.SDK_INT >= 31) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (s.seed == Seed.Default) {
-        // v2 default: the Google blue/green palette from the canvas (one contrast level for now).
-        base
+        // Default: the Google blue/green accents, on tonal surfaces from the blue.
+        base.withSurfaces(SchemeTonalSpot(Hct.fromInt(base.primary.toArgb()), dark, contrast))
     } else {
         val v = SeedSchemes.data.getValue(s.seed.name)[if (dark) 1 else 0][s.contrast.ordinal]
         val r = SeedSchemes.ROLES.mapIndexed { i, name -> name to Color(v[i]) }.toMap()
@@ -51,19 +57,30 @@ fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
             onSecondaryFixed = r.getValue("onSecondaryFixed"), onSecondaryFixedVariant = r.getValue("onSecondaryFixedVariant"),
             tertiaryFixed = r.getValue("tertiaryFixed"), tertiaryFixedDim = r.getValue("tertiaryFixedDim"),
             onTertiaryFixed = r.getValue("onTertiaryFixed"), onTertiaryFixedVariant = r.getValue("onTertiaryFixedVariant"),
-        )
+        ).let { it.withSurfaces(SchemeTonalSpot(Hct.fromInt(it.primary.toArgb()), dark, contrast)) }
     }
     // Error turns toward primary, at most 15°, so red sits with any theme and still reads as red
-    // (what MDC's HarmonizedColors does for the error roles by default). Then neutral gray surfaces, always.
+    // (what MDC's HarmonizedColors does for the error roles by default).
     val p = accents.primary.toArgb()
     fun turn(c: Color) = Color(Blend.harmonize(c.toArgb(), p))
     return accents.copy(
         error = turn(accents.error), onError = turn(accents.onError),
         errorContainer = turn(accents.errorContainer), onErrorContainer = turn(accents.onErrorContainer),
-        background = base.background, surface = base.surface, surfaceDim = base.surfaceDim, surfaceBright = base.surfaceBright,
-        surfaceContainerLowest = base.surfaceContainerLowest, surfaceContainerLow = base.surfaceContainerLow,
-        surfaceContainer = base.surfaceContainer, surfaceContainerHigh = base.surfaceContainerHigh,
-        surfaceContainerHighest = base.surfaceContainerHighest, surfaceVariant = base.surfaceVariant,
-        inverseSurface = base.inverseSurface, inverseOnSurface = base.inverseOnSurface, scrim = base.scrim,
+    )
+}
+
+/** This scheme with its surface roles (the tonal ladder) taken from a Material dynamic scheme. */
+@android.annotation.SuppressLint("RestrictedApi")
+internal fun ColorScheme.withSurfaces(ds: DynamicScheme): ColorScheme {
+    val m = MaterialDynamicColors()
+    fun c(d: DynamicColor) = Color(d.getArgb(ds))
+    return copy(
+        background = c(m.background()), onBackground = c(m.onBackground()),
+        surface = c(m.surface()), onSurface = c(m.onSurface()), onSurfaceVariant = c(m.onSurfaceVariant()),
+        surfaceDim = c(m.surfaceDim()), surfaceBright = c(m.surfaceBright()),
+        surfaceContainerLowest = c(m.surfaceContainerLowest()), surfaceContainerLow = c(m.surfaceContainerLow()),
+        surfaceContainer = c(m.surfaceContainer()), surfaceContainerHigh = c(m.surfaceContainerHigh()),
+        surfaceContainerHighest = c(m.surfaceContainerHighest()), surfaceVariant = c(m.surfaceVariant()),
+        inverseSurface = c(m.inverseSurface()), inverseOnSurface = c(m.inverseOnSurface()), scrim = c(m.scrim()),
     )
 }

@@ -2,6 +2,8 @@
 
 package app.kairo.ui.focus
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,7 +66,7 @@ fun Tile(icon: Int, tint: Color, value: String, label: String, modifier: Modifie
 @Composable
 fun ItemBar(item: FocusItem, min: Int, n: Int, share: Float, i: Int, count: Int, on: Boolean, onClick: () -> Unit) {
     SegmentedListItem(
-        selected = on, onClick = onClick, shapes = ListItemDefaults.segmentedShapes(i, count), colors = selectableRowColors(),
+        selected = on, onClick = onClick, shapes = Segmented.shapes(i, count), colors = selectableRowColors(),
         leadingContent = { ItemTile(item) },
         supportingContent = { LinearWavyProgressIndicator(progress = { share }, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) },
         trailingContent = {
@@ -91,7 +93,7 @@ fun FilterChipRow(item: FocusItem, onClear: () -> Unit) {
 fun SessionRow(item: FocusItem, x: FocusSessionEntity, i: Int, n: Int, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     SegmentedListItem(
-        onClick = onClick, shapes = ListItemDefaults.segmentedShapes(i, n), colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),
+        onClick = onClick, shapes = Segmented.shapes(i, n), colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),
         leadingContent = { ItemTile(item) },
         supportingContent = { Text(sessionMeta(x), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {

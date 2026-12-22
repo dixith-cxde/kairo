@@ -2,6 +2,8 @@
 
 package app.kairo.ui.common
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,7 +92,7 @@ fun RepeatSheet(current: Repeat?, due: LocalDate?, onDismiss: () -> Unit, onPick
                 SegmentedListItem(
                     selected = !custom && r == current,
                     onClick = { close(r) },
-                    shapes = ListItemDefaults.segmentedShapes(i, count),
+                    shapes = Segmented.shapes(i, count),
                     colors = selectableRowColors(),
                 ) { Text(label) }
                 Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
@@ -98,7 +100,7 @@ fun RepeatSheet(current: Repeat?, due: LocalDate?, onDismiss: () -> Unit, onPick
             SegmentedListItem(
                 selected = custom,
                 onClick = { custom = true },
-                shapes = ListItemDefaults.segmentedShapes(quick.size, count),
+                shapes = Segmented.shapes(quick.size, count),
                 colors = selectableRowColors(),
                 supportingContent = if (custom) {{ Text(built.label()) }} else null,
             ) { Text("Custom") }

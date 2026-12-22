@@ -15,8 +15,8 @@ enum class Contrast { Standard, Medium, High }
 enum class Seed { Default, Indigo, Clay, Moss, Rose, Teal, Violet }
 
 data class AppSettings(
-    val theme: ThemeMode = ThemeMode.Dark,   // rule 1: dark is the default
-    val wallpaperColor: Boolean = false,
+    val theme: ThemeMode = ThemeMode.System, // design-system: follow the phone
+    val wallpaperColor: Boolean = true,     // design-system: wallpaper colour on Android 12+
     /** Colours from the profile photo (content-based dynamic colour); only with a photo. */
     val photoColor: Boolean = false,
     val seed: Seed = Seed.Default,
@@ -63,8 +63,8 @@ class SettingsStore(private val context: Context) {
 
     val settings: Flow<AppSettings> = context.store.data.map { p: Preferences ->
         AppSettings(
-            theme = p[theme]?.let(ThemeMode::valueOf) ?: ThemeMode.Dark,
-            wallpaperColor = p[wallpaper] ?: false,
+            theme = p[theme]?.let(ThemeMode::valueOf) ?: ThemeMode.System,
+            wallpaperColor = p[wallpaper] ?: true,
             photoColor = p[photoColorKey] ?: false,
             seed = p[seed]?.let(Seed::valueOf) ?: Seed.Default,
             contrast = p[contrast]?.let(Contrast::valueOf) ?: Contrast.Standard,

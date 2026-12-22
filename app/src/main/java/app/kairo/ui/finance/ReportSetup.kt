@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -89,7 +91,7 @@ internal fun ReportSetup(
             SegmentedListItem(
                 selected = on,
                 onClick = { if (p == Period.Custom) range = true else onQ(q.copy(period = p)) },
-                shapes = ListItemDefaults.segmentedShapes(i, Period.entries.size),
+                shapes = Segmented.shapes(i, Period.entries.size),
                 colors = selectableRowColors(),
                 leadingContent = { Icon(painterResource(p.icon), null) },
                 supportingContent = { Text(if (p == Period.Custom && !on) "Pick dates" else span(a, b), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")) },
@@ -106,7 +108,7 @@ internal fun ReportSetup(
         itemsIndexed(rows) { i, (row, sum) ->
             SegmentedListItem(
                 onClick = { pick = row.first },
-                shapes = ListItemDefaults.segmentedShapes(i, rows.size),
+                shapes = Segmented.shapes(i, rows.size),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { Icon(painterResource(row.third), null, tint = c.onSurfaceVariant) },
                 supportingContent = { Text(sum, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -147,7 +149,7 @@ private fun PickSheet(title: String, allLabel: String, opts: List<Opt>, initial:
             item {
                 SegmentedListItem(
                     selected = on.isEmpty(), onClick = { on = emptySet() },
-                    shapes = ListItemDefaults.segmentedShapes(0, opts.size + 1), colors = selectableRowColors(),
+                    shapes = Segmented.shapes(0, opts.size + 1), colors = selectableRowColors(),
                     leadingContent = { Icon(painterResource(R.drawable.ic_checklist), null) },
                     trailingContent = if (on.isEmpty()) {{ Icon(painterResource(R.drawable.ic_check), null) }} else null,
                 ) { Text(allLabel) }
@@ -157,7 +159,7 @@ private fun PickSheet(title: String, allLabel: String, opts: List<Opt>, initial:
                 val sel = o.key in on
                 SegmentedListItem(
                     selected = sel, onClick = { on = on.flip(o.key, opts.size) },
-                    shapes = ListItemDefaults.segmentedShapes(i + 1, opts.size + 1), colors = selectableRowColors(),
+                    shapes = Segmented.shapes(i + 1, opts.size + 1), colors = selectableRowColors(),
                     leadingContent = { RoundIcon(o.icon, o.color) },
                     trailingContent = if (sel) {{ Icon(painterResource(R.drawable.ic_check), null) }} else null,
                 ) { Text(o.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }

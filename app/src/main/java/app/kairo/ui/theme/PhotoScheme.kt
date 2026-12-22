@@ -17,8 +17,7 @@ import java.io.File
  * Colours from the profile photo (owner, 2026-12-04): Material's content-based dynamic colour, the
  * same pipeline as MDC's `DynamicColorsOptions.setContentBasedSource`: quantize the photo
  * (QuantizerCelebi, 128 colours), pick the best source colour (Score), and build a SchemeContent,
- * which keeps the scheme close to the photo's own colour. Only the accent roles are used; Kairo's
- * surfaces stay neutral gray (rule 3), see [kairoScheme].
+ * which keeps the scheme close to the photo's own colour. Accents and the tonal surfaces both come from it.
  */
 object PhotoScheme {
     private var cache: Pair<String, ColorScheme>? = null
@@ -46,7 +45,7 @@ object PhotoScheme {
         cache?.let { (k, s) -> if (k == key) return s }
         val seed = seed(context, version) ?: return null
         val ds = SchemeContent(Hct.fromInt(seed), dark, contrast)
-        val out = base.withAccents(ds)
+        val out = base.withAccents(ds).withSurfaces(ds)
         cache = key to out
         return out
     }

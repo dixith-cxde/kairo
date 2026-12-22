@@ -2,6 +2,8 @@
 
 package app.kairo.ui.settings
 
+import app.kairo.ui.shapes.Segmented
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -31,7 +33,7 @@ internal fun RemindersSection(catchUp: Boolean, exact: Boolean, onCatchUp: (Bool
         onClick = {
             if (!exact) context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
         },
-        shapes = ListItemDefaults.segmentedShapes(0, 2),
+        shapes = Segmented.shapes(0, 2),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         leadingContent = { RoundIcon(R.drawable.ic_alarm) },
         supportingContent = { Text(if (exact) "Allowed · reminders fire on time" else "Not allowed · tap to allow") },
@@ -40,7 +42,7 @@ internal fun RemindersSection(catchUp: Boolean, exact: Boolean, onCatchUp: (Bool
     Gap()
     SegmentedListItem(
         onClick = { onCatchUp(!catchUp) },
-        shapes = ListItemDefaults.segmentedShapes(1, 2),
+        shapes = Segmented.shapes(1, 2),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         leadingContent = { RoundIcon(R.drawable.ic_notifications) },
         supportingContent = { Text("At 8 PM, the habits still open today") },

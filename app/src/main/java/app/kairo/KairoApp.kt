@@ -70,6 +70,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import app.kairo.ui.theme.Motion
 import app.kairo.navigation.Route
 import app.kairo.navigation.Tab
 import app.kairo.ui.detail.TaskDetailScreen
@@ -177,13 +178,6 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
         is Route.TabRoute -> r.tab.ordinal
         else -> 100 + scene.entries.size
     }
-    fun slide(dir: Int): ContentTransform =
-        (slideInHorizontally(motion.slowSpatialSpec()) { w -> dir * w / 2 } +
-            fadeIn(motion.defaultEffectsSpec()) +
-            scaleIn(motion.slowSpatialSpec(), initialScale = 0.92f)) togetherWith
-            (slideOutHorizontally(motion.slowSpatialSpec()) { w -> -dir * w / 3 } +
-                fadeOut(motion.defaultEffectsSpec()) +
-                scaleOut(motion.slowSpatialSpec(), targetScale = 0.92f))
 
     BackHandler(enabled = backStack.size == 1 && pager.currentPage != 0) { select(Tab.Tasks) }
     // The nav comes back whenever the tab or screen changes.
@@ -211,9 +205,10 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
         NavDisplay(
             backStack = backStack,
             onBack = ::back,
-            transitionSpec = { slide(if (depth(targetState) >= depth(initialState)) 1 else -1) },
-            popTransitionSpec = { slide(if (depth(targetState) > depth(initialState)) 1 else -1) },
-            predictivePopTransitionSpec = { slide(-1) },
+            // design-system nav transitions (450ms emphasized push / pop).
+            transitionSpec = { if (depth(targetState) >= depth(initialState)) Motion.push() else Motion.pop() },
+            popTransitionSpec = { if (depth(targetState) > depth(initialState)) Motion.push() else Motion.pop() },
+            predictivePopTransitionSpec = { Motion.pop() },
             entryProvider = { route ->
                 NavEntry(route, contentKey = route.encode()) {
                     when (route) {

@@ -2,6 +2,8 @@
 
 package app.kairo.ui.common
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -319,7 +321,7 @@ fun ListPickerSheet(lists0: List<TaskList>, title: String, selectedId: Long? = n
                 SegmentedListItem(
                     selected = l.id == selectedId,
                     onClick = { onPick(l) },
-                    shapes = ListItemDefaults.segmentedShapes(i, lists.size),
+                    shapes = Segmented.shapes(i, lists.size),
                     colors = selectableRowColors(),
                     leadingContent = { Box(Modifier.size(32.dp).background(k.accent(l.color), l.shape.polygon.toShape())) },
                 ) { Text(l.name) }

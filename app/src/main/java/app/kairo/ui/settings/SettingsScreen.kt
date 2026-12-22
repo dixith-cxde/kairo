@@ -2,6 +2,8 @@
 
 package app.kairo.ui.settings
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
 import android.app.AlarmManager
@@ -100,7 +102,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
             Header("Appearance")
             SegmentedListItem(
                 onClick = { scope.launch { store.setWallpaper(!settings.wallpaperColor) } },
-                shapes = ListItemDefaults.segmentedShapes(0, 3),
+                shapes = Segmented.shapes(0, 3),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { RoundIcon(R.drawable.ic_wallpaper) },
                 supportingContent = { Text("Dynamic color, Android 12+") },
@@ -113,7 +115,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
                 Gap()
                 SegmentedListItem(
                     onClick = { scope.launch { store.setPhotoColor(!settings.photoColor) } },
-                    shapes = ListItemDefaults.segmentedShapes(1, 3),
+                    shapes = Segmented.shapes(1, 3),
                     colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                     leadingContent = { RoundIcon(R.drawable.ic_person_filled) },
                     supportingContent = { Text("Dynamic color from your profile photo") },
@@ -161,7 +163,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
             val snackbar = app.kairo.ui.common.LocalAppSnackbar.current
             SegmentedListItem(
                 onClick = {},
-                shapes = ListItemDefaults.segmentedShapes(0, if (settings.appLock) 3 else 2),
+                shapes = Segmented.shapes(0, if (settings.appLock) 3 else 2),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { RoundIcon(R.drawable.ic_lock) },
                 supportingContent = { Text("Fingerprint, face or screen lock — handled by Android") },
@@ -198,7 +200,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
             Gap()
             SegmentedListItem(
                 onClick = { scope.launch { store.setBlockScreenshots(!settings.blockScreenshots) } },
-                shapes = ListItemDefaults.segmentedShapes(if (settings.appLock) 2 else 1, if (settings.appLock) 3 else 2),
+                shapes = Segmented.shapes(if (settings.appLock) 2 else 1, if (settings.appLock) 3 else 2),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { RoundIcon(R.drawable.ic_visibility_off) },
                 supportingContent = { Text("No screenshots, screen recording or recents preview") },
@@ -215,7 +217,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
 
             Header("Calendar")
             SegmentedListItem(
-                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                shapes = Segmented.shapes(0, 1),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { RoundIcon(R.drawable.ic_event_available, tertiary = true) },
                 supportingContent = { Text("This phone's calendars, no account. Drag on the hours to move your own events. Allow it on the Calendar tab.") },
@@ -224,7 +226,7 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
             Header("Help")
             SegmentedListItem(
                 onClick = onReplayTour,
-                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                shapes = Segmented.shapes(0, 1),
                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                 leadingContent = { RoundIcon(R.drawable.ic_explore) },
                 supportingContent = { Text("A quick walk through the Tasks tab") },

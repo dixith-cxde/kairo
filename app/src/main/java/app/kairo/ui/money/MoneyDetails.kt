@@ -2,6 +2,8 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.animation.core.animateFloatAsState
@@ -192,7 +194,7 @@ fun AccountScreen(money: MoneyRepository, accountId: Long, onBack: () -> Unit) {
                     item(key = "bill${r.id}") {
                         Column {
                             SegmentedListItem(
-                                shapes = ListItemDefaults.segmentedShapes(i, myBills.size),
+                                shapes = Segmented.shapes(i, myBills.size),
                                 colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                                 leadingContent = { CategoryBadge(catMap[r.categoryId]) },
                                 supportingContent = { Text("due ${r.nextDue.format(DateTimeFormatter.ofPattern("d MMM"))}") },
@@ -360,7 +362,7 @@ fun BudgetsScreen(money: MoneyRepository, onBack: () -> Unit) {
                 Column {
                     SegmentedListItem(
                         onClick = { editingId = b.id },
-                        shapes = ListItemDefaults.segmentedShapes(i, n),
+                        shapes = Segmented.shapes(i, n),
                         colors = ListItemDefaults.segmentedColors(containerColor = if (over) c.errorContainer else k.item),
                         leadingContent = badge,
                         supportingContent = {
@@ -493,7 +495,7 @@ fun InsightsScreen(money: MoneyRepository, onBack: () -> Unit) {
                     Column(Modifier.padding(top = if (i == 0) 20.dp else 0.dp)) {
                         SegmentedListItem(
                             onClick = { picked = if (picked == cat.id) null else cat.id },
-                            shapes = ListItemDefaults.segmentedShapes(i, slices.size),
+                            shapes = Segmented.shapes(i, slices.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = if (picked == cat.id) k.itemHigh else k.item),
                             leadingContent = { CategoryBadge(cat) },
                             supportingContent = { Text("${(amt * 100f / total.coerceAtLeast(1)).roundToInt()}%") },
@@ -584,7 +586,7 @@ fun RecurringScreen(money: MoneyRepository, onBack: () -> Unit) {
                     Column {
                         SegmentedListItem(
                             onClick = { editing = r.id },
-                            shapes = ListItemDefaults.segmentedShapes(i, items.size),
+                            shapes = Segmented.shapes(i, items.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = k.item),
                             leadingContent = { CategoryBadge(cats.firstOrNull { it.id == r.categoryId }) },
                             supportingContent = { Text("${r.kind.name} · ${if (late) "overdue since" else "due"} ${r.nextDue.format(fmt)}",

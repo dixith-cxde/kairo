@@ -29,7 +29,7 @@ import com.google.android.material.color.utilities.SchemeVibrant
  * styles, live across the app. Every style here is one of the M3 dynamic-colour variants from
  * Google's material-color-utilities (shipped in MDC 1.13), the same ones Android offers as
  * wallpaper styles. Tonal spot is Android's default; Expressive and Vibrant are the bolder ones.
- * Surfaces stay neutral gray whatever is picked (rule 3, see [kairoScheme]).
+ * Surfaces come from the picked scheme's tonal ladder (see [kairoScheme]).
  */
 object ThemeLab {
     enum class Style(val label: String) {

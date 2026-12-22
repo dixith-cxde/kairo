@@ -2,6 +2,8 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -107,7 +109,7 @@ fun TxRow(
         onClick = onClick,
         onLongClick = onLongClick,
         onLongClickLabel = "Select",
-        shapes = ListItemDefaults.segmentedShapes(index, count),
+        shapes = Segmented.shapes(index, count),
         colors = app.kairo.ui.common.selectableRowColors(),
         leadingContent = { if (selecting) app.kairo.ui.common.SelectBadge(selected) else CategoryBadge(cat) },
         supportingContent = {

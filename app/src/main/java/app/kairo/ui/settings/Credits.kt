@@ -2,6 +2,8 @@
 
 package app.kairo.ui.settings
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairo.ui.update.release
 import app.kairo.update.UpdateState
@@ -79,7 +81,7 @@ fun AboutSection() {
             if (update.release != null) updater.dismissed.value = null
             else updater.check((context.applicationContext as app.kairo.KairoApplication).appScope)
         },
-        shapes = ListItemDefaults.segmentedShapes(0, 3),
+        shapes = Segmented.shapes(0, 3),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         leadingContent = { SettingsRoundIcon(R.drawable.ic_download, tertiary = update.release != null) },
         supportingContent = {
@@ -97,7 +99,7 @@ fun AboutSection() {
     Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
     SegmentedListItem(
         onClick = { credits = true },
-        shapes = ListItemDefaults.segmentedShapes(1, 3),
+        shapes = Segmented.shapes(1, 3),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         leadingContent = { SettingsRoundIcon(R.drawable.ic_info) },
         supportingContent = { Text("Fonts, icons and libraries Kairo is built with") },
@@ -105,7 +107,7 @@ fun AboutSection() {
     Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
     SegmentedListItem(
         onClick = { reading = "licenses/kairo-cc-by-nc-sa-4.0.txt" },
-        shapes = ListItemDefaults.segmentedShapes(2, 3),
+        shapes = Segmented.shapes(2, 3),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         leadingContent = { SettingsRoundIcon(R.drawable.ic_license, tertiary = true) },
         supportingContent = { Text("CC BY-NC-SA 4.0 · © 2026 dixith-cxde") },
@@ -122,7 +124,7 @@ fun AboutSection() {
                         if (cr.licenseFile != null) reading = cr.licenseFile
                         else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cr.url)))
                     },
-                    shapes = ListItemDefaults.segmentedShapes(i, Credits.size),
+                    shapes = Segmented.shapes(i, Credits.size),
                     colors = ListItemDefaults.segmentedColors(containerColor = k.itemHigh),
                     supportingContent = { Text("${cr.by}\n${cr.license}") },
                     trailingContent = if (cr.licenseFile == null) {

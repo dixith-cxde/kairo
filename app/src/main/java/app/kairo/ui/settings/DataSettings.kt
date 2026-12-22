@@ -2,6 +2,8 @@
 
 package app.kairo.ui.settings
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
@@ -30,7 +32,7 @@ internal fun DataSection() {
     if (ivy) app.kairo.ui.finance.IvyImportSheet(kairo.money, onDismiss = { ivy = false }) { msg -> ivy = false; importing = msg }
     SegmentedListItem(
         onClick = { ivy = true },
-        shapes = ListItemDefaults.segmentedShapes(0, 2),
+        shapes = Segmented.shapes(0, 2),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         leadingContent = { RoundIcon(R.drawable.ic_download) },
         supportingContent = { Text(importing ?: "CSV from Ivy Wallet (Settings → Export to CSV). Safe to run twice.") },
@@ -54,7 +56,7 @@ internal fun DataSection() {
     }
     SegmentedListItem(
         onClick = { save.launch("kairo-ivy-${java.time.LocalDate.now()}.csv") },
-        shapes = ListItemDefaults.segmentedShapes(1, 2),
+        shapes = Segmented.shapes(1, 2),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         leadingContent = { RoundIcon(R.drawable.ic_drive_file_move) },
         supportingContent = { Text(exporting ?: "Ivy Wallet CSV with all transactions. Opens in Ivy, Kairo or a spreadsheet.") },
@@ -75,7 +77,7 @@ internal fun DataSection() {
                     seeded = app.kairo.data.TestData.present(context); busy = false
                 }
             },
-            shapes = ListItemDefaults.segmentedShapes(0, 2),
+            shapes = Segmented.shapes(0, 2),
             colors = ListItemDefaults.segmentedColors(containerColor = k.item),
             leadingContent = { RoundIcon(if (seeded) R.drawable.ic_delete else R.drawable.ic_add) },
             supportingContent = { Text(if (busy) "Working…" else if (seeded) "Takes out only the test tasks, money and habits" else "Tasks, money and habits on top of yours. Debug builds only.") },
@@ -86,7 +88,7 @@ internal fun DataSection() {
         val pick = app.kairo.ui.theme.ThemeLab.pick
         SegmentedListItem(
             onClick = { lab = true },
-            shapes = ListItemDefaults.segmentedShapes(1, 2),
+            shapes = Segmented.shapes(1, 2),
             colors = ListItemDefaults.segmentedColors(containerColor = k.item),
             leadingContent = { RoundIcon(R.drawable.ic_wallpaper) },
             supportingContent = { Text(pick?.let { p -> "${app.kairo.ui.theme.ThemeLab.seeds.firstOrNull { it.second == p.seed }?.first ?: "Custom"} · ${p.style.label}" } ?: "Try seeds and Material scheme styles live") },

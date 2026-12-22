@@ -2,6 +2,8 @@
 
 package app.kairo.ui.search
 
+import app.kairo.ui.shapes.Segmented
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -119,7 +121,7 @@ fun SearchScreen(app: KairoApplication, onBack: () -> Unit, onOpenTask: (Task) -
                     Column(with(entrance) { Modifier.enter("l${l.id}", i) }) {
                         SegmentedListItem(
                             onClick = { onOpenList(l.id) },
-                            shapes = ListItemDefaults.segmentedShapes(i, foundLists.size),
+                            shapes = Segmented.shapes(i, foundLists.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),
                             leadingContent = { ListBadge(l) },
                         ) { Text(l.name) }
@@ -144,7 +146,7 @@ fun SearchScreen(app: KairoApplication, onBack: () -> Unit, onOpenTask: (Task) -
                     Column(with(entrance) { Modifier.enter("h${h.id}", i) }) {
                         SegmentedListItem(
                             onClick = { onOpenHabit(h.id) },
-                            shapes = ListItemDefaults.segmentedShapes(i, foundHabits.size),
+                            shapes = Segmented.shapes(i, foundHabits.size),
                             colors = ListItemDefaults.segmentedColors(containerColor = KairoTheme.colors.item),
                             leadingContent = { HabitBadge(h) },
                             supportingContent = { Text(habitSchedule(h)) },
