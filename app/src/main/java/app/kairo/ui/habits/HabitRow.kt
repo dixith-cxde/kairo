@@ -2,6 +2,7 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.pressScale
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,6 +78,7 @@ fun HabitRow(
         topStart = if (index == 0) big else small, topEnd = if (index == 0) big else small,
         bottomStart = if (index == count - 1) big else small, bottomEnd = if (index == count - 1) big else small,
     )
+    val rowPress = remember { MutableInteractionSource() }
     ExpressiveSwipe(
         enabled = kind == RowKind.Due && !selecting,
         rightIcon = R.drawable.ic_check, rightLabel = "Done", leftIcon = R.drawable.ic_close, leftLabel = "Not done",
@@ -89,7 +91,8 @@ fun HabitRow(
             shapes = ListItemDefaults.shapes(shape = shape, selectedShape = RoundedCornerShape(big), pressedShape = RoundedCornerShape(big)),
             colors = selectableRowColors(),
             contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            modifier = Modifier.heightIn(min = 72.dp),
+            interactionSource = rowPress,
+            modifier = Modifier.heightIn(min = 72.dp).pressScale(rowPress),
             leadingContent = { ShapeCheck(h, day, done, no, enabled = !dim && !selecting, modifier = Modifier.alpha(if (dim) 0.5f else 1f), onTap = onTap) },
             supportingContent = {
                 val (icon, text) = meta(h, day, today, kind, done, no)
@@ -121,6 +124,8 @@ private fun ShapeCheck(h: Habit, day: LocalDate, done: Boolean, no: Boolean, ena
     val on = HabitLook.onColor()
     val shape = HabitLook.polygon(h.shapeName).toShape()
     val fill by animateFloatAsState(if (done) 1f else 0f, motion.fastSpatialSpec(), label = "fill")
+    // design-system bouncy check-in: the shape overshoots and turns a little as it fills.
+    val pop by animateFloatAsState(if (done) 1f else 0f, androidx.compose.animation.core.spring(0.4f, 600f), label = "pop")
     val part = if (!done && !no && h.goal != Goal.Yes) (h.count(day) / h.target).toFloat().coerceIn(0f, 1f) else 0f
     val level by animateFloatAsState(part, motion.slowSpatialSpec(), label = "level")
     val interaction = remember { MutableInteractionSource() }
@@ -135,7 +140,9 @@ private fun ShapeCheck(h: Habit, day: LocalDate, done: Boolean, no: Boolean, ena
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(40.dp).drawWithCache {
+            Modifier.size(40.dp).graphicsLayer {
+                val b = 1f + 0.12f * kotlin.math.sin(Math.PI.toFloat() * pop.coerceIn(0f, 1f)); scaleX = b; scaleY = b; rotationZ = 72f * pop
+            }.drawWithCache {
                 val outline = shape.createOutline(size, layoutDirection, this)
                 val path = (outline as? Outline.Generic)?.path ?: Path().apply { addOutline(outline) }
                 val stroke = Stroke(2.dp.toPx(), pathEffect = if (no) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null)
