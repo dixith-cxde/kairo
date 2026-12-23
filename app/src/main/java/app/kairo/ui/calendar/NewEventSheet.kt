@@ -2,6 +2,9 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.data.calendar.setEventPriority
+import app.kairo.data.calendar.EventPriorityChoices
+import app.kairo.ui.common.LocalKairoApp
 import app.kairo.ui.common.KairoSheet
 
 import app.kairo.ui.common.MenuScroll
@@ -104,6 +107,8 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
     var calId by remember { mutableStateOf<Long?>(null) }
     var remind by remember { mutableStateOf<Int?>(10) }
     var repeat by remember { mutableStateOf<String?>(null) }
+    var prio by remember { mutableStateOf(app.kairo.data.model.Priority.None) } // Medium / High open full screen
+    val kairo = LocalKairoApp.current
     var loc by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
@@ -130,6 +135,7 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
         val e = if (whole) to.toLocalDate().atStartOfDay().let { if (it < s) s else it } else to.coerceAtLeast(from.plusMinutes(15))
         scope.launch {
             val id = calendar.addEvent(target.id, name, s, e, whole, loc, desc, if (bday) "FREQ=YEARLY" else repeat, if (whole && remind == null) null else remind)
+            if (id != null && prio != app.kairo.data.model.Priority.None) kairo.setEventPriority(id, prio)
             calendar.requestSync()
             snackbar.showSnackbar(if (id != null) "Added “$name” to ${target.name}" else "Couldn't add the event")
         }
@@ -170,7 +176,7 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
                         ChipLine(null, Lengths, dur) { m -> to = from.plusMinutes(m) }
                     }
                 }
-                GroupItem(0, 3) {
+                GroupItem(0, 4) {
                     Box {
                         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Calendar", style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.weight(1f))
@@ -193,8 +199,9 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
                         }
                     }
                 }
-                GroupItem(1, 3) { ChipLine("Reminder", Reminders, remind) { remind = it } }
-                GroupItem(2, 3, Modifier.padding(bottom = 12.dp)) { if (!bday) ChipLine("Repeat", Repeats, repeat) { repeat = it } else Text("Repeats yearly", color = c.onSurfaceVariant) }
+                GroupItem(1, 4) { ChipLine("Reminder", Reminders, remind) { remind = it } }
+                GroupItem(2, 4) { ChipLine("Priority", EventPriorityChoices, prio) { prio = it } }
+                GroupItem(3, 4, Modifier.padding(bottom = 12.dp)) { if (!bday) ChipLine("Repeat", Repeats, repeat) { repeat = it } else Text("Repeats yearly", color = c.onSurfaceVariant) }
                 GroupItem(0, 2) { FieldLine(R.drawable.ic_location_on, loc, "Location or maps link") { loc = it } }
                 GroupItem(1, 2, Modifier.padding(bottom = 12.dp)) { FieldLine(R.drawable.ic_video_call, link, "Meeting link", url = true) { link = it } }
                 BasicTextField(

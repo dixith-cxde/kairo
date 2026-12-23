@@ -7,6 +7,7 @@ import app.kairo.data.model.ListColor
 import app.kairo.data.model.ListShape
 import app.kairo.data.model.Priority
 import app.kairo.data.model.Repeat
+import app.kairo.data.model.Subtasks
 import app.kairo.data.model.Task
 import app.kairo.data.model.TaskList
 import kotlinx.coroutines.flow.Flow
@@ -52,6 +53,7 @@ class TaskRepository(private val db: KairoDatabase, scope: CoroutineScope) {
         for (e in rows) {
             val rule = Repeat.decode(e.repeat) ?: continue
             val next = e.copy(id = 0, due = rule.next(e.due), done = false, completedAt = null, subtasksDone = 0,
+                subtasks = Subtasks.encode(Subtasks.decode(e.subtasks).map { it.copy(done = false) }),
                 archived = false, createdAt = System.currentTimeMillis())
             val twin = db.tasks().findOpen(e.title, e.listId, e.repeat, next.due)
             if (done && twin == null) db.tasks().insert(next)
@@ -72,7 +74,9 @@ class TaskRepository(private val db: KairoDatabase, scope: CoroutineScope) {
     suspend fun move(ids: List<Long>, listId: Long?) = db.tasks().move(ids, listId)
     suspend fun reschedule(ids: List<Long>, due: LocalDate?, time: LocalTime?, reminder: Boolean) =
         db.tasks().reschedule(ids, due, time, reminder)
-    suspend fun duplicate(task: Task): Long = db.tasks().insert(task.toEntity().copy(id = 0, done = false, completedAt = null))
+    /** A copy starts fresh: not done, every subtask unticked. */
+    suspend fun duplicate(task: Task): Long =
+        db.tasks().insert(task.copy(subtasks = task.subtasks.map { it.copy(done = false) }).toEntity().copy(id = 0, done = false, completedAt = null))
     /** Moves to Trash and returns the rows as they were, so Undo can put them back exactly. */
     suspend fun deleteAll(ids: List<Long>): List<TaskEntity> = db.tasks().get(ids).also { db.tasks().setDeleted(ids, System.currentTimeMillis()) }
     suspend fun restore(rows: List<TaskEntity>) = db.tasks().insertAll(rows)
@@ -146,11 +150,14 @@ class TaskRepository(private val db: KairoDatabase, scope: CoroutineScope) {
     )
 }
 
-fun TaskEntity.toModel() = Task(id, title, listId, due, time, priority, done, subtasksDone, subtasksTotal, reminder, notes, completedAt, archived, Repeat.decode(repeat))
+fun TaskEntity.toModel() = Task(id, title, listId, due, time, priority, done, subtasksDone, subtasksTotal, reminder, notes, completedAt, archived, Repeat.decode(repeat), Subtasks.decode(subtasks))
+/** Subtask counts follow the items when there are any (rows written before v16 keep their own counts). */
 fun Task.toEntity() = TaskEntity(
     id = id, title = title, listId = listId, notes = notes, due = due, time = time, priority = priority, done = done,
     completedAt = if (done) (completedAt ?: System.currentTimeMillis()) else null,
-    subtasksDone = subtasksDone, subtasksTotal = subtasksTotal, reminder = reminder, archived = archived,
-    repeat = repeat?.encode().orEmpty(),
+    subtasksDone = if (subtasks.isEmpty()) subtasksDone else Subtasks.counts(subtasks).first,
+    subtasksTotal = if (subtasks.isEmpty()) subtasksTotal else Subtasks.counts(subtasks).second,
+    reminder = reminder, archived = archived,
+    repeat = repeat?.encode().orEmpty(), subtasks = Subtasks.encode(subtasks),
 )
 fun ListEntity.toModel() = TaskList(id, name, shape, color, position)

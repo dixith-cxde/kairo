@@ -34,6 +34,10 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.foundation.verticalScroll
+import app.kairo.ui.common.SubtaskEditor
+import app.kairo.data.model.withSubtasks
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -78,8 +82,6 @@ import app.kairo.ui.common.DateSheet
 import app.kairo.ui.theme.KairoTheme
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /**
  * Quick add (canvas QuickAdd board): one line of natural language, live-highlighted tokens,
@@ -110,6 +112,9 @@ fun QuickAddSheet(
     var dateOverride by remember { mutableStateOf<DateChoice?>(null) }
     var repeat by remember { mutableStateOf<app.kairo.data.model.Repeat?>(null) }
     var repeatSheet by remember { mutableStateOf(false) }
+    // Subtasks (owner, 2026-12-23): the ☑ by the chips opens them and the drawer goes full height.
+    var subOpen by remember { mutableStateOf(false) }
+    var subtasks by remember { mutableStateOf(emptyList<app.kairo.data.model.Subtask>()) }
 
     val parsed = remember(text) { QuickAddParser.parse(text) }
     val tokenList = parsed.listName?.let { n -> lists.firstOrNull { it.name.equals(n, ignoreCase = true) } }
@@ -124,7 +129,8 @@ fun QuickAddSheet(
     fun submit() {
         if (parsed.title.isBlank()) return
         haptic.performHapticFeedback(HapticFeedbackType.Confirm) // rule 9: save on a sheet
-        onAdd(Task(0, parsed.title, list?.id, due ?: repeat?.next(null), time, priority, reminder = reminder, repeat = repeat))
+        onAdd(Task(0, parsed.title, list?.id, due ?: repeat?.next(null), time, priority, reminder = reminder, repeat = repeat)
+            .withSubtasks(subtasks.filter { it.text.isNotBlank() }))
         close() // done → the drawer closes (owner, 2026-11-21)
     }
 
@@ -213,8 +219,9 @@ fun QuickAddSheet(
         }
 
         // Chips mirror what the parser understood; tapping changes it.
+      Row(Modifier.fillMaxWidth().padding(end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(
@@ -236,6 +243,18 @@ fun QuickAddSheet(
                 leadingIcon = { Icon(painterResource(R.drawable.ic_repeat), null, Modifier.size(18.dp)) },
             )
         }
+        // Subtasks: a small ☑ at the end of the Today · Remind · Repeat line.
+        IconToggleButton(
+            checked = subOpen, onCheckedChange = { subOpen = it }, shapes = IconButtonDefaults.toggleableShapes(),
+            colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = c.secondaryContainer, checkedContentColor = c.onSecondaryContainer),
+        ) {
+            Icon(painterResource(if (subtasks.any { it.text.isNotBlank() }) R.drawable.ic_checklist_filled else R.drawable.ic_checklist), "Subtasks")
+        }
+      }
+      if (subOpen) SubtaskEditor(
+          subtasks, { subtasks = it }, autoFocus = true,
+          modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 12.dp, top = 4.dp),
+      )
 
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 12.dp),
@@ -274,26 +293,4 @@ fun QuickAddSheet(
         initial = DateChoice(due, time, reminder),
         onDismiss = { dateSheet = false },
     ) { ch -> dateOverride = ch; reminder = ch.reminder; if (ch.reminder) askNotifications(); dateSheet = false }
-}
-
-@Composable
-private fun prioColor(p: Priority) = when (p) {
-    Priority.High -> KairoTheme.colors.prioHigh
-    Priority.Medium -> KairoTheme.colors.prioMed
-    Priority.Low -> KairoTheme.colors.prioLow
-    Priority.None -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-private val DayFmt = DateTimeFormatter.ofPattern("EEE, d MMM")
-private val TimeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-
-private fun describe(due: LocalDate?, time: java.time.LocalTime?): String {
-    if (due == null) return "Add date"
-    val today = LocalDate.now()
-    val day = when (due) {
-        today -> "Today"
-        today.plusDays(1) -> "Tomorrow"
-        else -> due.format(DayFmt)
-    }
-    return if (time != null) "$day, ${time.format(TimeFmt)}" else day
 }

@@ -38,6 +38,12 @@ class KairoApplication : Application() {
         ReminderScheduler.createChannel(this)
         app.kairo.focus.FocusController.createChannels(this)
         app.kairo.habits.HabitReminders.createChannel(this)
+        app.kairo.reminders.PriorityAlerts.createChannel(this)
+        // Full-screen alerts for prioritized events follow the phone calendar (push-based, no polling).
+        appScope.launch {
+            runCatching { app.kairo.reminders.EventAlertScheduler(this@KairoApplication).sync() }
+            runCatching { phoneCalendar.changes().collect { runCatching { app.kairo.reminders.EventAlertScheduler(this@KairoApplication).sync() } } }
+        }
         // Habit reminders follow the habits (new time, removed, checked today).
         appScope.launch { habits.habits.collect { app.kairo.habits.HabitReminders(this@KairoApplication).sync(it) } }
         // The 8 PM habit catch-up follows its setting (on by default).

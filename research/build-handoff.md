@@ -11,6 +11,13 @@
 5. **Name clash gotcha:** inside composables that have a local `app` (KairoApplication), never write `app.kairo.ui...` fully-qualified names; import instead (it fails to compile).
 6. The vivo is **360dp wide**; the canvas boards are 390dp. Check every row/toolbar for overflow (labels clipped, numbers wrapping).
 
+## Session 2026-12-23 (owner requests; compile-checked, not yet on the phone: adb saw no device)
+
+- **Finance filters:** Account and Category chips over Activity (`ui/finance/FinanceFilters.kt`), each opens the Reports pick drawer (`PickSheet`, now internal), several can be on. Categories follow the type filter (Income → Salary etc.). Spent card, budget and bills follow the filters. The old single account InputChip is gone; tapping an account tile sets the Account chip.
+- **Subtasks:** DB v16 `tasks.subtasks` (text, `data/model/Subtasks.kt`: `[ ] `, `[x] `, `• ` lines). Shared `ui/common/SubtaskEditor.kt` (Checklist | Bullets group, Enter adds, backspace on empty removes). Quick Add: ☑ toggle at the end of the Date · Remind · Repeat line opens it and the drawer goes full height. Task page: Subtasks section above Notes. The row's "2/5" counts follow checkbox items. Repeating tasks carry subtasks forward unchecked.
+- **Priority alerts:** Medium / High tasks and events open a full-screen page (`reminders/AlertActivity.kt`, `PriorityAlerts.kt`). Tasks use their existing reminder alarm; events get priority from Kairo (DB v16 `event_priority`, set on the event page row or the New event drawer) and one exact alarm for the next occurrence (all-day → 9:00), re-synced on priority change, calendar change, boot and after each alert. No polling. Over the lock screen it's the full-screen intent; while the phone is in use Android only allows opening it with "Display over other apps", otherwise it shows as a heads-up. Settings → Reminders has a "Full-screen alerts" row for both permissions.
+- **Focus:** ring keeps its wave the whole time (`amplitude = { 1f }`) at 2× the default stroke; mode menu is a tonal pill + grouped `SelectableDropdownMenuItem`s with a hint line; "Focus on…" chip moved under the timer, above Start.
+
 ## Owner instruction (2026-11-28, end of session 2)
 
 **Build all remaining designed UI and functionality steps back to back, without testing each step on the phone.** Compile-check each step (`./gradlew :app:compileDebugKotlin -q --max-workers=2`), install on the vivo once at the end of a batch, check usage after each step and stop at 99% weekly / 95% 5-hour. Don't commit unless the owner says so. Skip anything not designed on the canvas (budgets, categories/tags management, account page, onboarding).

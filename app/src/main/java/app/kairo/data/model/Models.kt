@@ -53,4 +53,5 @@ data class Task(
     val completedAt: Long? = null, // epoch millis, for stats
     val archived: Boolean = false,
     val repeat: Repeat? = null,
+    val subtasks: List<Subtask> = emptyList(), // v16
 )

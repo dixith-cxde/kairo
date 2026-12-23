@@ -64,3 +64,18 @@ interface ListDao {
     @Query("SELECT COUNT(*) FROM lists")
     suspend fun count(): Int
 }
+
+@Dao
+interface EventPriorityDao {
+    @Query("SELECT * FROM event_priority")
+    fun all(): Flow<List<EventPriorityEntity>>
+
+    @Query("SELECT * FROM event_priority")
+    suspend fun allNow(): List<EventPriorityEntity>
+
+    @androidx.room.Upsert
+    suspend fun set(row: EventPriorityEntity)
+
+    @Query("DELETE FROM event_priority WHERE eventId = :eventId")
+    suspend fun clear(eventId: Long)
+}

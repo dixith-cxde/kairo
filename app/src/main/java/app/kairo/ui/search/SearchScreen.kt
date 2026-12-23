@@ -57,7 +57,7 @@ import app.kairo.ui.theme.KairoTheme
 import app.kairo.ui.tasks.TaskRow
 import kotlinx.coroutines.launch
 
-/** One search for everything: tasks (title, notes), lists, and money (title, tags, category). */
+/** One search for everything: tasks (title, notes, subtasks), lists, and money (title, tags, category). */
 @Composable
 fun SearchScreen(app: KairoApplication, onBack: () -> Unit, onOpenTask: (Task) -> Unit, onOpenList: (Long) -> Unit, onOpenAccount: (Long) -> Unit, onOpenHabit: (Long) -> Unit = {}) {
     val query = rememberTextFieldState()
@@ -79,7 +79,7 @@ fun SearchScreen(app: KairoApplication, onBack: () -> Unit, onOpenTask: (Task) -
     val listMap = remember(lists) { lists.associateBy { it.id } }
     val catMap = remember(cats) { cats.associateBy { it.id } }
     val accMap = remember(accounts) { accounts.associateBy { it.id } }
-    val foundTasks = remember(q, tasks) { if (q.isEmpty()) emptyList() else tasks.filter { it.title.contains(q, true) || it.notes.contains(q, true) }.take(30) }
+    val foundTasks = remember(q, tasks) { if (q.isEmpty()) emptyList() else tasks.filter { t -> t.title.contains(q, true) || t.notes.contains(q, true) || t.subtasks.any { it.text.contains(q, true) } }.take(30) }
     val foundHabits = remember(q, habits) { if (q.isEmpty()) emptyList() else habits.filter { it.name.contains(q, true) || it.e.notes.contains(q, true) } }
     val foundLists = remember(q, lists) { if (q.isEmpty()) emptyList() else lists.filter { it.name.contains(q, true) } }
     val foundTx = remember(q, txs, catMap) { if (q.isEmpty()) emptyList() else txs.filter { t ->

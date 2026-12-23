@@ -2,6 +2,7 @@
 
 package app.kairo.ui.focus
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -70,9 +71,8 @@ fun FocusScreen(
                     RunningSession(app, now, 280.dp, onClockTap = onOpenRun) // one clock loop, so the end haptic fires once
                 }
                 else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Clean and minimal (owner, 2026-12-04): a small chip, the clock on the plain screen, Start.
+                    // Clean and minimal (owner, 2026-12-04): the clock on the plain screen, a small chip, Start.
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        FocusOnChip(item, { sheet = "pick" }, Modifier.tourTarget("focus.task", 16.dp))
                         // Pomodoro: tap the clock for presets and custom timing.
                         val tap = if (s.mode == FocusMode.Pomodoro) Modifier.clickable(role = Role.Button, onClickLabel = "Change timer") { sheet = "custom" } else Modifier
                         FocusClock(ClockView.of(prefs.view), faceOf(s, now), 280.dp, Modifier.tourTarget("focus.clock", 140.dp).then(tap))
@@ -81,6 +81,10 @@ fun FocusScreen(
                         FocusMode.Pomodoro -> {}
                         FocusMode.Timer -> TimerLength(s.timerMin, focus::setTimer)
                         FocusMode.Range -> RangeRow(from, to, if (tooLong) "Up to 10 hours" else null, { sheet = "from" }, { sheet = "to" })
+                    }
+                    // "Focus on" sits under the timer, right above Start (owner, 2026-12-23).
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        FocusOnChip(item, { sheet = "pick" }, Modifier.tourTarget("focus.task", 16.dp))
                     }
                     StartButton(if (s.mode == FocusMode.Range && from > nowMin) "Start at " + timeOfDay(from) else "Start", !tooLong) {
                         focus.start(); onOpenRun()

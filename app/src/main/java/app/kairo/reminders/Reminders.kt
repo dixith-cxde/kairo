@@ -121,7 +121,13 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 // Live tasks only (not done, deleted, archived, or with the reminder turned off since).
                 val task = app.repository.tasks.first().firstOrNull { it.id == id }
-                if (task != null && !task.done && task.reminder) notify(context, task, private = app.settings.settings.first().appLock)
+                val private = app.settings.settings.first().appLock
+                if (task != null && !task.done && task.reminder) {
+                    // Medium / High priority: the full-screen page (owner, 2026-12-23).
+                    if (PriorityAlerts.wantsFullScreen(task.priority)) PriorityAlerts.show(
+                        context, PriorityAlerts.KIND_TASK, task.id, task.title, task.time?.let { "Due ${alertTime(it)}" } ?: "Due today", task.priority, private = private,
+                    ) else notify(context, task, private = private)
+                }
             } finally { pending.finish() }
         }
     }
@@ -189,6 +195,7 @@ class RescheduleReceiver : BroadcastReceiver() {
             try {
                 app.reminders.sync(app.repository.tasks.first(), force = true)
                 HabitReminders(context).sync(app.habits.habits.first())
+                EventAlertScheduler(context).sync()
                 HabitCatchUp.schedule(context, app.settings.settings.first().habitCatchUp)
             } finally { pending.finish() }
         }

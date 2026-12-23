@@ -63,7 +63,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** One choice in a filter drawer. */
-private data class Opt(val key: String, val label: String, val icon: Int, val color: Color)
+internal data class Opt(val key: String, val label: String, val icon: Int, val color: Color)
 
 /**
  * The report filter page (owner, 2026-12-19: no chip walls). Show as a connected group; Period as
@@ -141,7 +141,7 @@ private fun Label(text: String, top: androidx.compose.ui.unit.Dp = 20.dp) =
 
 /** A drawer list with All on top, then every choice; several can be on. Picking all of them is All. */
 @Composable
-private fun PickSheet(title: String, allLabel: String, opts: List<Opt>, initial: Set<String>, onDismiss: () -> Unit, onDone: (Set<String>) -> Unit) {
+internal fun PickSheet(title: String, allLabel: String, opts: List<Opt>, initial: Set<String>, onDismiss: () -> Unit, onDone: (Set<String>) -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf(initial) }

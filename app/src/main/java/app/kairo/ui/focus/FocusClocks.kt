@@ -70,13 +70,21 @@ fun FocusClock(view: ClockView, f: ClockFace, size: Dp, modifier: Modifier = Mod
 }
 
 /**
- * Ring: the native M3 Expressive CircularWavyProgressIndicator with its own defaults (owner,
- * 2026-12-12: the tuned wavelength, speed and stroke weren't spec-accurate). Only the size is ours.
+ * Ring: the native M3 Expressive CircularWavyProgressIndicator. Wavelength and speed are its own
+ * defaults; owner, 2026-12-23: the wave stays on the whole time (the default flattens it under 10%
+ * and over 95%, so it read as a plain ring) and the line is twice the default thickness.
  */
 @Composable
 private fun RingClock(f: ClockFace, size: Dp) {
+    val d = androidx.compose.material3.WavyProgressIndicatorDefaults.circularIndicatorStroke
+    val t = androidx.compose.material3.WavyProgressIndicatorDefaults.circularTrackStroke
+    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = d.width * 2, cap = d.cap)
+    val track = androidx.compose.ui.graphics.drawscope.Stroke(width = t.width * 2, cap = t.cap)
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.CircularWavyProgressIndicator(progress = { 1f - f.left }, modifier = Modifier.size(size - 12.dp))
+        androidx.compose.material3.CircularWavyProgressIndicator(
+            progress = { 1f - f.left }, modifier = Modifier.size(size - 12.dp),
+            stroke = stroke, trackStroke = track, amplitude = { 1f },
+        )
         Digits(f, size)
     }
 }

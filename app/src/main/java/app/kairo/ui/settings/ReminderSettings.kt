@@ -2,6 +2,10 @@
 
 package app.kairo.ui.settings
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
@@ -35,16 +39,42 @@ internal fun RemindersSection(catchUp: Boolean, exact: Boolean, onCatchUp: (Bool
         onClick = {
             if (!exact) context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
         },
-        shapes = Segmented.shapes(0, 2),
+        shapes = Segmented.shapes(0, 3),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         leadingContent = { RoundIcon(R.drawable.ic_alarm) },
         supportingContent = { Text(if (exact) "Allowed · reminders fire on time" else "Not allowed · tap to allow") },
         trailingContent = if (exact) { { Icon(painterResource(R.drawable.ic_task_alt), null, tint = c.tertiary) } } else null,
     ) { Text("Exact alarms") }
     Gap()
+    // Full-screen alerts (owner, 2026-12-23): Medium / High priority tasks and events open a page.
+    // Over the lock screen needs "full-screen notifications" (Android 14+ can turn it off); while the
+    // phone is in use, Android only allows opening it with "Display over other apps".
+    var tick by remember { mutableStateOf(0) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose {} }
+    val full = remember(tick) { app.kairo.reminders.PriorityAlerts.canFullScreen(context) }
+    val over = remember(tick) { app.kairo.reminders.PriorityAlerts.canOverlay(context) }
+    SegmentedListItem(modifier = Modifier.pressBounce(),
+        onClick = {
+            val i = when {
+                !full && android.os.Build.VERSION.SDK_INT >= 34 -> Intent(AndroidSettings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
+                else -> Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+            }
+            runCatching { context.startActivity(i) }
+        },
+        shapes = Segmented.shapes(1, 3),
+        colors = ListItemDefaults.segmentedColors(containerColor = k.item),
+        leadingContent = { RoundIcon(R.drawable.ic_flag) },
+        supportingContent = { Text(when {
+            !full -> "Off · tap to allow full-screen notifications"
+            !over -> "Lock screen only · tap to allow display over other apps"
+            else -> "Medium and high priority open full screen"
+        }) },
+        trailingContent = if (full && over) { { Icon(painterResource(R.drawable.ic_task_alt), null, tint = c.tertiary) } } else null,
+    ) { Text("Full-screen alerts") }
+    Gap()
     SegmentedListItem(modifier = Modifier.pressBounce(), 
         onClick = { onCatchUp(!catchUp) },
-        shapes = Segmented.shapes(1, 2),
+        shapes = Segmented.shapes(2, 3),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
         leadingContent = { RoundIcon(R.drawable.ic_notifications) },
         supportingContent = { Text("At 8 PM, the habits still open today") },

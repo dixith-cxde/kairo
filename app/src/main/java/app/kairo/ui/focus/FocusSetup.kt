@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.TextButton
@@ -76,22 +77,28 @@ fun ModeRow(mode: FocusMode, editable: Boolean, onMode: (FocusMode) -> Unit, onS
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (editable) Box {
-            TextButton(onClick = { open = true }, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(start = 12.dp, end = 8.dp)) {
-                Icon(painterResource(mode.icon), null, Modifier.size(20.dp))
+            // Trigger: a tonal pill (icon, mode, chevron that turns while the menu is open).
+            val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chevron")
+            androidx.compose.material3.FilledTonalButton(
+                onClick = { open = true }, shapes = ButtonDefaults.shapes(),
+                contentPadding = PaddingValues(start = 12.dp, end = 10.dp), modifier = Modifier.height(40.dp),
+            ) {
+                Icon(painterResource(mode.icon), null, Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
-                Text(mode.label, style = MaterialTheme.typography.titleMedium)
-                Icon(painterResource(R.drawable.ic_expand_more), "Change mode", Modifier.size(20.dp))
+                Text(mode.label, style = MaterialTheme.typography.labelLarge)
+                Icon(painterResource(R.drawable.ic_expand_more), "Change mode", Modifier.padding(start = 4.dp).size(18.dp).rotate(turn))
             }
+            // Menu: the Expressive grouped DropdownMenuPopup with selectable items (rule 12).
             DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
                 DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                    FocusMode.entries.forEach { m ->
-                        val on = m == mode
-                        DropdownMenuItem(
-                            text = { Text(m.label, color = if (on) c.onSecondaryContainer else c.onSurface) },
+                    FocusMode.entries.forEachIndexed { i, m ->
+                        SelectableDropdownMenuItem(
+                            selected = m == mode,
                             onClick = { open = false; onMode(m) },
-                            shape = MenuDefaults.standaloneItemShape,
-                            leadingIcon = { Icon(painterResource(m.icon), null, Modifier.size(20.dp), tint = if (on) c.onSecondaryContainer else c.onSurfaceVariant) },
-                            modifier = if (on) Modifier.background(c.secondaryContainer, MenuDefaults.standaloneItemShape) else Modifier,
+                            text = { Text(m.label) },
+                            supportingText = { Text(m.hint) },
+                            shapes = MenuDefaults.itemShape(i, FocusMode.entries.size),
+                            leadingIcon = { Icon(painterResource(m.icon), null, Modifier.size(20.dp)) },
                         )
                     }
                 }
@@ -106,6 +113,12 @@ fun ModeRow(mode: FocusMode, editable: Boolean, onMode: (FocusMode) -> Unit, onS
             Icon(painterResource(R.drawable.ic_tune), "Focus settings")
         }
     }
+}
+
+private val FocusMode.hint get() = when (this) {
+    FocusMode.Pomodoro -> "Focus and break rounds"
+    FocusMode.Timer -> "One block of time"
+    FocusMode.Range -> "Between two clock times"
 }
 
 private val FocusMode.icon get() = when (this) {

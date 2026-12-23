@@ -90,6 +90,7 @@ fun EventPage(calendar: PhoneCalendar, eventId: Long, start: LocalDateTime, end:
                 Triple(R.drawable.ic_notifications, reminderText(e.reminders, allDay), null),
             )
             rows.forEachIndexed { i, (icon, t, sub) -> InfoRow(icon, t, sub, i, rows.size) }
+            EventPriorityRow(eventId)
             if (e.location.isNotBlank()) { Spacer(Modifier.height(12.dp))
                 InfoRow(R.drawable.ic_location_on, e.location, null, 0, 1, action = "Directions") {
                     launch(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(e.location))))

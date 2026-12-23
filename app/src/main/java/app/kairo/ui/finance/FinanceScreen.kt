@@ -24,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
@@ -85,7 +84,9 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
     var accountsView by rememberSaveable { mutableStateOf(false) }
     var monthOff by rememberSaveable { mutableStateOf(0) }
     var kindName by rememberSaveable { mutableStateOf<String?>(null) }
-    var accFilter by rememberSaveable { mutableStateOf<Long?>(null) }
+    var accOn by rememberSaveable(stateSaver = IdSetSaver) { mutableStateOf(emptySet<Long>()) }
+    var catOn by rememberSaveable(stateSaver = IdSetSaver) { mutableStateOf(emptySet<Long>()) }
+    val filtered = accOn.isNotEmpty() || catOn.isNotEmpty()
     var billsOpen by rememberSaveable { mutableStateOf(false) }
     val selection = rememberSelection()
     val kind = kindName?.let(TxKind::valueOf)
@@ -105,14 +106,14 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
     val catMap = cats.associateBy { it.id }
     val byId = txs.associateBy { it.id }
     val inMonth = txs.filter { YearMonth.from(it.date) == month }
-    val scoped = inMonth.filter { accFilter == null || it.accountId == accFilter }
+    val scoped = inMonth.filter { (accOn.isEmpty() || it.accountId in accOn) && (catOn.isEmpty() || it.categoryId in catOn) }
     val spent = scoped.filter { it.kind == TxKind.Expense }.sumOf { it.amountPaise }
     val income = scoped.filter { it.kind == TxKind.Income }.sumOf { it.amountPaise }
-    val budget = budgets.firstOrNull { it.overall }?.limitPaise?.takeIf { accFilter == null }
+    val budget = budgets.firstOrNull { it.overall }?.limitPaise?.takeIf { !filtered }
     // A transfer shows once (its "from" leg).
     val shown = scoped.filter { (kind == null || it.kind == kind) && !(it.kind == TxKind.Transfer && it.amountPaise > 0 && it.transferPeerId != null) }
     // A hidden filter can't stay on: an empty month clears it.
-    LaunchedEffect(scoped.isEmpty()) { if (scoped.isEmpty()) kindName = null }
+    LaunchedEffect(inMonth.isEmpty()) { if (inMonth.isEmpty()) kindName = null }
     val days = shown.groupBy { it.date }.toSortedMap(compareByDescending { it })
     val monthName = month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
 
@@ -159,7 +160,7 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                                     b, mine.filter { it.signedPaise() > 0 }.sumOf { it.signedPaise() }, mine.filter { it.signedPaise() < 0 }.sumOf { -it.signedPaise() },
                                     b.account.id.toString() !in prefs.finExcluded, Modifier.weight(1f),
                                     onCount = { on -> scope.launch { app.settings.setCounted(b.account.id, on) } },
-                                    onOpen = { accFilter = b.account.id; accountsView = false },
+                                    onOpen = { accOn = setOf(b.account.id); accountsView = false },
                                 )
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -167,23 +168,28 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                     }
                 } else {
                     item(key = "spent") { SpentCard(monthName, spent, income, budget, onBudgets) }
-                    if (monthOff == 0 && accFilter == null) item(key = "bills") {
+                    if (monthOff == 0 && !filtered) item(key = "bills") {
                         BillsBlock(bills, today, billsOpen, onToggle = { billsOpen = !billsOpen },
                             onPay = { b -> haptic.performHapticFeedback(HapticFeedbackType.ToggleOn); scope.launch { money.pay(b); snackbar.showSnackbar("Paid ${b.name}") } },
                             onSkip = { b -> scope.launch { money.skip(b); snackbar.showSnackbar("Skipped ${b.name} this month") } }, onAll = onBills)
                     }
-                    accFilter?.let { id -> item(key = "accf") {
-                        InputChip(selected = true, onClick = { accFilter = null }, label = { Text(accMap[id]?.name ?: "Account") }, modifier = Modifier.padding(top = 12.dp),
-                            trailingIcon = { Icon(painterResource(R.drawable.ic_close), "Show all accounts", Modifier.size(18.dp)) })
-                    } }
                     // The type chips only when the month has something to filter (owner, 2026-12-04).
                     item(key = "filter") {
                         val motion = MaterialTheme.motionScheme
                         androidx.compose.animation.AnimatedVisibility(
-                            scoped.isNotEmpty(),
+                            inMonth.isNotEmpty(),
                             enter = androidx.compose.animation.expandVertically(motion.defaultSpatialSpec()) + androidx.compose.animation.fadeIn(motion.defaultEffectsSpec()),
                             exit = androidx.compose.animation.shrinkVertically(motion.defaultSpatialSpec()) + androidx.compose.animation.fadeOut(motion.fastEffectsSpec()),
-                        ) { TypeFilter(kind) { kindName = it?.name } }
+                        ) {
+                            Column {
+                                ActivityFilters(accounts, cats, kind, accOn, catOn, onAcc = { accOn = it }, onCat = { catOn = it })
+                                TypeFilter(kind) { kn ->
+                                    kindName = kn?.name
+                                    // Keep only categories that fit the new type (Salary stays on Income).
+                                    if (kn == TxKind.Income || kn == TxKind.Expense) catOn = catOn.filter { id -> catMap[id]?.income == (kn == TxKind.Income) }.toSet()
+                                }
+                            }
+                        }
                     }
                     if (days.isEmpty() && !noAccounts) item(key = "empty") {
                         EmptyState("No transactions", "", icon = R.drawable.ic_receipt_long, modifier = Modifier.padding(top = 16.dp))

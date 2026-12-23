@@ -13,8 +13,9 @@ import androidx.room.TypeConverters
         AccountEntity::class, CategoryEntity::class, TransactionEntity::class, BudgetEntity::class, RecurringEntity::class,
         app.kairo.focus.FocusSessionEntity::class,
         app.kairo.habits.HabitEntity::class, app.kairo.habits.HabitCheckEntity::class, app.kairo.habits.HabitNoteEntity::class,
+        EventPriorityEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // v2 adds the Money tables
@@ -31,6 +32,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 12, to = 13), // v13 adds focus_sessions.habitId (focus time counts for a habit)
         AutoMigration(from = 13, to = 14), // v14 adds habits.remindEvery and habits.remindUntil (reminders through the day)
         AutoMigration(from = 14, to = 15), // v15 adds focus_sessions outcome, plan, pauses, eventId and title (Focus stats)
+        AutoMigration(from = 15, to = 16), // v16 adds tasks.subtasks and event_priority (full-screen alerts)
     ],
 )
 @TypeConverters(Converters::class)
@@ -40,6 +42,7 @@ abstract class KairoDatabase : RoomDatabase() {
     abstract fun money(): MoneyDao
     abstract fun focus(): app.kairo.focus.FocusDao
     abstract fun habits(): app.kairo.habits.HabitDao
+    abstract fun eventPriority(): EventPriorityDao
 
     companion object {
         fun create(context: Context): KairoDatabase =

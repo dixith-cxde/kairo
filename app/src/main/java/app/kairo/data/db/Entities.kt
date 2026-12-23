@@ -42,4 +42,12 @@ data class TaskEntity(
     @ColumnInfo(defaultValue = "0") val archived: Boolean = false, // v3
     @ColumnInfo(defaultValue = "") val repeat: String = "", // v7: Repeat.encode(), "" = doesn't repeat
     val deletedAt: Long? = null, // v12: in Trash since (epoch millis); purged after 30 days
+    @ColumnInfo(defaultValue = "") val subtasks: String = "", // v16: Subtasks.encode(), checkbox items and bullets
+)
+
+/** v16: a priority Kairo keeps for a phone-calendar event (the Calendar Provider has no such field). */
+@Entity(tableName = "event_priority")
+data class EventPriorityEntity(
+    @PrimaryKey val eventId: Long,
+    val priority: Priority,
 )

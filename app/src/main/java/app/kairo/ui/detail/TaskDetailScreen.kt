@@ -2,6 +2,8 @@
 
 package app.kairo.ui.detail
 
+import app.kairo.ui.common.SubtaskEditor
+import app.kairo.data.model.withSubtasks
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.background
@@ -107,6 +109,8 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
     // Save text edits as you type (Room writes are cheap); skip no-op writes.
     LaunchedEffect(title) { if (title.isNotBlank() && title != t.title) vm.edit { it.copy(title = title.trim()) } }
     LaunchedEffect(notes) { if (notes != t.notes) vm.edit { it.copy(notes = notes) } }
+    var subs by remember(t.id) { mutableStateOf(t.subtasks) }
+    LaunchedEffect(subs) { if (subs.filter { it.text.isNotBlank() } != t.subtasks) vm.edit { it.withSubtasks(subs.filter { s -> s.text.isNotBlank() }) } }
 
     Scaffold(
         containerColor = k.bg,
@@ -200,6 +204,12 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
                         }
                     }
                 }
+
+                Text(
+                    "Subtasks", style = MaterialTheme.typography.titleSmallEmphasized, color = c.primary,
+                    modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp),
+                )
+                SubtaskEditor(subs, { subs = it }, Modifier.fillMaxWidth().background(k.item, MaterialTheme.shapes.large).padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp))
 
                 Text(
                     "Notes", style = MaterialTheme.typography.titleSmallEmphasized, color = c.primary,
