@@ -54,15 +54,17 @@ import app.kairo.data.model.Subtask
  * Subtasks as a checklist or plain bullet points (owner, 2026-12-23). Enter adds the next item,
  * backspace on an empty item removes it, the ✕ removes one. The Checklist / Bullets pair switches
  * the whole list. [items] is the source of truth; every change goes out through [onChange].
+ * With [blankRow] off (task details), no items means no rows at all, just "Add item" (owner,
+ * 2026-12-24: an empty checkbox row read as a subtask that wasn't there).
  */
 @Composable
-fun SubtaskEditor(items: List<Subtask>, onChange: (List<Subtask>) -> Unit, modifier: Modifier = Modifier, autoFocus: Boolean = false) {
+fun SubtaskEditor(items: List<Subtask>, onChange: (List<Subtask>) -> Unit, modifier: Modifier = Modifier, autoFocus: Boolean = false, blankRow: Boolean = true) {
     val c = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val check = items.firstOrNull()?.check ?: true
     // Which row should take the cursor next (after Enter, a delete, or "Add item").
     var focusAt by remember { mutableStateOf(if (autoFocus) maxOf(items.size - 1, 0) else -1) }
-    val rows = items.ifEmpty { listOf(Subtask("", check)) }
+    val rows = if (blankRow) items.ifEmpty { listOf(Subtask("", check)) } else items
     val focusers = remember(rows.size) { List(rows.size) { FocusRequester() } }
     LaunchedEffect(focusAt, rows.size) { if (focusAt in focusers.indices) { runCatching { focusers[focusAt].requestFocus() }; focusAt = -1 } }
 
@@ -91,13 +93,13 @@ fun SubtaskEditor(items: List<Subtask>, onChange: (List<Subtask>) -> Unit, modif
                             if (s.text.isNotBlank()) { set(rows.toMutableList().also { it.add(i + 1, Subtask("", check)) }); focusAt = i + 1 }
                         }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focusers[i]).onPreviewKeyEvent { e ->
-                            if (e.type == KeyEventType.KeyDown && e.key == Key.Backspace && s.text.isEmpty() && rows.size > 1) {
+                            if (e.type == KeyEventType.KeyDown && e.key == Key.Backspace && s.text.isEmpty() && (rows.size > 1 || !blankRow)) {
                                 set(rows.toMutableList().also { it.removeAt(i) }); focusAt = maxOf(i - 1, 0); true
                             } else false
                         },
                     )
                 }
-                if (s.text.isNotEmpty() || rows.size > 1) IconButton(onClick = {
+                if (s.text.isNotEmpty() || rows.size > 1 || !blankRow) IconButton(onClick = {
                     set(rows.toMutableList().also { it.removeAt(i) })
                 }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(40.dp)) {
                     Icon(painterResource(R.drawable.ic_close), "Remove", Modifier.size(18.dp), tint = c.onSurfaceVariant)
@@ -106,8 +108,9 @@ fun SubtaskEditor(items: List<Subtask>, onChange: (List<Subtask>) -> Unit, modif
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = {
-                if (rows.last().text.isNotBlank()) set(rows + Subtask("", check))
-                focusAt = if (rows.last().text.isNotBlank()) rows.size else rows.size - 1
+                val add = rows.isEmpty() || rows.last().text.isNotBlank()
+                if (add) set(rows + Subtask("", check))
+                focusAt = if (add) rows.size else rows.size - 1
             }, shapes = ButtonDefaults.shapes()) {
                 Icon(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Add item")
             }

@@ -70,10 +70,16 @@ fun FocusClock(view: ClockView, f: ClockFace, size: Dp, modifier: Modifier = Mod
 }
 
 /**
- * Ring: the native M3 Expressive CircularWavyProgressIndicator. Wavelength and speed are its own
- * defaults; owner, 2026-12-23: the wave stays on the whole time (the default flattens it under 10%
- * and over 95%, so it read as a plain ring) and the line is twice the default thickness.
+ * Ring: the native M3 Expressive CircularWavyProgressIndicator. Owner, 2026-12-23: the wave stays
+ * on to the end (the default flattens it under 10% and over 95%, so it read as a plain ring) and the
+ * line is twice the default thickness. Owner, 2026-12-24: the first 3% stay flat (the wave started
+ * at once, on a sliver of arc) and the waves are spread 1.6x the default wavelength (peaks sat too
+ * close). The wave speed follows the wavelength, as in the default.
  */
+private const val WaveFrom = 0.03f
+private val LineWavelength = androidx.compose.material3.WavyProgressIndicatorDefaults.LinearDeterminateWavelength * 1.6f
+private val RingWavelength = androidx.compose.material3.WavyProgressIndicatorDefaults.CircularWavelength * 1.6f
+
 @Composable
 private fun RingClock(f: ClockFace, size: Dp) {
     val d = androidx.compose.material3.WavyProgressIndicatorDefaults.circularIndicatorStroke
@@ -83,7 +89,8 @@ private fun RingClock(f: ClockFace, size: Dp) {
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         androidx.compose.material3.CircularWavyProgressIndicator(
             progress = { 1f - f.left }, modifier = Modifier.size(size - 12.dp),
-            stroke = stroke, trackStroke = track, amplitude = { 1f },
+            stroke = stroke, trackStroke = track, amplitude = { p -> if (p < WaveFrom) 0f else 1f },
+            wavelength = RingWavelength, waveSpeed = RingWavelength,
         )
         Digits(f, size)
     }
@@ -124,7 +131,9 @@ private fun MinimalClock(f: ClockFace, size: Dp) {
         Text(f.time, style = MaterialTheme.typography.displayLargeEmphasized.copy(lineHeight = 68.sp, fontFeatureSettings = "tnum"),
             color = c.onSurface, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(32.sp, 64.sp),
             modifier = Modifier.fillMaxWidth(0.7f), textAlign = TextAlign.Center)
+        // Same wave as the Ring (owner, 2026-12-24): flat for the first 3%, then on to the end, 1.6x apart.
         LinearWavyProgressIndicator(progress = { 1f - f.left }, color = c.primary,
+            amplitude = { p -> if (p < WaveFrom) 0f else 1f }, wavelength = LineWavelength, waveSpeed = LineWavelength,
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).fillMaxWidth(0.6f))
         Text(f.ends, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
     }

@@ -90,6 +90,8 @@ interface HabitDao {
     @Query("DELETE FROM habit_notes WHERE habitId = :id AND date = :date") suspend fun clearNote(id: Long, date: LocalDate)
     @Query("SELECT * FROM habits ORDER BY position, id") fun habits(): Flow<List<HabitEntity>>
     @Query("SELECT * FROM habit_checks") fun checks(): Flow<List<HabitCheckEntity>>
+    @Query("SELECT * FROM habits ORDER BY position, id") suspend fun habitsNow(): List<HabitEntity>
+    @Query("SELECT * FROM habit_checks") suspend fun checksNow(): List<HabitCheckEntity>
     @Query("SELECT * FROM habits WHERE id = :id") suspend fun get(id: Long): HabitEntity?
     @Insert suspend fun insert(h: HabitEntity): Long
     @Update suspend fun update(h: HabitEntity)

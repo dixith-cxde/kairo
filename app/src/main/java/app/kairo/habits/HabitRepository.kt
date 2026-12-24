@@ -17,10 +17,15 @@ class HabitRepository(private val app: KairoApplication, scope: CoroutineScope) 
     private val dao get() = app.database.habits()
 
     /** Every habit, archived ones included (the Habits tab shows those in a fold). */
-    val all: Flow<List<Habit>> = combine(dao.habits(), dao.checks()) { hs, cs ->
+    val all: Flow<List<Habit>> = combine(dao.habits(), dao.checks(), ::join).share(scope)
+
+    /** Active habits as they are in the database right now (widgets; see TaskRepository.tasksNow). */
+    suspend fun habitsNow(): List<Habit> = join(dao.habitsNow(), dao.checksNow()).filter { !it.archived }
+
+    private fun join(hs: List<HabitEntity>, cs: List<HabitCheckEntity>): List<Habit> {
         val byHabit = cs.groupBy { it.habitId }
-        hs.map { h -> Habit(h, byHabit[h.id].orEmpty().associate { it.date to DayLog(it.state, it.value) }) }
-    }.share(scope)
+        return hs.map { h -> Habit(h, byHabit[h.id].orEmpty().associate { it.date to DayLog(it.state, it.value) }) }
+    }
 
     /** Active habits (reminders, widgets). */
     val habits: Flow<List<Habit>> = all.map { l -> l.filter { !it.archived } }.share(scope)

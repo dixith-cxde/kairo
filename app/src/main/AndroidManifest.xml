@@ -61,6 +61,7 @@
         <receiver android:name=".habits.HabitActionReceiver" android:exported="false" />
         <receiver android:name=".habits.HabitCatchUpReceiver" android:exported="false" />
         <receiver android:name=".reminders.ReminderActionReceiver" android:exported="false" />
+        <receiver android:name=".widgets.WidgetActionReceiver" android:exported="false" />
         <receiver android:name=".reminders.RescheduleReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

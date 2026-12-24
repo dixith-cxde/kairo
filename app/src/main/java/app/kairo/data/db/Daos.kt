@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deletedAt IS NULL ORDER BY due IS NULL, due, time IS NULL, time, createdAt")
     fun observeAll(): Flow<List<TaskEntity>>
+    /** The same rows read once, straight from the database (widgets right after a change). */
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL ORDER BY due IS NULL, due, time IS NULL, time, createdAt")
+    suspend fun getAll(): List<TaskEntity>
     @Query("SELECT * FROM tasks WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC") fun observeTrash(): Flow<List<TaskEntity>>
     @Query("UPDATE tasks SET deletedAt = :at WHERE id IN (:ids)") suspend fun setDeleted(ids: List<Long>, at: Long?)
     @Query("DELETE FROM tasks WHERE deletedAt IS NOT NULL AND deletedAt < :before") suspend fun purgeBefore(before: Long)

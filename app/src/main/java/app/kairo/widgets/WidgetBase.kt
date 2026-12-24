@@ -8,12 +8,6 @@ import android.util.Log
 import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -42,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import app.kairo.ui.theme.KairoDarkColorTokens
 import app.kairo.ui.theme.KairoLightColorTokens
 import app.kairo.ui.theme.kairoScheme
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -121,8 +114,6 @@ internal object WidgetPrefs {
  */
 private val redrawLock = Mutex()
 
-/** Bumped on every redraw so running widget sessions load fresh data (see [KairoWidget]). */
-internal object WidgetTick { val flow = MutableStateFlow(0) }
 
 /**
  * Redraws the widgets placed from [receiver] (or just [only]) right now: each is composed to
@@ -132,9 +123,10 @@ internal object WidgetTick { val flow = MutableStateFlow(0) }
  */
 internal suspend fun GlanceAppWidget.redraw(context: Context, receiver: Class<*>, only: IntArray? = null) = redrawLock.withLock {
     val mgr = AppWidgetManager.getInstance(context)
-    val ids = only ?: mgr.getAppWidgetIds(ComponentName(context, receiver))
+    // Skip leftover ids: a launcher can keep reporting a widget it no longer shows (no provider
+    // info any more), and Glance throws "Invalid AppWidget ID" for those on every redraw.
+    val ids = (only ?: mgr.getAppWidgetIds(ComponentName(context, receiver))).filter { mgr.getAppWidgetInfo(it) != null }
     if (ids.isEmpty()) return@withLock
-    WidgetTick.flow.value++
     val glance = GlanceAppWidgetManager(context)
     ids.forEach { id ->
         runCatching {
@@ -179,7 +171,7 @@ abstract class KairoWidgetReceiver : GlanceAppWidgetReceiver() {
  * Each widget loads its data, then renders it for the home screen and the picker preview.
  * Glance keeps a widget's session alive between updates and only recomposes it, so data loaded once
  * went stale: the timer kept its old state, Start/Pause/Stop seemed to do nothing and the clock
- * drifted (owner report, 2026-11-30). Now every redraw reloads the data and the theme.
+ * drifted (owner report, 2026-11-30). Now every redraw loads the data and the theme afresh.
  */
 internal abstract class KairoWidget<D> : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
@@ -196,15 +188,10 @@ internal abstract class KairoWidget<D> : GlanceAppWidget() {
 
     private suspend fun render(context: Context, appWidgetId: Int, alpha: () -> Float) {
         val first = widgetTheme(context, alpha()) to loadFor(context, appWidgetId)
-        provideContent {
-            val tick by WidgetTick.flow.collectAsState()
-            var now by remember { mutableStateOf(first) }
-            // Reload only on a later tick: the first frame already has fresh data, and swapping it
-            // straight away changed the tree while Glance was copying it (ConcurrentModificationException,
-            // a blank widget).
-            val startTick = remember { tick }
-            LaunchedEffect(tick) { if (tick != startTick) now = widgetTheme(context, alpha()) to loadFor(context, appWidgetId) }
-            GlanceTheme(colors = now.first.colors) { Content(context, now.second, now.first) }
-        }
+        // One frame from data loaded just now. Every redraw composes afresh (no long-lived session),
+        // so nothing reloads mid-composition: a reload here once swapped the tree while Glance was
+        // copying it (ConcurrentModificationException, a blank widget), e.g. when the picker
+        // previews drew at app start alongside a redraw.
+        provideContent { GlanceTheme(colors = first.first.colors) { Content(context, first.second, first.first) } }
     }
 }

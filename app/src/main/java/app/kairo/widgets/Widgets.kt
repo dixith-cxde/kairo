@@ -2,7 +2,6 @@
 
 package app.kairo.widgets
 
-import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -11,85 +10,32 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.glance.ButtonDefaults
-import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
-import androidx.glance.LocalSize
 import androidx.glance.action.Action
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.components.CircleIconButton
-import androidx.glance.appwidget.components.FilledButton
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
-import androidx.glance.background
-import androidx.glance.color.ColorProviders
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxHeight
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.size
-import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
-import app.kairo.KairoApplication
 import app.kairo.MainActivity
-import app.kairo.R
-import app.kairo.data.db.TxKind
-import app.kairo.data.model.Task
-import app.kairo.data.money.Money
-import app.kairo.data.settings.ThemeMode
-import app.kairo.ui.theme.KairoDarkColorTokens
-import app.kairo.ui.theme.KairoLightColorTokens
-import app.kairo.ui.theme.kairoScheme
-import kotlinx.coroutines.flow.first
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.YearMonth
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle as JTextStyle
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
-import androidx.glance.color.ColorProvider as DayNight
 
 /*
  * Kairo's home-screen widgets (canvas "Widgets" board, docs/05-widgets.md), built with Jetpack Glance.
@@ -118,35 +64,6 @@ internal fun shapeBitmap(poly: RoundedPolygon, px: Int): Bitmap {
     val bounds = RectF().also { path.computeBounds(it, true) }
     path.transform(Matrix().apply { setRectToRect(bounds, RectF(0f, 0f, px.toFloat(), px.toFloat()), Matrix.ScaleToFit.CENTER) })
     Canvas(b).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
-    return b
-}
-
-/**
- * The Progress ring, as on the canvas (radius 52, stroke 8 in a 171 box): a plain track circle,
- * or the wavy progress arc (r = 52 + 2·sin 10t) from 12 o'clock. White, tinted by Glance.
- */
-private fun ringBitmap(px: Int, progress: Float, track: Boolean): Bitmap {
-    val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-    val k = px / 171f
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 8 * k; strokeCap = Paint.Cap.ROUND
-        color = if (track) android.graphics.Color.argb(41, 255, 255, 255) else android.graphics.Color.WHITE // 16% track
-    }
-    val c = Canvas(b)
-    val mid = px / 2f
-    if (track) c.drawCircle(mid, mid, 52 * k, paint)
-    else if (progress > 0f) {
-        val path = Path()
-        val steps = (360 * progress).toInt().coerceAtLeast(2)
-        for (i in 0..steps) {
-            val t = i / 360.0 * 2 * PI
-            val r = (52 + 2 * sin(10 * t)) * k
-            val x = (mid + r * cos(t - PI / 2)).toFloat()
-            val y = (mid + r * sin(t - PI / 2)).toFloat()
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        c.drawPath(path, paint)
-    }
     return b
 }
 
@@ -185,279 +102,6 @@ suspend fun updateAllWidgets(context: Context, tasks: Boolean = true, money: Boo
     if (habits || theme) updateHabitWidgets(context)
 }
 
-// ───────── Progress · shape widget (2×2; 1×1) ─────────
-
-internal class ProgressData(val done: Int, val total: Int)
-
-internal class ProgressWidget : KairoWidget<ProgressData>() {
-    override suspend fun load(context: Context): ProgressData {
-        val t = (context.applicationContext as KairoApplication).repository.tasks.first().filter { it.due == LocalDate.now() && !it.archived }
-        return ProgressData(t.count { it.done }, t.size)
-    }
-
-    @Composable
-    override fun Content(context: Context, d: ProgressData, t: WTheme) {
-        val c = GlanceTheme.colors
-        val size = LocalSize.current
-        val side = minOf(size.width, size.height)       // fills the cell on one axis
-        val p = px(context, side)
-        val progress = if (d.total == 0) 0f else d.done / d.total.toFloat()
-        val left = d.total - d.done
-        val k = side.value / 171f
-        Box(GlanceModifier.fillMaxSize().clickable(openApp(context)), contentAlignment = Alignment.Center) {
-            Box(GlanceModifier.size(side), contentAlignment = Alignment.Center) {
-                Image(ImageProvider(shapeBitmap(MaterialShapes.Cookie9Sided, p)), null, GlanceModifier.fillMaxSize(), colorFilter = tint(c.primaryContainer))
-                Image(ImageProvider(ringBitmap(p, progress, track = true)), null, GlanceModifier.fillMaxSize(), colorFilter = tint(c.onPrimaryContainer))
-                Image(ImageProvider(ringBitmap(p, progress, track = false)), "${d.done} of ${d.total} tasks done", GlanceModifier.fillMaxSize(), colorFilter = tint(c.primary))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (d.total > 0 && left == 0) "✓" else "$left",
-                        style = TextStyle(fontWeight = FontWeight.Bold, fontSize = (32 * k).coerceAtLeast(16f).sp, color = c.onPrimaryContainer))
-                    if (side >= 90.dp) Text(if (d.total > 0 && left == 0) "all done" else "left today",
-                        style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, color = c.onPrimaryContainer))
-                }
-            }
-        }
-    }
-}
-
-// ───────── Money · text + action (2×2; 4×2) ─────────
-
-/** [hidden]: app lock is on, so amounts stay off the home screen. */
-internal class MoneyData(val spent: Long, val limit: Long?, val month: String, val hidden: Boolean)
-
-internal class MoneyWidget : KairoWidget<MoneyData>() {
-    override suspend fun load(context: Context): MoneyData {
-        val app = context.applicationContext as KairoApplication
-        val ym = YearMonth.now()
-        val spent = app.money.transactions.first().filter { it.kind == TxKind.Expense && YearMonth.from(it.date) == ym }.sumOf { it.amountPaise }
-        val limit = app.money.budgets.first().firstOrNull { it.overall }?.limitPaise
-        val hidden = app.settings.settings.first().appLock
-        return MoneyData(spent, limit, ym.month.getDisplayName(JTextStyle.SHORT, Locale.getDefault()), hidden)
-    }
-
-    @Composable
-    override fun Content(context: Context, d: MoneyData, t: WTheme) {
-        val c = GlanceTheme.colors
-        val width = LocalSize.current.width
-        Column(GlanceModifier.card(t).padding(12.dp)) {
-            Row(GlanceModifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(ImageProvider(R.drawable.ic_account_balance_wallet), null, GlanceModifier.size(18.dp), colorFilter = tint(c.onSurfaceVariant))
-                Spacer(GlanceModifier.width(4.dp))
-                Text("Spent · ${d.month}", style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.onSurfaceVariant))
-            }
-            Spacer(GlanceModifier.height(6.dp))
-            Text(if (d.hidden) "₹ •••••" else Money.format(d.spent), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 22.sp, color = c.onSurface), maxLines = 1,
-                modifier = GlanceModifier.padding(start = 4.dp))
-            if (d.hidden) {
-                Text("Hidden · app lock is on", style = TextStyle(fontSize = 11.sp, color = c.onSurfaceVariant), modifier = GlanceModifier.padding(start = 4.dp))
-            } else if (d.limit != null && d.limit > 0) {
-                val frac = (d.spent.toFloat() / d.limit).coerceIn(0f, 1f)
-                val over = d.spent > d.limit
-                // Two-part bar like the canvas: used (primary, error when over) · 3dp gap · rest (secondary container).
-                val barW = width - 24.dp - 8.dp
-                val used = if (over) barW else ((barW.value - 3) * frac).coerceAtLeast(8f).dp
-                Spacer(GlanceModifier.height(6.dp))
-                Row(GlanceModifier.padding(horizontal = 4.dp).height(8.dp)) {
-                    Box(GlanceModifier.width(used).height(8.dp).background(if (over) c.error else c.primary).cornerRadius(4.dp)) {}
-                    if (!over && frac < 1f) {
-                        Spacer(GlanceModifier.width(3.dp))
-                        Box(GlanceModifier.defaultWeight().height(8.dp).background(c.secondaryContainer).cornerRadius(4.dp)) {}
-                    }
-                }
-                Spacer(GlanceModifier.height(6.dp))
-                Text("${(d.spent * 100 / d.limit)}% of ${Money.format(d.limit)}", style = TextStyle(fontSize = 11.sp, color = if (over) c.error else c.onSurfaceVariant),
-                    maxLines = 1, modifier = GlanceModifier.padding(start = 4.dp))
-            } else {
-                Text("No monthly budget", style = TextStyle(fontSize = 11.sp, color = c.onSurfaceVariant), modifier = GlanceModifier.padding(start = 4.dp))
-            }
-            Spacer(GlanceModifier.defaultWeight())
-            FilledButton(
-                text = "Expense", onClick = openApp(context, MainActivity.ACTION_ADD_EXPENSE),
-                icon = ImageProvider(R.drawable.ic_add_bold),
-                colors = ButtonDefaults.buttonColors(backgroundColor = c.primary, contentColor = c.onPrimary),
-                modifier = GlanceModifier.fillMaxWidth().height(48.dp),
-            )
-        }
-    }
-}
-
-// ───────── Next up · text (2×1; 4×1) ─────────
-
-/** The next thing today: a timed task or a calendar event (whichever comes first), else the first untimed task. */
-internal class NextData(val time: String?, val title: String?, val detail: String?, val action: Action?, val sunny: Bitmap)
-
-internal class NextUpWidget : KairoWidget<NextData>() {
-    override suspend fun load(context: Context): NextData {
-        val app = context.applicationContext as KairoApplication
-        val now = LocalDateTime.now()
-        val today = now.toLocalDate()
-        val sunny = shapeBitmap(MaterialShapes.Sunny, px(context, 52.dp))
-        val open = app.repository.tasks.first().filter { !it.done && !it.archived && it.due == today }
-        val task = open.filter { it.time != null && !it.time.isBefore(now.toLocalTime().withSecond(0).withNano(0)) }.minByOrNull { it.time!! }
-        val event = if (app.phoneCalendar.hasPermission())
-            runCatching { app.phoneCalendar.events(today, today.plusDays(1)) }.getOrDefault(emptyList())
-                .filter { !it.allDay && it.end.isAfter(now) }.minByOrNull { it.start }
-        else null
-        val taskAt = task?.let { LocalDateTime.of(today, it.time) }
-        return when {
-            event != null && (taskAt == null || event.start.isBefore(taskAt)) -> NextData(
-                if (event.start.isBefore(now)) "Now" else timeText(context, event.start.toLocalTime(), ampm = true),
-                event.title.ifBlank { "Event" }, event.calendar,
-                actionStartActivity(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)),
-                sunny,
-            )
-            task != null -> NextData(timeText(context, task.time!!, ampm = true), task.title, inText(now, taskAt!!), openTask(context, task.id), sunny)
-            open.isNotEmpty() -> open.first().let { NextData("Today", it.title, "${open.size} open today", openTask(context, it.id), sunny) }
-            else -> NextData(null, null, null, null, sunny)
-        }
-    }
-
-    private fun inText(now: LocalDateTime, at: LocalDateTime): String {
-        val min = java.time.Duration.between(now, at).toMinutes()
-        return when { min < 1 -> "now"; min < 60 -> "in $min min"; else -> "in ${min / 60} h ${if (min % 60 > 0) "${min % 60} min" else ""}".trim() }
-    }
-
-    @Composable
-    override fun Content(context: Context, d: NextData, t: WTheme) {
-        val c = GlanceTheme.colors
-        val wide = LocalSize.current.width >= 220.dp
-        Row(
-            GlanceModifier.card(t).padding(start = 10.dp, end = 12.dp).clickable(d.action ?: openApp(context)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ShapeIcon(d.sunny, c.tertiary, R.drawable.ic_bolt, c.onTertiary, 52.dp, 22.dp)
-            Spacer(GlanceModifier.width(10.dp))
-            Column(GlanceModifier.defaultWeight()) {
-                Text(d.time ?: "Next up", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp, color = c.tertiary), maxLines = 1)
-                Text(d.title ?: "Nothing else today", style = TextStyle(fontSize = 14.sp, color = c.onSurface), maxLines = 1)
-                if (wide && d.detail != null) Text(d.detail, style = TextStyle(fontSize = 12.sp, color = c.onSurfaceVariant), maxLines = 1)
-            }
-        }
-    }
-}
-
-// ───────── Streak · shape widget (1×1) ─────────
-
-/** Days in a row with at least one task finished (today counts once something's done; same rule as Stats). */
-internal class StreakWidget : KairoWidget<Int>() {
-    override suspend fun load(context: Context): Int {
-        val zone = ZoneId.systemDefault()
-        val days = (context.applicationContext as KairoApplication).repository.tasks.first()
-            .mapNotNull { t -> t.completedAt?.takeIf { t.done }?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } }.toSet()
-        val today = LocalDate.now()
-        var d = if (today in days) today else today.minusDays(1)
-        var n = 0
-        while (d in days) { n++; d = d.minusDays(1) }
-        return n
-    }
-
-    @Composable
-    override fun Content(context: Context, d: Int, t: WTheme) {
-        val c = GlanceTheme.colors
-        val size = LocalSize.current
-        val side = minOf(size.width, size.height)
-        Box(GlanceModifier.fillMaxSize().clickable(openApp(context)), contentAlignment = Alignment.Center) {
-            Box(GlanceModifier.size(side), contentAlignment = Alignment.Center) {
-                Image(ImageProvider(shapeBitmap(MaterialShapes.Sunny, px(context, side))), "$d day streak", GlanceModifier.fillMaxSize(),
-                    colorFilter = tint(c.tertiaryContainer))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(ImageProvider(R.drawable.ic_local_fire_department), null, GlanceModifier.size(20.dp), colorFilter = tint(c.onTertiaryContainer))
-                    Text("$d", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.onTertiaryContainer))
-                }
-            }
-        }
-    }
-}
-
-// ───────── Stats · week at a glance (4×2; 2×2 → 4×4) ─────────
-
-/** Same rules as the Stats tab (Week): tasks finished per day, change vs the 7 days before, streak, on time. */
-internal class StatsData(
-    val total: Int, val change: Int?, val days: List<Pair<String, Int>>, val streak: Int, val onTime: Int?, val badge: Bitmap,
-)
-
-internal class StatsWidget : KairoWidget<StatsData>() {
-    override suspend fun load(context: Context): StatsData {
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now()
-        val start = today.minusDays(6)
-        val done = (context.applicationContext as KairoApplication).repository.tasks.first()
-            .filter { it.done && it.completedAt != null }
-            .map { it to Instant.ofEpochMilli(it.completedAt!!).atZone(zone).toLocalDate() }
-        val week = done.filter { !it.second.isBefore(start) && !it.second.isAfter(today) }
-        val prev = done.count { !it.second.isBefore(start.minusDays(7)) && it.second.isBefore(start) }
-        val days = (0..6).map { i -> start.plusDays(i.toLong()).let { d ->
-            d.dayOfWeek.getDisplayName(JTextStyle.NARROW, Locale.getDefault()) to week.count { it.second == d } } }
-        val doneDays = done.map { it.second }.toSet()
-        var d = if (today in doneDays) today else today.minusDays(1)
-        var streak = 0
-        while (d in doneDays) { streak++; d = d.minusDays(1) }
-        val dated = week.filter { it.first.due != null }
-        val onTime = if (dated.isEmpty()) null else dated.count { !it.second.isAfter(it.first.due) } * 100 / dated.size
-        return StatsData(
-            week.size, if (prev == 0) null else (week.size - prev) * 100 / prev, days, streak, onTime,
-            shapeBitmap(MaterialShapes.Cookie9Sided, px(context, 40.dp)), // the Stats badge's Week shape
-        )
-    }
-
-    @Composable
-    override fun Content(context: Context, d: StatsData, t: WTheme) {
-        val c = GlanceTheme.colors
-        val size = LocalSize.current
-        val wide = size.width >= 220.dp
-        val tall = size.height >= 150.dp
-        Column(GlanceModifier.card(t).padding(12.dp).clickable(openApp(context, MainActivity.ACTION_STATS))) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ShapeIcon(d.badge, c.primaryContainer, R.drawable.ic_bar_chart, c.onPrimaryContainer, 40.dp, 20.dp)
-                Spacer(GlanceModifier.width(10.dp))
-                Column(GlanceModifier.defaultWeight()) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("${d.total}", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 24.sp, color = c.onSurface), maxLines = 1)
-                        Spacer(GlanceModifier.width(6.dp))
-                        Text("done", style = TextStyle(fontSize = 14.sp, color = c.onSurfaceVariant), maxLines = 1)
-                    }
-                    Text(
-                        when { d.change == null -> "last 7 days"; d.change >= 0 -> "+${d.change}% vs last week"; else -> "${d.change}% vs last week" },
-                        style = TextStyle(fontSize = 12.sp, color = if ((d.change ?: 0) < 0) c.error else c.onSurfaceVariant), maxLines = 1,
-                    )
-                }
-            }
-            Spacer(GlanceModifier.height(8.dp))
-            if (wide) {
-                // Seven bars, oldest to today; today's in primary, the rest in primary container.
-                val max = (d.days.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
-                val barArea = (size.height.value - 24 - 40 - 8 - 16 - (if (tall) 28 else 0)).coerceAtLeast(16f)
-                Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.Bottom) {
-                    d.days.forEachIndexed { i, (label, n) ->
-                        Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.Bottom) {
-                            val h = if (n == 0) 4f else (barArea * n / max).coerceAtLeast(8f)
-                            Box(
-                                GlanceModifier.width(14.dp).height(h.dp).cornerRadius(7.dp)
-                                    .background(if (n == 0) t.itemHigh else if (i == 6) c.primary else c.primaryContainer),
-                            ) {}
-                            Text(label, style = TextStyle(fontSize = 11.sp, fontWeight = if (i == 6) FontWeight.Bold else FontWeight.Normal,
-                                color = if (i == 6) c.primary else c.onSurfaceVariant))
-                        }
-                    }
-                }
-            } else Spacer(GlanceModifier.defaultWeight())
-            if (tall || !wide) {
-                Spacer(GlanceModifier.height(6.dp))
-                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Image(ImageProvider(R.drawable.ic_local_fire_department), null, GlanceModifier.size(16.dp), colorFilter = tint(c.tertiary))
-                    Spacer(GlanceModifier.width(4.dp))
-                    Text("${d.streak} day streak", style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.onSurface), maxLines = 1)
-                    if (d.onTime != null && wide) {
-                        Spacer(GlanceModifier.defaultWeight())
-                        Text("${d.onTime}% on time", style = TextStyle(fontSize = 12.sp, color = c.onSurfaceVariant), maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ───────── receivers ─────────
 
 class TodayWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
@@ -474,7 +118,7 @@ class ActionsWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidg
  * widget is published once per app version + [PreviewRev]; failures retry on the next launch.
  * Older Androids (and any widget whose call failed) fall back to the XML previewLayout.
  */
-private const val PreviewRev = 4
+private const val PreviewRev = 5 // 5: Today counts due-today only (2026-12-24)
 
 suspend fun publishWidgetPreviews(context: Context) {
     if (android.os.Build.VERSION.SDK_INT < 35) return

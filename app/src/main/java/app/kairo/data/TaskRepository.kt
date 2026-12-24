@@ -37,6 +37,13 @@ class TaskRepository(private val db: KairoDatabase, scope: CoroutineScope) {
     val trash: Flow<List<Pair<Task, Long>>> = db.tasks().observeTrash().map { l -> l.map { it.toModel() to (it.deletedAt ?: 0L) } }
     val lists: Flow<List<TaskList>> = db.lists().observeAll().map { it.map(ListEntity::toModel) }.share(scope)
 
+    /**
+     * The tasks as they are in the database right now. Widgets read this, not [tasks]: that shared
+     * flow is kept hot by the reminder sync, so right after a change it still replays the old list
+     * and a widget redrawn from it showed a just-completed task as open.
+     */
+    suspend fun tasksNow(): List<Task> = db.tasks().getAll().map(TaskEntity::toModel).filter { !it.archived }
+
     fun task(id: Long): Flow<Task?> = db.tasks().observe(id).map { it?.toModel() }
 
     suspend fun setDone(task: Task, done: Boolean) {
@@ -76,7 +83,7 @@ class TaskRepository(private val db: KairoDatabase, scope: CoroutineScope) {
         db.tasks().reschedule(ids, due, time, reminder)
     /** A copy starts fresh: not done, every subtask unticked. */
     suspend fun duplicate(task: Task): Long =
-        db.tasks().insert(task.copy(subtasks = task.subtasks.map { it.copy(done = false) }).toEntity().copy(id = 0, done = false, completedAt = null))
+        db.tasks().insert(task.copy(subtasks = task.subtasks.map { it.copy(done = false) }).toEntity().copy(id = 0, done = false, completedAt = null, createdAt = System.currentTimeMillis()))
     /** Moves to Trash and returns the rows as they were, so Undo can put them back exactly. */
     suspend fun deleteAll(ids: List<Long>): List<TaskEntity> = db.tasks().get(ids).also { db.tasks().setDeleted(ids, System.currentTimeMillis()) }
     suspend fun restore(rows: List<TaskEntity>) = db.tasks().insertAll(rows)
@@ -150,7 +157,7 @@ class TaskRepository(private val db: KairoDatabase, scope: CoroutineScope) {
     )
 }
 
-fun TaskEntity.toModel() = Task(id, title, listId, due, time, priority, done, subtasksDone, subtasksTotal, reminder, notes, completedAt, archived, Repeat.decode(repeat), Subtasks.decode(subtasks))
+fun TaskEntity.toModel() = Task(id, title, listId, due, time, priority, done, subtasksDone, subtasksTotal, reminder, notes, completedAt, archived, Repeat.decode(repeat), Subtasks.decode(subtasks), createdAt)
 /** Subtask counts follow the items when there are any (rows written before v16 keep their own counts). */
 fun Task.toEntity() = TaskEntity(
     id = id, title = title, listId = listId, notes = notes, due = due, time = time, priority = priority, done = done,
@@ -158,6 +165,7 @@ fun Task.toEntity() = TaskEntity(
     subtasksDone = if (subtasks.isEmpty()) subtasksDone else Subtasks.counts(subtasks).first,
     subtasksTotal = if (subtasks.isEmpty()) subtasksTotal else Subtasks.counts(subtasks).second,
     reminder = reminder, archived = archived,
+    createdAt = if (createdAt > 0) createdAt else System.currentTimeMillis(),
     repeat = repeat?.encode().orEmpty(), subtasks = Subtasks.encode(subtasks),
 )
 fun ListEntity.toModel() = TaskList(id, name, shape, color, position)

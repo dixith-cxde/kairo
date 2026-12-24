@@ -11,19 +11,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
@@ -46,7 +41,6 @@ import androidx.glance.text.TextStyle
 import app.kairo.KairoApplication
 import app.kairo.habits.Habit
 import app.kairo.ui.habits.HabitLook
-import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle as JTextStyle
@@ -70,7 +64,7 @@ internal class HabitsData(val habits: List<Habit>, val today: LocalDate)
 
 internal class HabitsWidget : KairoWidget<HabitsData>() {
     override suspend fun load(context: Context) =
-        HabitsData((context.applicationContext as KairoApplication).habits.habits.first(), LocalDate.now())
+        HabitsData((context.applicationContext as KairoApplication).habits.habitsNow(), LocalDate.now())
 
     @Composable
     override fun Content(context: Context, d: HabitsData, t: WTheme) {
@@ -166,7 +160,7 @@ internal class HabitsWidget : KairoWidget<HabitsData>() {
                 Row(GlanceModifier.fillMaxWidth()) {
                     (0 until cols).forEach { i ->
                         Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
-                            row.getOrNull(i)?.let { h -> HabitShape(context, h, d.today, t, side, GlanceModifier.clickable(toggle(h.id))) }
+                            row.getOrNull(i)?.let { h -> HabitShape(context, h, d.today, t, side, GlanceModifier.clickable(WidgetActionReceiver.toggleHabit(context, h.id))) }
                         }
                     }
                 }
@@ -223,7 +217,7 @@ internal class HabitTickerWidget : KairoWidget<TickerData>() {
 
     /** The habit depends on which widget this is, so it's looked up per id. */
     override suspend fun loadFor(context: Context, appWidgetId: Int): TickerData {
-        val all = (context.applicationContext as KairoApplication).habits.habits.first()
+        val all = (context.applicationContext as KairoApplication).habits.habitsNow()
         val pick = WidgetPrefs.habit(context, appWidgetId)
         return TickerData(all.firstOrNull { it.id == pick }, LocalDate.now(), appWidgetId)
     }
@@ -249,13 +243,13 @@ internal class HabitTickerWidget : KairoWidget<TickerData>() {
         }
         if (!big) {
             Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                HabitShape(context, h, d.today, t, side, GlanceModifier.clickable(toggle(h.id)))
+                HabitShape(context, h, d.today, t, side, GlanceModifier.clickable(WidgetActionReceiver.toggleHabit(context, h.id)))
             }
             return
         }
         val streak = h.streak(d.today)
         Column(GlanceModifier.card(t).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-            HabitShape(context, h, d.today, t, side, GlanceModifier.clickable(toggle(h.id)))
+            HabitShape(context, h, d.today, t, side, GlanceModifier.clickable(WidgetActionReceiver.toggleHabit(context, h.id)))
             Spacer(GlanceModifier.height(8.dp))
             Text(h.name, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.onSurface, textAlign = TextAlign.Center), maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,21 +266,6 @@ private fun pickHabit(context: Context, appWidgetId: Int) = actionStartActivity(
     Intent(context, WidgetSettingsActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
 )
-
-private val HabitKey = ActionParameters.Key<Long>("habitId")
-private fun toggle(id: Long) = actionRunCallback<ToggleHabit>(actionParametersOf(HabitKey to id))
-
-/** Checks a habit off for today (a count or time habit fills to its goal), or undoes it. */
-class ToggleHabit : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val app = context.applicationContext as KairoApplication
-        val id = parameters[HabitKey] ?: return
-        val h = app.habits.habits.first().firstOrNull { it.id == id } ?: return
-        val today = LocalDate.now()
-        if (h.done(today)) app.habits.clear(id, today) else app.habits.swipe(h, today, done = true)
-        updateHabitWidgets(context)
-    }
-}
 
 suspend fun updateHabitWidgets(context: Context) {
     HabitsWidget().redraw(context, HabitsWidgetReceiver::class.java)

@@ -3,7 +3,6 @@
 package app.kairo.ui.detail
 
 import app.kairo.ui.common.SubtaskEditor
-import app.kairo.data.model.withSubtasks
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.background
@@ -110,7 +109,7 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
     LaunchedEffect(title) { if (title.isNotBlank() && title != t.title) vm.edit { it.copy(title = title.trim()) } }
     LaunchedEffect(notes) { if (notes != t.notes) vm.edit { it.copy(notes = notes) } }
     var subs by remember(t.id) { mutableStateOf(t.subtasks) }
-    LaunchedEffect(subs) { if (subs.filter { it.text.isNotBlank() } != t.subtasks) vm.edit { it.withSubtasks(subs.filter { s -> s.text.isNotBlank() }) } }
+    LaunchedEffect(subs) { if (subs.filter { it.text.isNotBlank() } != t.subtasks) vm.setSubtasks(subs.filter { s -> s.text.isNotBlank() }) }
 
     Scaffold(
         containerColor = k.bg,
@@ -209,7 +208,7 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
                     "Subtasks", style = MaterialTheme.typography.titleSmallEmphasized, color = c.primary,
                     modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp),
                 )
-                SubtaskEditor(subs, { subs = it }, Modifier.fillMaxWidth().background(k.item, MaterialTheme.shapes.large).padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp))
+                SubtaskEditor(subs, { subs = it }, Modifier.fillMaxWidth().background(k.item, MaterialTheme.shapes.large).padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), blankRow = false)
 
                 Text(
                     "Notes", style = MaterialTheme.typography.titleSmallEmphasized, color = c.primary,
@@ -230,7 +229,9 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(Modifier.height(96.dp)) // clear the floating toolbar
+                // Clear the floating toolbar: it rises ~102dp (16dp inset + the FAB, which stands taller than
+                // the bar), so 96dp left the last line of notes under it at the end of the scroll.
+                Spacer(Modifier.height(120.dp))
             }
 
             // M3 Expressive floating toolbar + solid Done FAB (canvas TaskDetail board). The app's
@@ -240,10 +241,12 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
                 expanded = true,
                 floatingActionButton = {
                     FloatingActionButton(
-                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); onBack() },
+                        // Completes the task, then closes (owner, 2026-12-24: it only closed the page,
+                        // so "Done" never marked anything done). On a done task it just closes.
+                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); if (!t.done) vm.markDone(); onBack() },
                         containerColor = c.primary,
                         contentColor = c.onPrimary,
-                    ) { Icon(painterResource(R.drawable.ic_check), "Done") }
+                    ) { Icon(painterResource(R.drawable.ic_check), if (t.done) "Close" else "Mark done") }
                 },
                 colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContainerColor = k.navBg),
                 modifier = Modifier

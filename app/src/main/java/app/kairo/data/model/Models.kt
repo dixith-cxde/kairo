@@ -54,4 +54,6 @@ data class Task(
     val archived: Boolean = false,
     val repeat: Repeat? = null,
     val subtasks: List<Subtask> = emptyList(), // v16
+    // Kept through edits so a saved task keeps its place in the list (0 = new: set on save).
+    val createdAt: Long = 0,
 )
