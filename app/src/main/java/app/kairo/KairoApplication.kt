@@ -66,7 +66,7 @@ class KairoApplication : Application() {
             // Content changes, or settings (palette, theme) so the widgets match the app.
             // Only the widgets whose data changed are redrawn.
             var last: List<Any?>? = null
-            combine(repository.tasks, money.transactions, money.budgets, settings.settings) { a, b, c, s -> listOf(a, b, c, s) }.collectLatest { now ->
+            combine(repository.tasks, money.transactions, money.budgets, settings.settings, habits.habits) { a, b, c, s, h -> listOf(a, b, c, s, h) }.collectLatest { now ->
                 delay(500)
                 val prev = last
                 updateAllWidgets(
@@ -74,6 +74,7 @@ class KairoApplication : Application() {
                     tasks = prev == null || prev[0] != now[0],
                     money = prev == null || prev[1] != now[1] || prev[2] != now[2],
                     theme = prev == null || prev[3] != now[3],
+                    habits = prev == null || prev[4] != now[4],
                 )
                 last = now
             }

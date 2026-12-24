@@ -36,17 +36,27 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
 import androidx.glance.unit.ColorProvider
 import app.kairo.KairoApplication
+import app.kairo.data.model.ListColor
 import app.kairo.data.settings.ThemeMode
+import androidx.compose.ui.graphics.Color
 import app.kairo.ui.theme.KairoDarkColorTokens
 import app.kairo.ui.theme.KairoLightColorTokens
 import app.kairo.ui.theme.kairoScheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.glance.color.ColorProvider as DayNight
 
-/** Theme for one render: GlanceTheme colors + Kairo's item / itemHigh grays, honoring the app's theme setting. */
-internal class WTheme(val colors: ColorProviders, val item: ColorProvider, val itemHigh: ColorProvider)
+/**
+ * Theme for one render: GlanceTheme colors + Kairo's item / itemHigh surfaces, honoring the app's
+ * theme setting. [accent]: a list/habit colour as the app shows it; [onAccent]: text/icon on it.
+ */
+internal class WTheme(
+    val colors: ColorProviders, val item: ColorProvider, val itemHigh: ColorProvider,
+    val accent: (ListColor) -> ColorProvider, val onAccent: ColorProvider,
+)
 
 /** [alpha]: the widget's background opacity, 0 (none) to 1 (its own widget settings). */
 internal suspend fun widgetTheme(context: Context, alpha: Float = 1f): WTheme {
@@ -55,13 +65,19 @@ internal suspend fun widgetTheme(context: Context, alpha: Float = 1f): WTheme {
     val dark = kairoScheme(context, s, true)
     val l = KairoLightColorTokens
     val d = KairoDarkColorTokens
-    val li = l.item.copy(alpha = alpha); val di = d.item.copy(alpha = alpha)
+    val kl = l.themed(light, false); val kd = d.themed(dark, true)
+    // Same surface ladder as the app (KairoColors.themed): rows = surfaceContainer, raised = High.
+    val li = kl.item.copy(alpha = alpha); val di = kd.item.copy(alpha = alpha)
+    val onL = Color.White; val onD = Color(0xFF1B1B1B) // HabitLook.onColor
     return when (s.theme) {
-        ThemeMode.Dark -> WTheme(androidx.glance.material3.ColorProviders(dark, dark), ColorProvider(di), ColorProvider(d.itemHigh))
-        ThemeMode.Light -> WTheme(androidx.glance.material3.ColorProviders(light, light), ColorProvider(li), ColorProvider(l.itemHigh))
+        ThemeMode.Dark -> WTheme(androidx.glance.material3.ColorProviders(dark, dark), ColorProvider(di), ColorProvider(kd.itemHigh),
+            { ColorProvider(kd.accent(it)) }, ColorProvider(onD))
+        ThemeMode.Light -> WTheme(androidx.glance.material3.ColorProviders(light, light), ColorProvider(li), ColorProvider(kl.itemHigh),
+            { ColorProvider(kl.accent(it)) }, ColorProvider(onL))
         ThemeMode.System -> WTheme(
             androidx.glance.material3.ColorProviders(light, dark),
-            DayNight(day = li, night = di), DayNight(day = l.itemHigh, night = d.itemHigh),
+            DayNight(day = li, night = di), DayNight(day = kl.itemHigh, night = kd.itemHigh),
+            { DayNight(day = kl.accent(it), night = kd.accent(it)) }, DayNight(day = onL, night = onD),
         )
     }
 }
@@ -93,7 +109,17 @@ internal object WidgetPrefs {
     private fun prefs(c: Context) = c.getSharedPreferences("widgets", Context.MODE_PRIVATE)
     fun alpha(c: Context, appWidgetId: Int): Float = prefs(c).getFloat("alpha-$appWidgetId", 1f)
     fun setAlpha(c: Context, appWidgetId: Int, a: Float) = prefs(c).edit().putFloat("alpha-$appWidgetId", a.coerceIn(0f, 1f)).apply()
+    /** The habit a Habit ticker widget checks off; -1 = not chosen yet. */
+    fun habit(c: Context, appWidgetId: Int): Long = prefs(c).getLong("habit-$appWidgetId", -1)
+    fun setHabit(c: Context, appWidgetId: Int, id: Long) = prefs(c).edit().putLong("habit-$appWidgetId", id).apply()
 }
+
+/**
+ * One redraw at a time. Glance allows one composition per widget id: Android's update broadcast and
+ * the app's own data-change redraw used to overlap at app start, and the second failed with
+ * "Another session for N has started", so that change never reached the home screen.
+ */
+private val redrawLock = Mutex()
 
 /** Bumped on every redraw so running widget sessions load fresh data (see [KairoWidget]). */
 internal object WidgetTick { val flow = MutableStateFlow(0) }
@@ -104,10 +130,10 @@ internal object WidgetTick { val flow = MutableStateFlow(0) }
  * battery rules held those back for minutes, so ticks and changes looked lost (owner, 2026-12-04).
  * The ids come from Android itself (Glance's stored map went stale and drew the timer into others).
  */
-internal suspend fun GlanceAppWidget.redraw(context: Context, receiver: Class<*>, only: IntArray? = null) {
+internal suspend fun GlanceAppWidget.redraw(context: Context, receiver: Class<*>, only: IntArray? = null) = redrawLock.withLock {
     val mgr = AppWidgetManager.getInstance(context)
     val ids = only ?: mgr.getAppWidgetIds(ComponentName(context, receiver))
-    if (ids.isEmpty()) return
+    if (ids.isEmpty()) return@withLock
     WidgetTick.flow.value++
     val glance = GlanceAppWidgetManager(context)
     ids.forEach { id ->
@@ -158,20 +184,26 @@ abstract class KairoWidgetReceiver : GlanceAppWidgetReceiver() {
 internal abstract class KairoWidget<D> : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
     abstract suspend fun load(context: Context): D
+    /** Data for one placed widget (the Habit ticker's habit is per widget); -1 = the picker preview. */
+    open suspend fun loadFor(context: Context, appWidgetId: Int): D = load(context)
     @Composable abstract fun Content(context: Context, d: D, t: WTheme)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(-1)
-        render(context) { WidgetPrefs.alpha(context, appWidgetId) }
+        render(context, appWidgetId) { WidgetPrefs.alpha(context, appWidgetId) }
     }
-    override suspend fun providePreview(context: Context, widgetCategory: Int) = render(context) { 1f }
+    override suspend fun providePreview(context: Context, widgetCategory: Int) = render(context, -1) { 1f }
 
-    private suspend fun render(context: Context, alpha: () -> Float) {
-        val first = widgetTheme(context, alpha()) to load(context)
+    private suspend fun render(context: Context, appWidgetId: Int, alpha: () -> Float) {
+        val first = widgetTheme(context, alpha()) to loadFor(context, appWidgetId)
         provideContent {
             val tick by WidgetTick.flow.collectAsState()
             var now by remember { mutableStateOf(first) }
-            LaunchedEffect(tick) { now = widgetTheme(context, alpha()) to load(context) }
+            // Reload only on a later tick: the first frame already has fresh data, and swapping it
+            // straight away changed the tree while Glance was copying it (ConcurrentModificationException,
+            // a blank widget).
+            val startTick = remember { tick }
+            LaunchedEffect(tick) { if (tick != startTick) now = widgetTheme(context, alpha()) to loadFor(context, appWidgetId) }
             GlanceTheme(colors = now.first.colors) { Content(context, now.second, now.first) }
         }
     }

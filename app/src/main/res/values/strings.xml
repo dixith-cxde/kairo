@@ -3,10 +3,12 @@
     <string name="widget_today_desc">Today\'s tasks with checkboxes</string>
     <string name="widget_progress_desc">How much of today is done</string>
     <string name="widget_money_desc">Spent this month and budget</string>
-    <string name="widget_quick_add_desc">Add a task, an expense or start focus</string>
+    <string name="widget_quick_add_desc">Add a task or an expense</string>
     <string name="widget_next_up_desc">Your next task or calendar event</string>
     <string name="widget_streak_desc">Days in a row you finished a task</string>
     <string name="widget_stats_desc">Tasks done this week, day by day, with your streak</string>
     <string name="widget_actions_desc">Buttons for a new task, expense, income, transfer or focus</string>
     <string name="widget_timer_desc">Focus timer with start, pause and stop</string>
+    <string name="widget_habits_desc">Your habits as a heatmap, this week, or today</string>
+    <string name="widget_habit_ticker_desc">Check off one habit with a tap</string>
 </resources>

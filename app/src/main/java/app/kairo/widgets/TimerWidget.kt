@@ -37,9 +37,9 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * The Focus timer on the home screen: the official M3 Expressive diagonal Pill (MaterialShapes.Pill,
- * leaning bottom-left to top-right) in a fixed 2x2 cell, at its own proportions, with the clock and
- * small round Start/Pause and Stop buttons inside it (owner, 2026-12-04: the pill is diagonal, not a
- * straight stadium; buttons are 44dp so they stay inside the shape's middle band).
+ * leaning bottom-left to top-right) in a fixed 2x2 cell, at its own proportions (owner, 2026-12-04: the
+ * pill is diagonal, not a straight stadium). The content follows the diagonal like a weather pill
+ * (owner, 2026-12-24): clock in the upper-right lobe, small round Start/Pause and Stop lower-left.
  *
  * A plain AppWidgetProvider, not Glance (owner, 2026-11-30: taps did nothing, time didn't sync).
  * Glance redraws through WorkManager, which battery-strict phones delay for minutes; here a tap is
@@ -106,8 +106,13 @@ internal object TimerWidgets {
         v.setChronometer(R.id.clock, SystemClock.elapsedRealtime() + s.leftMs(), null, s.running)
         v.setChronometerCountDown(R.id.clock, true)
         v.setTextColor(R.id.clock, fg)
-        val sp = (side * 0.2f).coerceIn(22f, 40f) // label + clock + 44dp buttons inside the pill's middle band
-        v.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP, sp)
+        // MaterialShapes.Pill in a side × side square is two lobes of radius 0.43·side centred at
+        // (0.57, 0.43) and (0.43, 0.57): the clock sits in the upper-right lobe, the buttons in the
+        // lower-left one, like the big number and icon on a weather pill (owner, 2026-12-24).
+        val ox = (w - side) / 2; val oy = (h - side) / 2
+        place(v, R.id.clockBox, ox + side * 0.22f, oy + side * 0.15f, side * 0.68f, side * 0.38f)
+        place(v, R.id.buttonBox, ox + side * 0.06f, oy + side * 0.54f, side * 0.66f, side * 0.30f)
+        v.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP, (side * 0.18f).coerceIn(20f, 36f))
 
         v.setImageViewResource(R.id.play, if (s.running) R.drawable.ic_pause_filled else R.drawable.ic_play_arrow_filled)
         v.setColorStateList(R.id.play, "setBackgroundTintList", ColorStateList.valueOf(scheme.primary.toArgb()))
@@ -125,6 +130,14 @@ internal object TimerWidgets {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         ))
         return v
+    }
+
+    private fun place(v: RemoteViews, id: Int, x: Float, y: Float, w: Float, h: Float) {
+        val dp = TypedValue.COMPLEX_UNIT_DIP
+        v.setViewLayoutMargin(id, RemoteViews.MARGIN_START, x, dp)
+        v.setViewLayoutMargin(id, RemoteViews.MARGIN_TOP, y, dp)
+        v.setViewLayoutWidth(id, w, dp)
+        v.setViewLayoutHeight(id, h, dp)
     }
 
     private fun broadcast(context: Context, action: String, code: Int) = PendingIntent.getBroadcast(

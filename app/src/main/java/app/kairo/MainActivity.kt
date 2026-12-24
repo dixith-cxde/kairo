@@ -151,6 +151,7 @@ class MainActivity : FragmentActivity() {
         const val ACTION_STATS = "stats"
         const val ACTION_ADD_INCOME = "add_income"
         const val ACTION_ADD_TRANSFER = "add_transfer"
+        const val ACTION_HABITS = "habits"
         /** "task:12" opens that task. */
         fun taskAction(id: Long) = "task:$id"
     }

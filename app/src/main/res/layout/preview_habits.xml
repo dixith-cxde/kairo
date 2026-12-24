@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/wp_bg_card" android:orientation="vertical" android:padding="12dp">
+ <TextView android:layout_width="wrap_content" android:layout_height="28dp" android:gravity="center_vertical" android:text="Habits" android:textStyle="bold" android:textSize="16sp" android:textColor="@color/wp_on" />
+ <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginTop="6dp" android:src="@drawable/wp_heatmap" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+</LinearLayout>

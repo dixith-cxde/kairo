@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Habit ticker: one chosen habit per placed widget (picked when placed). 1×1 = its shape, 2×2 = shape, name, streak. Tap the shape to check it off or undo. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_habit_ticker_desc"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:previewLayout="@layout/preview_habit_ticker"
+    android:minWidth="40dp" android:minHeight="40dp"
+    android:targetCellWidth="1" android:targetCellHeight="1"
+    android:maxResizeWidth="180dp" android:maxResizeHeight="180dp"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen"
+    android:configure="app.kairo.widgets.WidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable" />

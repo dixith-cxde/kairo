@@ -168,7 +168,7 @@ internal fun timeText(context: Context, t: LocalTime, ampm: Boolean): String =
  * Refresh Kairo widgets. [tasks] / [money]: which data changed; [theme]: settings changed.
  * Quick add and Actions show no data, so they only redraw for a theme change.
  */
-suspend fun updateAllWidgets(context: Context, tasks: Boolean = true, money: Boolean = true, theme: Boolean = true) {
+suspend fun updateAllWidgets(context: Context, tasks: Boolean = true, money: Boolean = true, theme: Boolean = true, habits: Boolean = true) {
     if (tasks || theme) {
         TodayWidget().redraw(context, TodayWidgetReceiver::class.java)
         ProgressWidget().redraw(context, ProgressWidgetReceiver::class.java)
@@ -182,6 +182,7 @@ suspend fun updateAllWidgets(context: Context, tasks: Boolean = true, money: Boo
         ActionsWidget().redraw(context, ActionsWidgetReceiver::class.java)
         updateTimerWidget(context)
     }
+    if (habits || theme) updateHabitWidgets(context)
 }
 
 // ───────── Progress · shape widget (2×2; 1×1) ─────────
@@ -276,42 +277,6 @@ internal class MoneyWidget : KairoWidget<MoneyData>() {
                 colors = ButtonDefaults.buttonColors(backgroundColor = c.primary, contentColor = c.onPrimary),
                 modifier = GlanceModifier.fillMaxWidth().height(48.dp),
             )
-        }
-    }
-}
-
-// ───────── Quick add · toolbar (4×1; 2×1) ─────────
-
-internal class QuickAddWidget : KairoWidget<Unit>() {
-    override suspend fun load(context: Context) = Unit
-
-    @Composable
-    override fun Content(context: Context, d: Unit, t: WTheme) {
-        val c = GlanceTheme.colors
-        val wide = LocalSize.current.width >= 220.dp
-        Row(GlanceModifier.card(t).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Search-style field: tap to type, mic to speak.
-            Row(
-                GlanceModifier.defaultWeight().height(48.dp).background(t.itemHigh).cornerRadius(24.dp)
-                    .clickable(openApp(context, MainActivity.ACTION_QUICK_ADD)).padding(start = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(ImageProvider(R.drawable.ic_add_task), null, GlanceModifier.size(24.dp), colorFilter = tint(c.primary))
-                Spacer(GlanceModifier.width(10.dp))
-                Text("Add a task", style = TextStyle(fontSize = 16.sp, color = c.onSurfaceVariant), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-                Box(GlanceModifier.size(48.dp).clickable(openApp(context, MainActivity.ACTION_VOICE_ADD)), contentAlignment = Alignment.Center) {
-                    Image(ImageProvider(R.drawable.ic_mic), "Speak a task", GlanceModifier.size(24.dp), colorFilter = tint(c.onSurfaceVariant))
-                }
-            }
-            if (wide) {
-                // The rest are tonal (only one solid primary per widget, and here it's none).
-                Spacer(GlanceModifier.width(8.dp))
-                CircleIconButton(ImageProvider(R.drawable.ic_currency_rupee), "Add expense", openApp(context, MainActivity.ACTION_ADD_EXPENSE),
-                    modifier = GlanceModifier.size(48.dp), backgroundColor = c.secondaryContainer, contentColor = c.onSecondaryContainer)
-                Spacer(GlanceModifier.width(8.dp))
-                CircleIconButton(ImageProvider(R.drawable.ic_timer), "Start focus", openApp(context, MainActivity.ACTION_FOCUS),
-                    modifier = GlanceModifier.size(48.dp), backgroundColor = c.secondaryContainer, contentColor = c.onSecondaryContainer)
-            }
         }
     }
 }
@@ -493,48 +458,6 @@ internal class StatsWidget : KairoWidget<StatsData>() {
     }
 }
 
-// ───────── Quick actions · buttons only (4×1; 2×1 → 4×2) ─────────
-
-/** Just the create buttons (owner, 2026-11-21): task, expense, income, transfer, focus. No data. */
-internal class ActionsWidget : KairoWidget<Unit>() {
-    override suspend fun load(context: Context) = Unit
-
-    @Composable
-    override fun Content(context: Context, d: Unit, t: WTheme) {
-        val c = GlanceTheme.colors
-        val size = LocalSize.current
-        val all = listOf(
-            Triple("Task", R.drawable.ic_add_task, MainActivity.ACTION_QUICK_ADD),
-            Triple("Expense", R.drawable.ic_payments, MainActivity.ACTION_ADD_EXPENSE),
-            Triple("Income", R.drawable.ic_savings, MainActivity.ACTION_ADD_INCOME),
-            Triple("Transfer", R.drawable.ic_swap_vert, MainActivity.ACTION_ADD_TRANSFER),
-            Triple("Focus", R.drawable.ic_timer, MainActivity.ACTION_FOCUS),
-        )
-        // As many buttons as fit at ≥ 56dp each; labels when there's height for them.
-        val fit = ((size.width.value - 16) / 60).toInt().coerceIn(2, all.size)
-        val shown = all.take(fit)
-        val labels = size.height >= 64.dp
-        Row(GlanceModifier.card(t).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            shown.forEachIndexed { i, (label, icon, action) ->
-                // The first (new task) is the one solid primary; the rest are tonal (rule 4).
-                val primary = i == 0
-                Column(
-                    GlanceModifier.defaultWeight().fillMaxHeight().cornerRadius(20.dp)
-                        .background(if (primary) c.primary else c.secondaryContainer)
-                        .clickable(openApp(context, action)),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Image(ImageProvider(icon), label, GlanceModifier.size(24.dp),
-                        colorFilter = tint(if (primary) c.onPrimary else c.onSecondaryContainer))
-                    if (labels) Text(label, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        color = if (primary) c.onPrimary else c.onSecondaryContainer), maxLines = 1)
-                }
-                if (i < shown.lastIndex) Spacer(GlanceModifier.width(6.dp))
-            }
-        }
-    }
-}
-
 // ───────── receivers ─────────
 
 class TodayWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
@@ -551,7 +474,7 @@ class ActionsWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidg
  * widget is published once per app version + [PreviewRev]; failures retry on the next launch.
  * Older Androids (and any widget whose call failed) fall back to the XML previewLayout.
  */
-private const val PreviewRev = 3
+private const val PreviewRev = 4
 
 suspend fun publishWidgetPreviews(context: Context) {
     if (android.os.Build.VERSION.SDK_INT < 35) return
@@ -561,6 +484,7 @@ suspend fun publishWidgetPreviews(context: Context) {
     listOf(
         TodayWidgetReceiver::class, ProgressWidgetReceiver::class, MoneyWidgetReceiver::class, QuickAddWidgetReceiver::class,
         NextUpWidgetReceiver::class, StreakWidgetReceiver::class, StatsWidgetReceiver::class, ActionsWidgetReceiver::class,
+        HabitsWidgetReceiver::class, HabitTickerWidgetReceiver::class,
     ).forEach { r ->
         val key = "preview-${r.simpleName}"
         if (prefs.getLong(key, -1) == version) return@forEach

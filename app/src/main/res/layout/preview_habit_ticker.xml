@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+ <ImageView android:layout_width="64dp" android:layout_height="64dp" android:layout_gravity="center" android:background="@drawable/widget_round" android:backgroundTint="@color/wp_primary" android:padding="16dp" android:src="@drawable/hi_water_drop_filled" android:tint="@color/wp_on_primary" android:importantForAccessibility="no" />
+</FrameLayout>

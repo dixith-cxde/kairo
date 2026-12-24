@@ -146,6 +146,7 @@ fun KairoApp(action: String? = null, onActionHandled: () -> Unit = {}) {
             MainActivity.ACTION_ADD_TRANSFER -> { select(Tab.Finance, animate = false); sheet = TxKind.Transfer.name }
             MainActivity.ACTION_FOCUS -> { select(Tab.Focus, animate = false); if (app.focus.state.value.active) open(Route.FocusRoute) }
             MainActivity.ACTION_STATS -> { select(Tab.Tasks, animate = false); open(Route.StatsRoute) }
+            MainActivity.ACTION_HABITS -> select(Tab.Habits, animate = false)
         }
         if (action != null) onActionHandled()
     }

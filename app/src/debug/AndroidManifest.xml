@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: a gallery that hosts every widget at several cell sizes, for checking layouts
+     without touching the home screen. Needs the bind grant: adb shell appwidget grantbind (package app.kairo). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name=".widgets.WidgetGalleryActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    </application>
+</manifest>

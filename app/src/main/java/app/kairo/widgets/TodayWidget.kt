@@ -108,12 +108,15 @@ internal class TodayWidget : KairoWidget<TodayData>() {
     override fun Content(context: Context, d: TodayData, t: WTheme) {
         val size = LocalSize.current
         val small = size.width < 220.dp
-        // Extra height adds rows (2 at 2×2, 3 at 4×2, up to 7 at 4×4), never empty space.
-        val rows = ((size.height.value - 24 - 48 - 8 + 2) / 38).toInt().coerceIn(1, 7)
+        // Rows are at least 44dp, 3dp apart; extra height first adds rows, then grows them
+        // (up to 56dp), so the card never ends in empty space. A 4×2 (~158dp) fits two.
+        val avail = size.height.value - 20 - 40 - 6
+        val rows = ((avail + 3) / 47).toInt().coerceIn(1, 6)
+        val rowH = ((avail - 3 * (rows - 1)) / rows).coerceIn(minOf(44f, avail), 56f).dp
         val c = GlanceTheme.colors
-        Column(GlanceModifier.card(t).padding(12.dp)) {
-            Row(GlanceModifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                ShapeIcon(d.cookie, c.primaryContainer, R.drawable.ic_today, c.onPrimaryContainer, if (small) 36.dp else 40.dp, if (small) 18.dp else 20.dp)
+        Column(GlanceModifier.card(t).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(GlanceModifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                ShapeIcon(d.cookie, c.primaryContainer, R.drawable.ic_today, c.onPrimaryContainer, 36.dp, 18.dp)
                 Spacer(GlanceModifier.width(10.dp))
                 Column(GlanceModifier.defaultWeight().clickable(openApp(context))) {
                     if (small) Text("${d.open.size} left", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.onSurface), maxLines = 1)
@@ -126,11 +129,11 @@ internal class TodayWidget : KairoWidget<TodayData>() {
                 CircleIconButton(
                     imageProvider = ImageProvider(R.drawable.ic_add_bold), contentDescription = "Add task",
                     onClick = openApp(context, MainActivity.ACTION_QUICK_ADD),
-                    modifier = GlanceModifier.size(if (small) 40.dp else 48.dp),
+                    modifier = GlanceModifier.size(40.dp),
                     backgroundColor = c.primary, contentColor = c.onPrimary,
                 )
             }
-            Spacer(GlanceModifier.height(8.dp))
+            Spacer(GlanceModifier.height(6.dp))
             if (d.open.isEmpty()) Text("All done for today", style = TextStyle(fontSize = 14.sp, color = c.onSurfaceVariant), modifier = GlanceModifier.padding(start = 6.dp))
             val shown = d.open.take(rows)
             shown.forEachIndexed { i, task ->
@@ -141,20 +144,20 @@ internal class TodayWidget : KairoWidget<TodayData>() {
                     else -> R.drawable.wg_seg_mid
                 }
                 Row(
-                    GlanceModifier.fillMaxWidth().height(36.dp)
+                    GlanceModifier.fillMaxWidth().height(rowH)
                         .background(ImageProvider(seg), ContentScale.FillBounds, tint(t.itemHigh))
-                        .padding(end = 12.dp).clickable(openTask(context, task.id)),
+                        .padding(end = 16.dp).clickable(openTask(context, task.id)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // A plain tap target, not a CheckBox: its checked-change response never reached
                     // the app on the vivo launcher (owner, 2026-12-04). Plain clicks do (the timer's).
-                    Box(GlanceModifier.size(40.dp).clickable(actionRunCallback<CompleteTask>(actionParametersOf(TaskKey to task.id))), contentAlignment = Alignment.Center) {
-                        Image(ImageProvider(R.drawable.ic_radio_button_unchecked), "Complete ${task.title}", GlanceModifier.size(22.dp), colorFilter = ColorFilter.tint(c.onSurfaceVariant))
+                    Box(GlanceModifier.size(44.dp).clickable(actionRunCallback<CompleteTask>(actionParametersOf(TaskKey to task.id))), contentAlignment = Alignment.Center) {
+                        Image(ImageProvider(R.drawable.ic_radio_button_unchecked), "Complete ${task.title}", GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(c.onSurfaceVariant))
                     }
-                    Text(task.title, style = TextStyle(fontSize = 14.sp, color = c.onSurface), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-                    if (!small && task.time != null) Text(timeText(context, task.time, ampm = false), style = TextStyle(fontSize = 12.sp, color = c.onSurfaceVariant))
+                    Text(task.title, style = TextStyle(fontSize = 16.sp, color = c.onSurface), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+                    if (!small && task.time != null) Text(timeText(context, task.time, ampm = false), style = TextStyle(fontSize = 14.sp, color = c.onSurfaceVariant))
                 }
-                if (i < shown.lastIndex) Spacer(GlanceModifier.height(2.dp))
+                if (i < shown.lastIndex) Spacer(GlanceModifier.height(3.dp))
             }
         }
     }
