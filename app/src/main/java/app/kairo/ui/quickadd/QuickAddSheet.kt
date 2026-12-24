@@ -2,6 +2,8 @@
 
 package app.kairo.ui.quickadd
 
+import app.kairo.ui.common.PillChip
+import app.kairo.ui.common.PillMenu
 import app.kairo.ui.common.KairoSheet
 
 import app.kairo.ui.common.rememberKeyboardCloser
@@ -26,12 +28,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -199,13 +199,13 @@ fun QuickAddSheet(
                     )
                 }
                 DropdownMenuPopup(expanded = prioMenu, onDismissRequest = { prioMenu = false }, properties = app.kairo.ui.common.KeepKeyboard) {
-                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                    DropdownMenuGroup(shapes = PillMenu.group) {
                         listOf(Priority.High, Priority.Medium, Priority.Low, Priority.None).forEach { p ->
                             SelectableDropdownMenuItem(
                                 selected = p == priority,
                                 onClick = { priorityOverride = p; prioMenu = false },
                                 text = { Text(if (p == Priority.None) "No priority" else p.name) },
-                                shapes = MenuDefaults.itemShapes(),
+                                shapes = PillMenu.items,
                                 leadingIcon = {
                                     Icon(painterResource(if (p == Priority.None) R.drawable.ic_flag else R.drawable.ic_flag_filled), null,
                                         tint = prioColor(p), modifier = Modifier.size(20.dp))
@@ -224,20 +224,20 @@ fun QuickAddSheet(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(
-                selected = due != null,
+            PillChip(
+                selected = due != null, opens = true,
                 onClick = { dateSheet = true },
                 label = { FitText(describe(due, time)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_event), null, Modifier.size(18.dp)) },
             )
-            FilterChip(
+            PillChip(
                 selected = reminder,
                 onClick = { if (!reminder) askNotifications(); reminder = !reminder },
                 label = { FitText("Remind") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_notifications), null, Modifier.size(18.dp)) },
             )
-            FilterChip(
-                selected = repeat != null,
+            PillChip(
+                selected = repeat != null, opens = true,
                 onClick = { repeatSheet = true },
                 label = { FitText(repeat?.label() ?: "Repeat") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_repeat), null, Modifier.size(18.dp)) },

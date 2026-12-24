@@ -2,6 +2,7 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.PillChip
 import app.kairo.ui.common.KairoSheet
 
 import app.kairo.ui.common.rememberKeyboardCloser
@@ -28,8 +29,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -82,19 +81,18 @@ fun NewAccountSheet(money: MoneyRepository, onDismiss: () -> Unit, onDone: (Stri
                 name, { if (it.length <= 40) name = it }, singleLine = true, cursorBrush = SolidColor(c.primary),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                modifier = Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+                modifier = Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(28.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
                 decorationBox = { inner -> Box { if (name.isEmpty()) Text("Name, e.g. SBI Savings", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
             )
             FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 types.forEach { t ->
-                    FilterChip(
+                    PillChip(
                         selected = t == type, onClick = { type = t }, label = { FitText(t.name) },
                         leadingIcon = { Icon(painterResource(accountIcon(t)), null, Modifier.size(18.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.primary, selectedLabelColor = c.onPrimary, selectedLeadingIconColor = c.onPrimary),
                     )
                 }
             }
-            Row(Modifier.padding(top = 16.dp).fillMaxWidth().background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 16.dp).fillMaxWidth().background(k.item, RoundedCornerShape(28.dp)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("₹", style = MaterialTheme.typography.headlineSmall, color = c.onSurfaceVariant)
                 BasicTextField(
                     balance, { v -> if (v.count { it == '.' } <= 1 && v.all { it.isDigit() || it == '.' } && v.length <= 12) balance = v }, singleLine = true,

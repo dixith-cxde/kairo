@@ -39,7 +39,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarDuration
@@ -337,13 +336,13 @@ fun ListPickerMenu(expanded: Boolean, lists: List<TaskList>, selectedId: Long?, 
     val k = KairoTheme.colors
     // Not focusable: opening it keeps the keyboard up (owner, 2026-11-21).
     DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss, properties = KeepKeyboard) {
-        MenuScroll { DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+        MenuScroll { DropdownMenuGroup(shapes = PillMenu.group) {
             (listOf(TaskList.None) + lists).forEach { l ->
                 SelectableDropdownMenuItem(
                     selected = l.id == (selectedId ?: 0L),
                     onClick = { onPick(l); onDismiss() },
                     text = { Text(l.name) },
-                    shapes = MenuDefaults.itemShapes(),
+                    shapes = PillMenu.items,
                     leadingIcon = { Box(Modifier.size(18.dp).background(k.accent(l.color), l.shape.polygon.toShape())) },
                 )
             }

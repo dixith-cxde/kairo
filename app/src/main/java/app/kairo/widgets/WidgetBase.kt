@@ -139,6 +139,7 @@ internal suspend fun GlanceAppWidget.redraw(context: Context, receiver: Class<*>
             val views = sizes.distinct().associateWith { sz -> compose(context, gid, o, DpSize(sz.width.dp, sz.height.dp)) }
             mgr.updateAppWidget(id, if (views.size == 1) views.values.first() else RemoteViews(views))
         }.onFailure { Log.w("KairoWidget", "redraw $id failed", it) }
+        ListService.drawn += id
     }
 }
 
@@ -175,6 +176,8 @@ abstract class KairoWidgetReceiver : GlanceAppWidgetReceiver() {
  */
 internal abstract class KairoWidget<D> : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
+    @android.annotation.SuppressLint("RestrictedApi") // on purpose, see [ListService]
+    override fun getComponents(context: Context) = ListService.components(context)
     abstract suspend fun load(context: Context): D
     /** Data for one placed widget (the Habit ticker's habit is per widget); -1 = the picker preview. */
     open suspend fun loadFor(context: Context, appWidgetId: Int): D = load(context)

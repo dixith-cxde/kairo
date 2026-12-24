@@ -33,7 +33,8 @@ class WidgetGalleryActivity : Activity() {
             "actions" to Triple(ActionsWidgetReceiver::class.java, listOf(4 to 1, 4 to 2, 2 to 1, 2 to 2), null),
             "habits" to Triple(HabitsWidgetReceiver::class.java, listOf(4 to 2, 4 to 3, 4 to 1, 3 to 1, 2 to 2), null),
             "ticker" to Triple(HabitTickerWidgetReceiver::class.java, listOf(1 to 1, 2 to 2, 1 to 1), "ticker"),
-            "timer" to Triple(TimerWidgetReceiver::class.java, listOf(2 to 2), null),
+            "timer" to Triple(TimerWidgetReceiver::class.java, listOf(3 to 2, 2 to 2, 4 to 2), null),
+            "today" to Triple(TodayWidgetReceiver::class.java, listOf(4 to 3, 2 to 2), null),
         ).filter { only == null || it.first == only }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(48), dp(16), dp(48)) }
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.rgb(40, 40, 40)); addView(col) })
@@ -57,6 +58,7 @@ class WidgetGalleryActivity : Activity() {
                         if (kind == "ticker") habits.getOrNull(n)?.let { WidgetPrefs.setHabit(this@WidgetGalleryActivity, id, it.id) }
                         col.addView(label("$name ${cw}×$ch"))
                         val v = host.createView(this@WidgetGalleryActivity, id, mgr.getAppWidgetInfo(id))
+                        v.setPadding(0, 0, 0, 0) // launchers report sizes without the host's default padding
                         col.addView(v, LinearLayout.LayoutParams(dp(w), dp(h)).apply { bottomMargin = dp(12) })
                         sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(provider)
                             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id)))

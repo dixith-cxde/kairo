@@ -2,6 +2,7 @@
 
 package app.kairo.ui.focus
 
+import app.kairo.ui.common.PillChip
 import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
 
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -83,7 +83,7 @@ fun ItemBar(item: FocusItem, min: Int, n: Int, share: Float, i: Int, count: Int,
 /** The history filter, with × to show all. */
 @Composable
 fun FilterChipRow(item: FocusItem, onClear: () -> Unit) {
-    AssistChip(onClick = onClear, label = { Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    PillChip(selected = false, opens = true, onClick = onClear, label = { Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(painterResource(item.icon), null, Modifier.size(18.dp)) },
         trailingIcon = { Icon(painterResource(R.drawable.ic_close), "Show all", Modifier.size(18.dp)) },
         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))

@@ -4,6 +4,8 @@ Mirrors `project/m3e.css` on the design canvas. When the two disagree, fix both.
 
 ## Color
 
+**Default since 2026-12-24 (owner): amber and teal**, Material's `SchemeExpressive` on seed `#00666A` (`defaultScheme` in `ui/theme/Schemes.kt`); wallpaper colour is off until picked. Chips, menus and other non-card elements are fully round (`ui/common/Pills.kt`). The paragraph and tables below describe the earlier blue scheme.
+
 Default scheme: **SchemeTonalSpot (2021 spec), seed `#79D0FD`** — the same as Stash. Generated with `@material/material-color-utilities`. In the app: `dynamicDarkColorScheme` / `dynamicLightColorScheme` when wallpaper color is on (Android 12+), otherwise a scheme built from the chosen seed. **Surfaces are then overridden with the neutral grays below**, whatever the source.
 
 ### Accent roles

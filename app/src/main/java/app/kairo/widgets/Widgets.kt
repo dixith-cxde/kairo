@@ -118,7 +118,7 @@ class ActionsWidgetReceiver : KairoWidgetReceiver() { override val glanceAppWidg
  * widget is published once per app version + [PreviewRev]; failures retry on the next launch.
  * Older Androids (and any widget whose call failed) fall back to the XML previewLayout.
  */
-private const val PreviewRev = 5 // 5: Today counts due-today only (2026-12-24)
+private const val PreviewRev = 6 // 6: Actions as full pills (2026-12-24)
 
 suspend fun publishWidgetPreviews(context: Context) {
     if (android.os.Build.VERSION.SDK_INT < 35) return

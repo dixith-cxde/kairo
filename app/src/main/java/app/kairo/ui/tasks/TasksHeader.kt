@@ -96,7 +96,7 @@ internal fun ListRow(lists: List<TaskList>, picked: Long?, onPick: (Long?) -> Un
     val c = MaterialTheme.colorScheme
     val items = listOf<TaskList?>(null) + lists.sortedBy { it.position }
     LazyRow(
-        Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 0.dp).fullBleed(16.dp),
+        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp).fullBleed(16.dp),
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,

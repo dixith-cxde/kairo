@@ -2,6 +2,7 @@
 
 package app.kairo.ui.tasks
 
+import app.kairo.ui.common.PillMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -73,11 +74,11 @@ fun TaskRowMenu(task: Task, onOpen: (Task) -> Unit, onToggle: (Task) -> Unit) {
         }
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
             groups.forEachIndexed { gi, g ->
-                DropdownMenuGroup(shapes = MenuDefaults.groupShape(gi, groups.size)) {
+                DropdownMenuGroup(shapes = PillMenu.group) {
                     g.forEachIndexed { i, e ->
                         DropdownMenuItem(
                             text = { Text(e.label, color = if (e.danger) c.error else c.onSurface) }, onClick = e.act,
-                            shape = when { g.size == 1 -> MenuDefaults.standaloneItemShape; i == 0 -> MenuDefaults.leadingItemShape; i == g.lastIndex -> MenuDefaults.trailingItemShape; else -> MenuDefaults.middleItemShape },
+                            shape = PillMenu.item,
                             leadingIcon = { Icon(painterResource(e.icon), null, Modifier.size(20.dp), tint = if (e.danger) c.error else c.onSurfaceVariant) },
                         )
                     }

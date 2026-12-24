@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -127,7 +128,7 @@ fun HabitPage(id: Long, onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back", tint = c.onSurface) }
                     Spacer(Modifier.weight(1f))
-                    Row(Modifier.background(k.chip, RoundedCornerShape(16.dp)).padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.background(k.chip, CircleShape).padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.ic_repeat), null, Modifier.size(18.dp), tint = c.onSurfaceVariant)
                         Text(" " + schedule(h), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
                     }
@@ -207,7 +208,7 @@ fun HabitPage(id: Long, onBack: () -> Unit) {
                 IconButton(onClick = { sheet = "delete" }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_delete), "Delete habit", tint = c.error) }
             }
             ExtendedFloatingActionButton(
-                onClick = main.third, shape = RoundedCornerShape(20.dp), containerColor = c.primary, contentColor = c.onPrimary,
+                onClick = main.third, shape = CircleShape, containerColor = c.primary, contentColor = c.onPrimary,
                 modifier = Modifier.weight(1f).height(64.dp),
                 // On 360dp phones the label only fits without the icon and at 14sp (canvas boards are 390dp).
                 icon = { if (!narrow) Icon(painterResource(main.first), null, Modifier.size(24.dp)) },

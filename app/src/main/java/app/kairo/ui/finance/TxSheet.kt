@@ -153,7 +153,7 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
                 BasicTextField(
                     title, { title = it }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).background(k.item, RoundedCornerShape(28.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
                     decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title (optional)", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
                 )
                 if (kind != TxKind.Transfer) {

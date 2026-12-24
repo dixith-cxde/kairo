@@ -151,7 +151,7 @@ fun BillSheet(money: MoneyRepository, bill: RecurringEntity?, onDismiss: () -> U
             )
             // Next due date: a card that opens the date drawer (no dialogs, rule 12).
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(k.itemHigh)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(k.itemHigh)
                     .clickable(role = Role.Button) { pickDate = true }.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

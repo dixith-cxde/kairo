@@ -31,8 +31,26 @@ class KairoApplication : Application() {
     val focus by lazy { app.kairo.focus.FocusController(this) }
     val updater by lazy { app.kairo.update.Updater(this) }
 
+    /**
+     * Bumped when colours change outside Settings: a new wallpaper or dark mode (a configuration
+     * change) or a Theme lab pick. The widgets redraw on it, so they always wear the app's colours.
+     */
+    val themeTick = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val now = systemLook()
+        if (now != look) { look = now; themeTick.value++ } // not for a rotation or a font size
+    }
+
+    /** What the phone adds to the widgets' colours: dark mode and the wallpaper palette. */
+    private fun systemLook() = listOf(resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) +
+        listOf(android.R.color.system_accent1_500, android.R.color.system_accent2_500, android.R.color.system_accent3_500, android.R.color.system_neutral1_500).map(::getColor)
+    private var look: List<Int> = emptyList()
+
     override fun onCreate() {
         super.onCreate()
+        look = systemLook()
         app.kairo.ui.theme.ThemeLab.init(this)
         val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ReminderScheduler.createChannel(this)
@@ -66,7 +84,8 @@ class KairoApplication : Application() {
             // Content changes, or settings (palette, theme) so the widgets match the app.
             // Only the widgets whose data changed are redrawn.
             var last: List<Any?>? = null
-            combine(repository.tasks, money.transactions, money.budgets, settings.settings, habits.habits) { a, b, c, s, h -> listOf(a, b, c, s, h) }.collectLatest { now ->
+            val theme = settings.settings.combine(themeTick) { s, t -> s to t }
+            combine(repository.tasks, money.transactions, money.budgets, theme, habits.habits) { a, b, c, s, h -> listOf(a, b, c, s, h) }.collectLatest { now ->
                 delay(500)
                 val prev = last
                 updateAllWidgets(

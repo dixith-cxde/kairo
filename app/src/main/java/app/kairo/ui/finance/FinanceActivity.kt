@@ -6,6 +6,7 @@ import app.kairo.ui.common.pressBounce
 import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.onboarding.tourTarget
 import app.kairo.ui.common.FitText
+import app.kairo.ui.common.WavyBar
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -26,7 +27,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -68,29 +68,34 @@ internal fun SpentCard(month: String, spent: Long, income: Long, budget: Long?, 
     val k = KairoTheme.colors
     val over = budget != null && spent > budget
     val p by animateFloatAsState(if (budget == null || budget == 0L) 0f else (spent.toFloat() / budget).coerceIn(0f, 1f), MaterialTheme.motionScheme.slowSpatialSpec(), label = "budget")
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).tourTarget("fin.spent", 28.dp).clip(RoundedCornerShape(28.dp)).background(k.item).clickable(onClickLabel = "Budgets", onClick = onBudgets).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).tourTarget("fin.spent", 28.dp).clip(RoundedCornerShape(28.dp)).background(k.item).clickable(onClickLabel = "Budgets", onClick = onBudgets).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Spent in $month", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-        Text(Money.format(spent), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = c.onSurface)
+        Text(Money.format(spent), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = c.onSurface)
         if (budget != null) {
-            LinearWavyProgressIndicator(progress = { p }, color = if (over) c.error else c.primary, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+            WavyBar({ p }, if (over) c.error else c.primary, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             Text(if (over) Money.format(spent - budget) + " over " + Money.format(budget) else Money.format(budget - spent) + " left of " + Money.format(budget),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = if (over) c.error else c.onSurfaceVariant)
         }
         // Only what there is (owner, 2026-12-04): Income when money came in, Net when both moved.
-        if (income > 0) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip(R.drawable.ic_arrow_forward, "Income", Money.format(income, sign = true), rotate = 135f)
-            if (spent > 0) Chip(R.drawable.ic_swap_vert, "Net", Money.format(income - spent, sign = true))
+        if (income > 0) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatPill(R.drawable.ic_arrow_forward, "Income", Money.format(income, sign = true), Modifier.weight(1f), rotate = 135f)
+            if (spent > 0) StatPill(R.drawable.ic_swap_vert, "Net", Money.format(income - spent, sign = true), Modifier.weight(1f))
         }
     }
 }
 
+/** A 48dp full pill: a round icon, then the label over the amount, which shrinks before it cuts off. */
 @Composable
-private fun Chip(icon: Int, label: String, value: String, rotate: Float = 0f) {
+internal fun StatPill(icon: Int, label: String, value: String, modifier: Modifier = Modifier, rotate: Float = 0f) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).background(KairoTheme.colors.chip).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), null, Modifier.size(16.dp).rotate(rotate), tint = c.onSurfaceVariant)
-        Text("  $label ", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
-        Text(value, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = c.onSurface, maxLines = 1, softWrap = false)
+    Row(modifier.height(48.dp).background(KairoTheme.colors.chip, CircleShape).padding(start = 8.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(32.dp).background(c.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(18.dp).rotate(rotate), tint = c.onPrimaryContainer)
+        }
+        Column(Modifier.padding(start = 10.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
+            FitText(value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = c.onSurface)
+        }
     }
 }
 
@@ -169,8 +174,9 @@ internal fun DayHeader(label: String, net: Long) {
 }
 
 /**
- * A transaction row (canvas .crw, made roomier, owner 2026-11-30): 48dp category circle, title,
- * "Category · Account", then the time, #tags and the description's first line, signed amount.
+ * A transaction row: 44dp category circle, title, category chip and account name, then #tags and
+ * the description's first line. On the right the signed amount with the time under it (owner,
+ * 2026-12-24: the time looked odd on a line of its own under the chips).
  */
 @Composable
 internal fun TxRowV2(
@@ -185,39 +191,37 @@ internal fun TxRowV2(
         selected = selected, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Select",
         shapes = ListItemDefaults.shapes(shape = seg(i, n), selectedShape = RoundedCornerShape(28.dp), pressedShape = RoundedCornerShape(28.dp)),
         colors = app.kairo.ui.common.selectableRowColors(),
-        contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
-        modifier = (Modifier.heightIn(min = 96.dp)).pressBounce(),
+        contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+        modifier = (Modifier.heightIn(min = 76.dp)).pressBounce(),
         leadingContent = {
             if (selecting) app.kairo.ui.common.SelectBadge(selected)
-            else RoundIcon(if (tx.kind == TxKind.Transfer) R.drawable.ic_swap_vert else cat?.let { categoryIcon(it.icon) } ?: R.drawable.ic_category, color, size = 48.dp)
+            else RoundIcon(if (tx.kind == TxKind.Transfer) R.drawable.ic_swap_vert else cat?.let { categoryIcon(it.icon) } ?: R.drawable.ic_category, color, size = 44.dp)
         },
         supportingContent = {
             val meta = if (tx.kind == TxKind.Transfer) listOfNotNull(if (signed < 0) account?.name else other?.name, if (signed < 0) other?.name else account?.name).joinToString(" → ")
                 else listOfNotNull(cat?.name, account?.name).joinToString(" · ")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // Category and account as small chips: the category in its colour, the account in grey.
+                // The category as a chip in its colour, the account as plain text beside it: one chip, less noise.
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)) {
                     if (tx.kind == TxKind.Transfer) MiniChip(meta, c.secondaryContainer, c.onSecondaryContainer)
                     else {
                         cat?.let { MiniChip(it.name, color.copy(alpha = 0.22f).compositeOver(k.item), color) }
-                        account?.let { MiniChip(it.name, k.chip, c.onSurfaceVariant) }
+                        account?.let { Text(it.name, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
                     }
                 }
-                val time = tx.time?.format(TxTime)
                 val tags = tx.tags.split(' ').filter { it.isNotBlank() }.joinToString(" ") { if (it.startsWith("#")) it else "#$it" }
-                if (time != null || tags.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    time?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1) }
-                    if (tags.isNotEmpty()) Text((if (time != null) "  " else "") + tags, style = MaterialTheme.typography.bodySmall, color = c.primary,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                if (tags.isNotEmpty()) Text(tags, style = MaterialTheme.typography.bodySmall, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 tx.description.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },
         trailingContent = {
-            Text(Money.format(signed, sign = true), style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                color = if (tx.kind == TxKind.Income) k.chartGreen else c.onSurface, maxLines = 1)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(Money.format(signed, sign = true), style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    color = if (tx.kind == TxKind.Income) k.chartGreen else c.onSurface, maxLines = 1)
+                tx.time?.let { Text(it.format(TxTime), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, maxLines = 1) }
+            }
         },
     ) {
         Text(tx.note.ifBlank { if (tx.kind == TxKind.Transfer) "Transfer" else cat?.name ?: "Transaction" }, style = MaterialTheme.typography.titleMedium,
@@ -231,7 +235,7 @@ private val TxTime = DateTimeFormatter.ofPattern("h:mm a")
 @Composable
 private fun MiniChip(text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {
     Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.widthIn(max = 140.dp).background(bg, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+        modifier = Modifier.widthIn(max = 140.dp).background(bg, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp))
 }
 
 /** Canvas .fic: a 40dp circle tinted 22% with the colour, icon filled in the colour. */

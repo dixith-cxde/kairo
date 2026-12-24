@@ -2,6 +2,7 @@
 
 package app.kairo.ui.lists
 
+import app.kairo.ui.common.PillMenu
 import app.kairo.ui.common.pressBounce
 import app.kairo.ui.shapes.Segmented
 
@@ -114,13 +115,13 @@ private fun TrashMenu(t: Task, onRestore: () -> Unit, onPurge: () -> Unit) {
     Box {
         IconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_more_vert), "More actions for ${t.title}", tint = c.onSurfaceVariant) }
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 2)) {
-                DropdownMenuItem(text = { Text("Restore") }, onClick = { open = false; onRestore() }, shape = MenuDefaults.standaloneItemShape,
+            DropdownMenuGroup(shapes = PillMenu.group) {
+                DropdownMenuItem(text = { Text("Restore") }, onClick = { open = false; onRestore() }, shape = PillMenu.item,
                     leadingIcon = { Icon(painterResource(R.drawable.ic_restore), null, Modifier.size(20.dp)) })
             }
             Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
-                DropdownMenuItem(text = { Text("Delete forever", color = c.error) }, onClick = { open = false; onPurge() }, shape = MenuDefaults.standaloneItemShape,
+            DropdownMenuGroup(shapes = PillMenu.group) {
+                DropdownMenuItem(text = { Text("Delete forever", color = c.error) }, onClick = { open = false; onPurge() }, shape = PillMenu.item,
                     leadingIcon = { Icon(painterResource(R.drawable.ic_delete_forever), null, Modifier.size(20.dp), tint = c.error) })
             }
         }

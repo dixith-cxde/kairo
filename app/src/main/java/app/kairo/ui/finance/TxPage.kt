@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -91,14 +90,14 @@ fun TxPage(money: MoneyRepository, id: Long, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 168.dp)) {
             IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(top = 8.dp)) { Icon(painterResource(R.drawable.ic_arrow_back), "Back", tint = c.onSurface) }
             Column(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(56.dp).background(color, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(painterResource(if (tx.kind == TxKind.Transfer) R.drawable.ic_swap_vert else cat?.let { categoryIcon(it.icon) } ?: R.drawable.ic_category), null, Modifier.size(28.dp),
                         tint = HabitLook.onColor())
                 }
                 Text(Money.format(signed, sign = true), style = MaterialTheme.typography.displayMedium.copy(fontSize = 44.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
                     color = if (tx.kind == TxKind.Income) k.chartGreen else c.onSurface)
                 Text(tx.note.ifBlank { cat?.name ?: "Transaction" }, style = MaterialTheme.typography.titleLarge, color = c.onSurface)
-                if (cat != null) Row(Modifier.height(32.dp).background(k.chip, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (cat != null) Row(Modifier.height(36.dp).background(k.chip, CircleShape).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).background(color, CircleShape))
                     Text("  " + cat.name, style = MaterialTheme.typography.labelLarge, color = c.onSurface)
                 }
@@ -108,7 +107,7 @@ fun TxPage(money: MoneyRepository, id: Long, onBack: () -> Unit) {
             Row2(R.drawable.ic_schedule, dayLabel(tx.date) + (tx.time?.let { " · " + it.format(DateTimeFormatter.ofPattern("h:mm a")) } ?: ""), null, 1)
             if (tx.tags.isNotBlank()) FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 tx.tags.split(' ').filter { it.isNotBlank() }.forEach { t ->
-                    Text(t, style = MaterialTheme.typography.labelLarge, color = c.onSurface, modifier = Modifier.background(k.chip, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 8.dp))
+                    Text(t, style = MaterialTheme.typography.labelLarge, color = c.onSurface, modifier = Modifier.background(k.chip, CircleShape).padding(horizontal = 12.dp, vertical = 8.dp))
                 }
             }
             if (tx.description.isNotBlank()) Text(tx.description, style = MaterialTheme.typography.bodyLarge, color = c.onSurface, modifier = Modifier.padding(start = 4.dp, top = 16.dp))
@@ -128,7 +127,7 @@ fun TxPage(money: MoneyRepository, id: Long, onBack: () -> Unit) {
                 }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_delete), "Delete", tint = c.error) }
             }
             ExtendedFloatingActionButton(
-                onClick = { editing = true }, shape = RoundedCornerShape(20.dp), containerColor = c.primary, contentColor = c.onPrimary, modifier = Modifier.height(64.dp),
+                onClick = { editing = true }, shape = CircleShape, containerColor = c.primary, contentColor = c.onPrimary, modifier = Modifier.height(64.dp),
                 icon = { Icon(painterResource(R.drawable.ic_edit), null) }, text = { Text("Edit", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)) },
             )
         }

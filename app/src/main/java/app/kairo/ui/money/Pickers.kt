@@ -2,6 +2,7 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.PillChip
 import app.kairo.ui.common.pressBounce
 import app.kairo.ui.common.KairoSheet
 
@@ -29,12 +30,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -219,7 +218,7 @@ fun TagPicker(selected: List<String>, recent: List<String>, onChange: (List<Stri
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             chips.forEach { tag ->
                 val on = tag in selected
-                FilterChip(
+                PillChip(
                     selected = on,
                     onClick = { onChange(if (on) selected - tag else selected + tag) },
                     label = { Text("#$tag") },
@@ -228,7 +227,8 @@ fun TagPicker(selected: List<String>, recent: List<String>, onChange: (List<Stri
                     } else null,
                 )
             }
-            AssistChip(
+            PillChip(
+                selected = false, opens = true,
                 onClick = { adding = !adding; draft = "" },
                 label = { Text(if (adding) "Close" else "Tag") },
                 leadingIcon = { Icon(painterResource(if (adding) R.drawable.ic_close else R.drawable.ic_add), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) },

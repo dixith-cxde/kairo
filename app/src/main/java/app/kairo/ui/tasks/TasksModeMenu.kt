@@ -2,6 +2,7 @@
 
 package app.kairo.ui.tasks
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
@@ -49,8 +50,8 @@ import app.kairo.R
 import app.kairo.ui.onboarding.tourTarget
 
 private fun icon(m: TasksMode) = if (m == TasksMode.List) R.drawable.ic_view_agenda else R.drawable.ic_schedule
-private val Big = 20.dp
-private val Inner = 4.dp
+private val Big = 22.dp
+private val Inner = 22.dp // closed: two full bubbles that merge as the menu opens
 private val Gap = 2.dp
 
 /**
@@ -66,7 +67,7 @@ internal fun ModeMenu(mode: TasksMode, onMode: (TasksMode) -> Unit) {
     val floating = panel.targetState || !panel.isIdle || p > 0.001f
     var width by remember { mutableIntStateOf(0) }
     fun toggle() { panel.targetState = !panel.targetState }
-    Box(Modifier.tourTarget("tasks.mode", 20.dp)) {
+    Box(Modifier.tourTarget("tasks.mode", 22.dp)) {
         Pill(mode, 0f, null, ::toggle, {}, Modifier.alpha(if (floating) 0f else 1f).onSizeChanged { width = it.width })
         if (floating) Popup(onDismissRequest = { panel.targetState = false }, properties = PopupProperties(focusable = true)) {
             val w = with(LocalDensity.current) { width.toDp() }
@@ -83,7 +84,7 @@ private fun Pill(mode: TasksMode, p: Float, panel: MutableTransitionState<Boolea
     val bottom = lerp(Big, 0.dp, q)
     fun seg(ts: Dp, te: Dp, be: Dp, bs: Dp) = RoundedCornerShape(topStart = ts, topEnd = te, bottomEnd = be, bottomStart = bs)
     Column(modifier) {
-        Row(Modifier.height(40.dp)) {
+        Row(Modifier.height(44.dp)) {
             Row(
                 Modifier.fillMaxHeight().clip(seg(Big, inner, inner, bottom)).background(c.secondaryContainer)
                     .clickable(onClickLabel = "Change view", onClick = onToggle).padding(start = 14.dp, end = 12.dp)
@@ -111,7 +112,7 @@ private fun Pill(mode: TasksMode, p: Float, panel: MutableTransitionState<Boolea
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = Big, bottomEnd = Big)).background(c.secondaryContainer).padding(4.dp)) {
                 TasksMode.entries.filter { it != mode }.forEach { m ->
                     Row(
-                        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(16.dp))
+                        Modifier.fillMaxWidth().height(44.dp).clip(CircleShape)
                             .clickable(role = Role.RadioButton) { onPick(m) }.padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

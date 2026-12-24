@@ -183,7 +183,7 @@ fun TasksScreen(
                 // Owner, 2026-12-22: the view chips sit above the week, the list chips below it.
                 // The bottom gap sits outside the tour target, so the outline hugs the 40dp group.
                 item(key = "views") {
-                    ViewGroup(view, Modifier.padding(top = 4.dp, bottom = 8.dp).tourTarget("views", 20.dp)) { view = it; dayEpoch = null; selection.clear() }
+                    ViewGroup(view, Modifier.padding(top = 8.dp, bottom = 18.dp).tourTarget("views", 20.dp)) { view = it; dayEpoch = null; selection.clear() }
                 }
                 // The week replaces the blue hero card (owner, 2026-12-11); picking a day shows that day.
                 // While a chip view shows, no day is picked in the week.

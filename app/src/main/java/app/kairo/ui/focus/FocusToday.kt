@@ -2,6 +2,7 @@
 
 package app.kairo.ui.focus
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -50,7 +50,7 @@ fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
 @Composable
 fun MiniBar(face: ClockFace, item: FocusItem, onOpen: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "Open the focus timer", onClick = onOpen).padding(horizontal = 4.dp, vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().clip(CircleShape).clickable(onClickLabel = "Open the focus timer", onClick = onOpen).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(face.phase, style = MaterialTheme.typography.labelLarge, color = c.primary)

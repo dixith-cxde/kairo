@@ -75,11 +75,11 @@ fun EventPage(calendar: PhoneCalendar, eventId: Long, start: LocalDateTime, end:
             }
             if (e == null) return@Column
             Column(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(56.dp).background(c.tertiary, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).background(c.tertiary, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_event_filled), null, Modifier.size(28.dp), tint = c.onTertiary)
                 }
                 Text(e.title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, fontWeight = FontWeight.Medium), color = c.onSurface)
-                if (e.calendar.isNotEmpty()) Row(Modifier.height(32.dp).background(k.chip, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (e.calendar.isNotEmpty()) Row(Modifier.height(36.dp).background(k.chip, CircleShape).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).background(Color(e.color), CircleShape))
                     Text(e.calendar, style = MaterialTheme.typography.labelLarge, color = c.onSurface, modifier = Modifier.padding(start = 8.dp))
                 }
@@ -111,7 +111,7 @@ fun EventPage(calendar: PhoneCalendar, eventId: Long, start: LocalDateTime, end:
                     .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start.atZone(z).toInstant().toEpochMilli())
                     .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end.atZone(z).toInstant().toEpochMilli()))
             },
-            shape = RoundedCornerShape(20.dp), containerColor = c.primary, contentColor = c.onPrimary,
+            shape = CircleShape, containerColor = c.primary, contentColor = c.onPrimary,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp).height(64.dp),
             icon = { Icon(painterResource(R.drawable.ic_open_in_new), null) },
             text = { Text("Open in Google Calendar", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)) },

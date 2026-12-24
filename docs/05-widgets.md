@@ -27,3 +27,5 @@ Built with **Jetpack Glance**, using Google's canonical widget layouts. Same pal
 ## Quality target
 
 Aim for **Tier 1** of Google's widget quality guide: theming (dynamic + dark), fills the grid, system corners, resizing, personalised content, good contrast, a widget preview image and description in the picker.
+
+**2026-12-24:** the Timer widget is 3×2. Widgets use the app's current theme and redraw when it changes. Today shows "all done" only when it has no upcoming or undated task to list.

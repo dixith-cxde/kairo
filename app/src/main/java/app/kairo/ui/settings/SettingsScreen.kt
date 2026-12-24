@@ -133,13 +133,13 @@ fun SettingsScreen(store: SettingsStore, onBack: () -> Unit, onReplayTour: () ->
                     else "Seed color · ${settings.seed.name}",
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth()) {
                     Seed.entries.forEach { seed ->
                         SeedSwatch(
                             seed = seed,
                             dark = k.bg.red < 0.5f,
                             selected = !settings.wallpaperColor && !settings.photoColor && settings.seed == seed,
-                            dimmed = settings.wallpaperColor || settings.photoColor,
+                            dimmed = settings.wallpaperColor || settings.photoColor, modifier = Modifier.weight(1f),
                         ) { scope.launch { store.setSeed(seed) } }
                     }
                 }
@@ -271,21 +271,20 @@ private val Circle = RoundedPolygon.circle(numVertices = 12)
  * circle → Cookie9 when selected (canvas Settings board).
  */
 @Composable
-private fun SeedSwatch(seed: Seed, dark: Boolean, selected: Boolean, dimmed: Boolean, onClick: () -> Unit) {
+private fun SeedSwatch(seed: Seed, dark: Boolean, selected: Boolean, dimmed: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val motion = MaterialTheme.motionScheme
     val progress by animateFloatAsState(if (selected) 1f else 0f, motion.defaultSpatialSpec(), label = "seedMorph")
     val alpha by animateFloatAsState(if (dimmed) 0.5f else 1f, motion.defaultEffectsSpec(), label = "seedAlpha")
     val morph = remember { Morph(Circle, MaterialShapes.Cookie9Sided) }
-    val v = SeedSchemes.data.getValue(seed.name)[if (dark) 1 else 0][0]
-    val idx = SeedSchemes.ROLES
-    val p = Color(v[idx.indexOf("primary")]); val sc = Color(v[idx.indexOf("secondary")]); val t = Color(v[idx.indexOf("tertiaryContainer")])
+    val v = SeedSchemes.data.getValue(seed.name)[if (dark) 1 else 0][0]; val idx = SeedSchemes.ROLES
+    val own = remember(dark) { if (seed == Seed.Default) app.kairo.ui.theme.defaultScheme(dark) else null }
+    val p = own?.primary ?: Color(v[idx.indexOf("primary")]); val sc = own?.secondary ?: Color(v[idx.indexOf("secondary")]); val t = own?.tertiaryContainer ?: Color(v[idx.indexOf("tertiaryContainer")])
+    // The whole 48dp slot takes the tap; the swatch in it is 38dp, so the seven fit side by side.
     Box(
-        Modifier
-            .size(44.dp)
-            .clip(MorphShape(morph, progress))
-            .clickable(role = Role.RadioButton, onClick = onClick) // no haptic: rule 9
+        modifier.height(48.dp).clickable(role = Role.RadioButton, onClick = onClick, indication = null, interactionSource = null) // no haptic: rule 9
             .semantics { contentDescription = "${seed.name} seed color"; this.selected = selected },
-    ) {
+        contentAlignment = Alignment.Center,
+    ) { Box(Modifier.size(38.dp).clip(MorphShape(morph, progress))) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.weight(1f)) {
                 Box(Modifier.weight(1f).fillMaxSize().background(p.copy(alpha = alpha)))
@@ -297,5 +296,5 @@ private fun SeedSwatch(seed: Seed, dark: Boolean, selected: Boolean, dimmed: Boo
             Modifier.align(Alignment.Center).size(24.dp).background(Color.Black.copy(alpha = 0.38f), CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(18.dp)) }
-    }
+    } }
 }

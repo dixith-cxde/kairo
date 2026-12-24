@@ -11,12 +11,12 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { System, Light, Dark }
 enum class Contrast { Standard, Medium, High }
-/** Default = Stash's #79D0FD; the six user seeds from the canvas Settings board. */
+/** Default = Kairo's amber and teal (see defaultScheme); the six user seeds from the canvas Settings board. */
 enum class Seed { Default, Indigo, Clay, Moss, Rose, Teal, Violet }
 
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.System, // design-system: follow the phone
-    val wallpaperColor: Boolean = true,     // design-system: wallpaper colour on Android 12+
+    val wallpaperColor: Boolean = false,    // off until picked: Kairo has its own look (owner, 2026-12-24)
     /** Colours from the profile photo (content-based dynamic colour); only with a photo. */
     val photoColor: Boolean = false,
     val seed: Seed = Seed.Default,
@@ -64,7 +64,7 @@ class SettingsStore(private val context: Context) {
     val settings: Flow<AppSettings> = context.store.data.map { p: Preferences ->
         AppSettings(
             theme = p[theme]?.let(ThemeMode::valueOf) ?: ThemeMode.System,
-            wallpaperColor = p[wallpaper] ?: true,
+            wallpaperColor = p[wallpaper] ?: false,
             photoColor = p[photoColorKey] ?: false,
             seed = p[seed]?.let(Seed::valueOf) ?: Seed.Default,
             contrast = p[contrast]?.let(Contrast::valueOf) ?: Contrast.Standard,
@@ -81,12 +81,15 @@ class SettingsStore(private val context: Context) {
         )
     }
 
+    /** Picking a colour here turns the debug Theme lab off, or its pick would keep hiding this one. */
+    private fun labOff() { if (app.kairo.ui.theme.ThemeLab.pick != null) app.kairo.ui.theme.ThemeLab.set(context, null) }
+
     suspend fun setTheme(v: ThemeMode) = context.store.edit { it[theme] = v.name }
-    suspend fun setWallpaper(v: Boolean) = context.store.edit { it[wallpaper] = v; if (v) it[photoColorKey] = false }
+    suspend fun setWallpaper(v: Boolean) { labOff(); context.store.edit { it[wallpaper] = v; if (v) it[photoColorKey] = false } }
     /** One colour source at a time: the photo turns wallpaper colour off. */
-    suspend fun setPhotoColor(v: Boolean) = context.store.edit { it[photoColorKey] = v; if (v) it[wallpaper] = false }
+    suspend fun setPhotoColor(v: Boolean) { labOff(); context.store.edit { it[photoColorKey] = v; if (v) it[wallpaper] = false } }
     /** Picking a seed turns wallpaper color off (canvas). */
-    suspend fun setSeed(v: Seed) = context.store.edit { it[seed] = v.name; it[wallpaper] = false; it[photoColorKey] = false }
+    suspend fun setSeed(v: Seed) { labOff(); context.store.edit { it[seed] = v.name; it[wallpaper] = false; it[photoColorKey] = false } }
     suspend fun setContrast(v: Contrast) = context.store.edit { it[contrast] = v.name }
     suspend fun setAppLock(v: Boolean) = context.store.edit { it[appLock] = v }
     suspend fun setLockAfter(sec: Int) = context.store.edit { it[lockAfter] = sec }

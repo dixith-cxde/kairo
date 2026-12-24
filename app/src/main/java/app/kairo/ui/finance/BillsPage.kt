@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -118,7 +118,7 @@ fun BillsPage(money: MoneyRepository, onBack: () -> Unit) {
             }
         }
         ExtendedFloatingActionButton(
-            onClick = { adding = true }, shape = RoundedCornerShape(20.dp), containerColor = c.primary, contentColor = c.onPrimary,
+            onClick = { adding = true }, shape = CircleShape, containerColor = c.primary, contentColor = c.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 20.dp).height(64.dp),
             icon = { Icon(painterResource(R.drawable.ic_add_bold), null) }, text = { Text("New bill", style = MaterialTheme.typography.titleMedium) },
         )

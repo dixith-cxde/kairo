@@ -111,7 +111,7 @@ internal fun ThemeLabSheet(onDismiss: () -> Unit) {
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.RoleChip(bg: Color, fg: Color, label: String) =
-    Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp)).background(bg), contentAlignment = Alignment.Center) {
+    Box(Modifier.weight(1f).height(40.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
     }
 

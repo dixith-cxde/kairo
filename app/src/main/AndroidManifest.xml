@@ -131,6 +131,8 @@
                 <action android:name="android.app.appfunctions.AppFunctionService" />
             </intent-filter>
         </service>
+        <!-- Rows of the Today widget on Android 12; only the system can bind it. -->
+        <service android:name=".widgets.ListService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="true" />
     </application>
 
 </manifest>

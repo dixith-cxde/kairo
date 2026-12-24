@@ -2,6 +2,8 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.PillChip
+import app.kairo.ui.common.PillMenu
 import app.kairo.ui.common.KairoSheet
 
 import app.kairo.ui.common.MenuScroll
@@ -89,7 +91,6 @@ import app.kairo.data.db.AccountEntity
 import app.kairo.data.db.CategoryEntity
 import app.kairo.data.db.TxKind
 import app.kairo.data.db.RecurringKind
-import androidx.compose.material3.FilterChip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairo.data.money.Money
 import app.kairo.data.money.MoneyRepository
@@ -220,7 +221,7 @@ fun AddTransactionSheet(
                 KairoField(note, { note = it }, "Title (optional)", KeyboardCapitalization.Sentences, ImeAction.Done) { save() }
                 if (kind != TxKind.Transfer) {
                     TagPicker(tags, recentTags) { tags = it }
-                    FilterChip(
+                    PillChip(
                         selected = repeat, onClick = { repeat = !repeat },
                         label = { Text(if (kind == TxKind.Income) "Repeats monthly" else "Repeats monthly · add as a bill") },
                         leadingIcon = { Icon(painterResource(R.drawable.ic_repeat), null, Modifier.size(18.dp)) },
@@ -258,7 +259,7 @@ private fun NewItem(label: String, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label) },
         onClick = onClick,
-        shape = MenuDefaults.standaloneItemShape, // the only item in its group
+        shape = PillMenu.item, // the only item in its group
         leadingIcon = { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp)) },
     )
 }
@@ -272,7 +273,7 @@ internal fun AccountSelect(label: String, accounts: List<AccountEntity>, selecte
     val acc = accounts.firstOrNull { it.id == selected }
     Box {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(k.itemHigh)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(k.itemHigh)
                 .clickable(role = Role.Button) { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -287,19 +288,19 @@ internal fun AccountSelect(label: String, accounts: List<AccountEntity>, selecte
             Icon(painterResource(R.drawable.ic_expand_more), null, tint = c.onSurfaceVariant)
         }
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }, properties = app.kairo.ui.common.KeepKeyboard) {
-            MenuScroll { DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 2)) {
+            MenuScroll { DropdownMenuGroup(shapes = PillMenu.group) {
                 accounts.forEach { a ->
                     SelectableDropdownMenuItem(
                         selected = a.id == selected,
                         onClick = { onPick(a.id); open = false },
                         text = { Text(a.name) },
-                        shapes = MenuDefaults.itemShapes(),
+                        shapes = PillMenu.items,
                         leadingIcon = { Icon(painterResource(accountIcon(a.type)), null, tint = k.accent(a.color), modifier = Modifier.size(20.dp)) },
                     )
                 }
             } }
             Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
+            DropdownMenuGroup(shapes = PillMenu.group) {
                 NewItem("New account") { open = false; onNew() }
             }
         }
@@ -322,7 +323,7 @@ internal fun NewCategorySheet(income: Boolean, onDismiss: () -> Unit, onCreate: 
             Text(if (income) "New income category" else "New category", style = MaterialTheme.typography.headlineSmallEmphasized)
             TextField(
                 value = name, onValueChange = { name = it }, label = { Text("Name · e.g. Food & drinks") }, singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(28.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onCreate(name, icon, color) }),
                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
@@ -364,7 +365,7 @@ internal fun KairoField(
 ) {
     TextField(
         value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(28.dp),
         visualTransformation = transformation,
         keyboardOptions = KeyboardOptions(capitalization = caps, imeAction = ime, keyboardType = keyboardType),
         keyboardActions = KeyboardActions(onDone = { onDone() }),

@@ -2,6 +2,8 @@
 
 package app.kairo.ui.detail
 
+import app.kairo.ui.common.PillChip
+import app.kairo.ui.common.PillMenu
 import app.kairo.ui.common.SubtaskEditor
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
@@ -22,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DropdownMenu
@@ -134,7 +135,8 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
             ) {
                 // List chip (with the list's shape) — tap to move the task.
                 Box {
-                    AssistChip(
+                    PillChip(
+                        selected = false, opens = true,
                         onClick = { listMenu = true },
                         label = { Text(list.name) },
                         leadingIcon = { Box(Modifier.size(14.dp).background(k.accent(list.color), list.shape.polygon.toShape())) },
@@ -193,11 +195,11 @@ fun TaskDetailScreen(vm: TaskDetailViewModel, lists: List<TaskList>, onBack: () 
                         "Priority", if (t.priority == Priority.None) "None" else t.priority.name,
                         trailing = { Icon(painterResource(R.drawable.ic_expand_more), null) }) { closeKeyboard(); prioMenu = true }
                     androidx.compose.material3.DropdownMenuPopup(expanded = prioMenu, onDismissRequest = { prioMenu = false }, modifier = Modifier.align(Alignment.TopEnd)) {
-                        androidx.compose.material3.DropdownMenuGroup(shapes = androidx.compose.material3.MenuDefaults.groupShape(0, 1)) {
+                        androidx.compose.material3.DropdownMenuGroup(shapes = PillMenu.group) {
                             Priority.entries.reversed().forEach { p ->
                                 androidx.compose.material3.SelectableDropdownMenuItem(
                                     selected = t.priority == p, onClick = { vm.edit { it.copy(priority = p) }; prioMenu = false },
-                                    text = { Text(if (p == Priority.None) "None" else p.name) }, shapes = androidx.compose.material3.MenuDefaults.itemShapes(),
+                                    text = { Text(if (p == Priority.None) "None" else p.name) }, shapes = PillMenu.items,
                                 )
                             }
                         }

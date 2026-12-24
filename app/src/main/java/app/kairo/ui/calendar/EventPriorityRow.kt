@@ -2,6 +2,7 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.PillMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,6 @@ import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,11 +72,11 @@ internal fun EventPriorityRow(eventId: Long) {
             Icon(painterResource(R.drawable.ic_expand_more), null, tint = c.onSurfaceVariant)
         }
         DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.align(Alignment.TopEnd)) {
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+            DropdownMenuGroup(shapes = PillMenu.group) {
                 EventPriorityChoices.reversed().forEach { (o, label) ->
                     SelectableDropdownMenuItem(
                         selected = o == p, onClick = { menu = false; scope.launch { kairo.setEventPriority(eventId, o) } },
-                        text = { Text(label) }, shapes = MenuDefaults.itemShapes(),
+                        text = { Text(label) }, shapes = PillMenu.items,
                     )
                 }
             }

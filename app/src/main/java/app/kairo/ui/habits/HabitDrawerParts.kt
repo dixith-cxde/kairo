@@ -2,6 +2,7 @@
 
 package app.kairo.ui.habits
 
+import app.kairo.ui.common.PillChip
 import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.FitText
 
@@ -27,8 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -226,9 +225,8 @@ internal fun <T> Chips(options: List<T>, isOn: (T) -> Boolean, label: (T) -> Str
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         lead?.invoke()
         options.forEach { o ->
-            FilterChip(
+            PillChip(
                 selected = isOn(o), onClick = { onPick(o) }, label = { FitText(label(o)) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.primary, selectedLabelColor = c.onPrimary),
             )
         }
     }

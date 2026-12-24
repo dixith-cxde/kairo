@@ -99,7 +99,12 @@ import kotlin.math.sin
 internal class TodayData(
     val open: List<Task>, val today: List<Task>, val upcoming: List<Task>, val noDate: List<Task>,
     val done: Int, val total: Int, val cookie: Bitmap,
-)
+) {
+    /** "1 of 3 done · 2 left"; just the date when today has nothing open. */
+    val subtitle: String
+        get() = if (open.isEmpty()) LocalDate.now().format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+        else "$done of $total done · ${open.size} left"
+}
 
 internal class TodayWidget : KairoWidget<TodayData>() {
     companion object {
@@ -140,12 +145,12 @@ internal class TodayWidget : KairoWidget<TodayData>() {
         Column(GlanceModifier.card(t).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(GlanceModifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                 ShapeIcon(d.cookie, c.primaryContainer, R.drawable.ic_today, c.onPrimaryContainer, 36.dp, 18.dp)
-                Spacer(GlanceModifier.width(10.dp))
+                Spacer(GlanceModifier.width(if (small) 6.dp else 10.dp))
                 Column(GlanceModifier.defaultWeight().clickable(openApp(context))) {
-                    if (small) Text("${d.open.size} left", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.onSurface), maxLines = 1)
+                    if (small) Text(if (d.open.isEmpty()) "Today" else "${d.open.size} left", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.onSurface), maxLines = 1)
                     else {
                         Text("Today", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.onSurface))
-                        Text("${d.done} of ${d.total} done · ${d.open.size} left", style = TextStyle(fontSize = 12.sp, color = c.onSurfaceVariant), maxLines = 1)
+                        Text(d.subtitle, style = TextStyle(fontSize = 12.sp, color = c.onSurfaceVariant), maxLines = 1)
                     }
                 }
                 // The one solid primary action (rule 4: solid primary, bold plus).
@@ -162,12 +167,7 @@ internal class TodayWidget : KairoWidget<TodayData>() {
             // and kept drawing stale ones when parts came and went (2026-12-24).
             Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
                 LazyColumn(GlanceModifier.fillMaxSize()) {
-                    // Today: every task. With none left but more below, a short centred line instead.
-                    if (d.today.isEmpty() && !nothing) item(itemId = -1L) {
-                        Box(GlanceModifier.fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) {
-                            Text("All done for today", style = TextStyle(fontSize = 14.sp, color = c.onSurfaceVariant))
-                        }
-                    }
+                    // No "all done" line while there is more below (owner, 2026-12-24: unnecessary text).
                     section(d.today, rowH) { task, seg -> TaskRow(context, task, rowH, seg, small, task.time?.let { tm -> timeText(context, tm, ampm = false) }, t) }
                     if (d.upcoming.isNotEmpty()) item(itemId = -2L) { SectionLabel("Upcoming") }
                     section(d.upcoming, rowH) { task, seg -> TaskRow(context, task, rowH, seg, small, task.due?.let(::dayText), t) }

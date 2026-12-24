@@ -2,6 +2,7 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.PillChip
 import app.kairo.ui.common.KairoSheet
 
 import androidx.compose.foundation.background
@@ -28,8 +29,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -97,7 +96,7 @@ fun NewCategorySheet(money: MoneyRepository, income: Boolean?, onDismiss: () -> 
                 Text("New category", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
                 // Preview: the icon on its colour, then the name.
                 Row(
-                    Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(28.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Box(Modifier.size(40.dp).background(k.container(color), MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
@@ -114,9 +113,8 @@ fun NewCategorySheet(money: MoneyRepository, income: Boolean?, onDismiss: () -> 
                 if (clash) Text("You already have this one", style = MaterialTheme.typography.bodySmall, color = c.error, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
                 if (income == null) Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(false to "Expense", true to "Income").forEach { (v, label) ->
-                        FilterChip(
+                        PillChip(
                             selected = isIncome == v, onClick = { isIncome = v }, label = { Text(label) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.primary, selectedLabelColor = c.onPrimary),
                         )
                     }
                 }

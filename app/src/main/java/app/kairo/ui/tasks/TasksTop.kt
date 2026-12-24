@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -123,7 +122,7 @@ internal fun TaskWeek(picked: LocalDate?, today: LocalDate, hasOpen: (LocalDate)
             val d = monday.plusDays(i.toLong())
             val on = d == picked; val isToday = d == today
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.RadioButton) { onPick(d) }
+                Modifier.weight(1f).clip(CircleShape).clickable(role = Role.RadioButton) { onPick(d) }
                     .semantics { contentDescription = d.format(Aria) + if (isToday) ", today" else "" }
                     .padding(top = 6.dp, bottom = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),

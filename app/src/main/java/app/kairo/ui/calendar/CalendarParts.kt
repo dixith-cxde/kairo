@@ -168,7 +168,7 @@ internal fun WeekStrip(monday: LocalDate, today: LocalDate, picked: LocalDate, l
             val ld = loadOf(d)
             val h by animateDpAsState((6 + 34 * minOf(1f, ld / 480f)).dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "bar")
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.RadioButton) { onPick(d) }
+                Modifier.weight(1f).clip(CircleShape).clickable(role = Role.RadioButton) { onPick(d) }
                     .semantics { contentDescription = d.format(Aria) + ", " + if (ld > 0) hoursMinutes(ld) + " booked" else "free" }
                     .padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),

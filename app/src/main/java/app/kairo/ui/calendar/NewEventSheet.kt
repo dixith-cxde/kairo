@@ -2,6 +2,7 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.PillMenu
 import app.kairo.data.calendar.setEventPriority
 import app.kairo.data.calendar.EventPriorityChoices
 import app.kairo.ui.common.LocalKairoApp
@@ -39,7 +40,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
@@ -156,7 +156,7 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
                 BasicTextField(
                     title, { title = it }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).background(k.item, RoundedCornerShape(28.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
                     decorationBox = { inner -> Box { if (title.isEmpty()) Text("Event title", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
                 )
                 GroupItem(0, 2) {
@@ -187,11 +187,11 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
                             }
                         }
                         DropdownMenuPopup(expanded = calMenu, onDismissRequest = { calMenu = false }) {
-                            MenuScroll { DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                            MenuScroll { DropdownMenuGroup(shapes = PillMenu.group) {
                                 cals.forEach { pc ->
                                     SelectableDropdownMenuItem(
                                         selected = pc.id == cal?.id, onClick = { calId = pc.id; calMenu = false },
-                                        text = { Text(pc.name) }, supportingText = { Text(pc.account) }, shapes = MenuDefaults.itemShapes(),
+                                        text = { Text(pc.name) }, supportingText = { Text(pc.account) }, shapes = PillMenu.items,
                                         leadingIcon = { Box(Modifier.size(14.dp).background(Color(pc.color), CircleShape)) },
                                     )
                                 }
@@ -206,7 +206,7 @@ fun NewEventSheet(calendar: PhoneCalendar, initialDay: LocalDate, onDismiss: () 
                 GroupItem(1, 2, Modifier.padding(bottom = 12.dp)) { FieldLine(R.drawable.ic_video_call, link, "Meeting link", url = true) { link = it } }
                 BasicTextField(
                     note, { note = it }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary), minLines = 3,
-                    modifier = Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 16.dp),
+                    modifier = Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(28.dp)).padding(horizontal = 20.dp, vertical = 16.dp),
                     decorationBox = { inner -> Box { if (note.isEmpty()) Text("Note", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
                 )
             }

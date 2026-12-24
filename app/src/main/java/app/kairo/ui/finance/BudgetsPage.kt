@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -25,7 +26,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
@@ -53,6 +53,7 @@ import app.kairo.data.db.BudgetEntity
 import app.kairo.data.db.TxKind
 import app.kairo.data.money.Money
 import app.kairo.data.money.MoneyRepository
+import app.kairo.ui.common.WavyBar
 import app.kairo.ui.common.LocalAppSnackbar
 import app.kairo.ui.money.BudgetSheet
 import app.kairo.ui.money.accountIcon
@@ -127,7 +128,7 @@ fun BudgetsPage(money: MoneyRepository, onBack: () -> Unit) {
             }
         }
         ExtendedFloatingActionButton(
-            onClick = { editing = 0L }, shape = RoundedCornerShape(20.dp), containerColor = c.primary, contentColor = c.onPrimary,
+            onClick = { editing = 0L }, shape = CircleShape, containerColor = c.primary, contentColor = c.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 20.dp).height(64.dp),
             icon = { Icon(painterResource(R.drawable.ic_add_bold), null) }, text = { Text("New budget", style = MaterialTheme.typography.titleMedium) },
         )
@@ -158,7 +159,7 @@ private fun MonthCard(b: BudgetEntity?, spent: Long, daysLeft: Int, onEdit: () -
         val over = left < 0
         Text(Money.format(if (over) -left else left) + if (over) " over" else " left",
             style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = if (over) c.error else c.onSurface)
-        LinearWavyProgressIndicator(progress = { (spent.toFloat() / b.limitPaise).coerceIn(0f, 1f) }, color = if (over) c.error else c.primary, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+        WavyBar({ (spent.toFloat() / b.limitPaise).coerceIn(0f, 1f) }, if (over) c.error else c.primary, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         Text(Money.format(spent) + " of " + Money.format(b.limitPaise) + if (!over && left > 0) " · ≈ " + Money.format(left / daysLeft / 100 * 100) + " a day" else "",
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant)
     }
@@ -182,7 +183,7 @@ private fun BudgetRow(i: Int, n: Int, icon: Int, accent: Color, name: String, us
             Text(Money.format(if (over) used - limit else limit - used) + if (over) " over" else " left",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = if (over) c.error else c.onSurface, maxLines = 1)
         }
-        LinearWavyProgressIndicator(progress = { (used.toFloat() / limit).coerceIn(0f, 1f) }, color = if (over) c.error else accent, modifier = Modifier.fillMaxWidth().padding(start = 52.dp))
+        WavyBar({ (used.toFloat() / limit).coerceIn(0f, 1f) }, if (over) c.error else accent, modifier = Modifier.fillMaxWidth().padding(start = 52.dp))
     }
 }
 

@@ -66,7 +66,7 @@ import java.time.temporal.ChronoUnit
 internal fun SectionTitle(title: String, count: Int, error: Boolean, modifier: Modifier = Modifier, trailing: @Composable () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().padding(start = 8.dp, end = 0.dp, top = 12.dp, bottom = 0.dp).heightIn(min = 40.dp),
+        modifier.fillMaxWidth().padding(start = 8.dp, end = 0.dp, top = 16.dp, bottom = 0.dp).heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

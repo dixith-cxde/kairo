@@ -46,7 +46,7 @@ class Bucket(val label: String, val full: String, val paise: Long)
 
 /**
  * Canvas v103–v105 pill bars: each bar fills its column (2dp gaps), full-round; green when the period
- * beats the average (spent less, or earned more), blue otherwise. A green bar tall enough carries a
+ * beats the average (spent less, or earned more), coral when it spent more, amber when it earned less. A green bar tall enough carries a
  * Cookie-12 check inside its top cap. A dashed average line with its value; the picked label goes bold.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -56,7 +56,7 @@ internal fun Bars(buckets: List<Bucket>, avg: Long, income: Boolean, picked: Int
     val k = KairoTheme.colors
     val dark = c.background.red < 0.5f
     val max = maxOf(buckets.maxOfOrNull { it.paise } ?: 0L, avg, 1L).toFloat()
-    val chartH = 140.dp
+    val chartH = 172.dp
     Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(chartH)) {
             Row(Modifier.fillMaxSize().padding(end = 36.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
@@ -64,7 +64,7 @@ internal fun Bars(buckets: List<Bucket>, avg: Long, income: Boolean, picked: Int
                     val good = if (income) b.paise >= avg else b.paise <= avg
                     val h by animateFloatAsState((b.paise / max).coerceIn(0.04f, 1f), MaterialTheme.motionScheme.slowSpatialSpec(), label = "bar")
                     Box(
-                        Modifier.weight(1f).fillMaxHeight(h).background(if (b.paise == 0L) c.outlineVariant else if (good) k.chartGreen else k.chartBlue, CircleShape).clickable { onPick(i) }
+                        Modifier.weight(1f).fillMaxHeight(h).background(if (b.paise == 0L) c.outlineVariant else if (good) k.chartGreen else k.accent(if (income) ListColor.Amber else ListColor.Coral), CircleShape).clickable { onPick(i) }
                             .semantics { contentDescription = "${b.full}: ${Money.format(b.paise)}" },
                         contentAlignment = Alignment.TopCenter,
                     ) {

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
@@ -109,7 +108,7 @@ fun ProfileEditor(name: String, onName: (String) -> Unit, modifier: Modifier = M
             placeholder = { Text("Your name") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-            shape = RoundedCornerShape(16.dp),
+            shape = CircleShape,
             textStyle = MaterialTheme.typography.titleMedium,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = k.item, unfocusedContainerColor = k.item,

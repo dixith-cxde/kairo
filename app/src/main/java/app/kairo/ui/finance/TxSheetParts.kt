@@ -2,6 +2,8 @@
 
 package app.kairo.ui.finance
 
+import app.kairo.ui.common.PillChip
+import app.kairo.ui.common.PillMenu
 import app.kairo.ui.common.ExpressiveGroup
 import app.kairo.ui.common.FitText
 import app.kairo.ui.common.MenuScroll
@@ -30,7 +32,6 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -101,19 +102,19 @@ internal fun <T> PickRow(
         }
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.align(Alignment.TopEnd)) {
             val groups = if (newLabel != null) 2 else 1
-            MenuScroll { DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, groups)) {
+            MenuScroll { DropdownMenuGroup(shapes = PillMenu.group) {
                 options.forEach { o ->
                     SelectableDropdownMenuItem(
-                        selected = o == selected, onClick = { onPick(o); open = false }, text = { Text(name(o)) }, shapes = MenuDefaults.itemShapes(),
+                        selected = o == selected, onClick = { onPick(o); open = false }, text = { Text(name(o)) }, shapes = PillMenu.items,
                         leadingIcon = optIcon(o)?.let { ic -> { Icon(painterResource(ic), null, Modifier.size(20.dp), tint = optTint(o)) } },
                     )
                 }
             } }
             if (newLabel != null) {
                 Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-                DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
+                DropdownMenuGroup(shapes = PillMenu.group) {
                     DropdownMenuItem(
-                        onClick = { open = false; onNew() }, text = { Text(newLabel) }, shape = MenuDefaults.standaloneItemShape,
+                        onClick = { open = false; onNew() }, text = { Text(newLabel) }, shape = PillMenu.item,
                         leadingIcon = { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp), tint = c.primary) },
                     )
                 }
@@ -133,7 +134,7 @@ internal fun TagLine(tags: List<String>, onChange: (List<String>) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         tags.forEach { t ->
-            InputChip(selected = false, onClick = { onChange(tags - t) }, label = { Text("#$t") },
+            PillChip(selected = false, opens = true, onClick = { onChange(tags - t) }, label = { Text("#$t") },
                 trailingIcon = { Icon(painterResource(R.drawable.ic_close), "Remove #$t", Modifier.size(16.dp)) })
         }
         BasicTextField(

@@ -16,7 +16,6 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -80,11 +79,14 @@ private val MoneyActs = listOf(
     Act("Transfer", R.drawable.ic_swap_vert, MainActivity.ACTION_ADD_TRANSFER),
 )
 
+private val FocusAct = Act("Focus", R.drawable.ic_timer, MainActivity.ACTION_FOCUS)
+
 /**
  * The create buttons (owner, 2026-11-21), regrouped (owner, 2026-12-24: five equal buttons looked
- * cramped): New task is the one solid primary (rule 4); the three money actions are one connected
- * button group (Expressive: 26dp outer, 8dp inner corners); Focus stands alone. 4×1 = one row of
- * icons, 4×2 = New task on top with its label, the labelled money group and Focus under it.
+ * cramped): New task is the one solid primary (rule 4); the money actions are full pills of their
+ * own (owner, 2026-12-24: the squarish inner corners of the connected group looked wrong); Focus is
+ * tertiary. 4×1 = one row of icons, 4×2 = New task on top, the other four as pills with the label
+ * under each, so no text sits inside a round end.
  */
 internal class ActionsWidget : KairoWidget<Unit>() {
     override suspend fun load(context: Context) = Unit
@@ -108,18 +110,13 @@ internal class ActionsWidget : KairoWidget<Unit>() {
                 }
                 Spacer(GlanceModifier.height(8.dp))
                 // Takes what's left (launchers give a few dp less than they report); labels only when roomy.
-                val labels = !narrow && size.height - 24.dp - 56.dp - 8.dp - 12.dp >= 56.dp
+                val labels = !narrow && size.height - 24.dp - 56.dp - 8.dp >= 64.dp
                 Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                    MoneyGroup(context, if (narrow) MoneyActs.take(1) else MoneyActs, 26.dp, labels)
-                    Spacer(GlanceModifier.width(8.dp))
-                    val focus = GlanceModifier.fillMaxHeight().background(c.tertiaryContainer).cornerRadius(26.dp)
-                        .clickable(openApp(context, MainActivity.ACTION_FOCUS))
-                    Column(if (narrow) focus.defaultWeight() else focus.width(76.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Image(ImageProvider(R.drawable.ic_timer), "Start focus", GlanceModifier.size(24.dp), colorFilter = tint(c.onTertiaryContainer))
-                        if (labels) Text("Focus", style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.onTertiaryContainer))
+                    (if (narrow) MoneyActs.take(1) else MoneyActs).forEach { a ->
+                        ActPill(context, a, c.secondaryContainer, c.onSecondaryContainer, labels)
+                        Spacer(GlanceModifier.width(8.dp))
                     }
+                    ActPill(context, FocusAct, c.tertiaryContainer, c.onTertiaryContainer, labels)
                 }
             }
             return
@@ -127,7 +124,13 @@ internal class ActionsWidget : KairoWidget<Unit>() {
         Row(GlanceModifier.card(t), verticalAlignment = Alignment.CenterVertically) {
             RoundButton(context, R.drawable.ic_add_bold, "New task", MainActivity.ACTION_QUICK_ADD, c.primary, c.onPrimary, 52.dp)
             Spacer(GlanceModifier.width(8.dp))
-            Row(GlanceModifier.defaultWeight().height(52.dp)) { MoneyGroup(context, if (narrow) MoneyActs.take(1) else MoneyActs, 26.dp, labels = false) }
+            Row(GlanceModifier.defaultWeight().height(52.dp)) {
+                val acts = if (narrow) MoneyActs.take(1) else MoneyActs
+                acts.forEachIndexed { i, a ->
+                    ActPill(context, a, c.secondaryContainer, c.onSecondaryContainer, label = false)
+                    if (i < acts.lastIndex) Spacer(GlanceModifier.width(6.dp))
+                }
+            }
             if (!narrow) {
                 Spacer(GlanceModifier.width(8.dp))
                 RoundButton(context, R.drawable.ic_timer, "Start focus", MainActivity.ACTION_FOCUS, c.tertiaryContainer, c.onTertiaryContainer, 52.dp)
@@ -136,26 +139,15 @@ internal class ActionsWidget : KairoWidget<Unit>() {
     }
 }
 
-/** Expense · Income · Transfer as one connected group: segments 2dp apart, only the ends fully round. */
+/** One action as a full pill that shares the row's width, its label under it when [label]. */
 @Composable
-private fun androidx.glance.layout.RowScope.MoneyGroup(context: Context, acts: List<Act>, radius: Dp, labels: Boolean) {
-    val c = GlanceTheme.colors
-    Row(GlanceModifier.defaultWeight().fillMaxHeight()) {
-        acts.forEachIndexed { i, a ->
-            val seg = when {
-                acts.size == 1 -> null
-                i == 0 -> R.drawable.wg_grp_start
-                i == acts.lastIndex -> R.drawable.wg_grp_end
-                else -> R.drawable.wg_grp_mid
-            }
-            val base = GlanceModifier.defaultWeight().fillMaxHeight()
-            val shaped = if (seg == null) base.background(c.secondaryContainer).cornerRadius(radius)
-            else base.background(ImageProvider(seg), ContentScale.FillBounds, tint(c.secondaryContainer))
-            Column(shaped.clickable(openApp(context, a.action)), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-                Image(ImageProvider(a.icon), a.label, GlanceModifier.size(24.dp), colorFilter = tint(c.onSecondaryContainer))
-                if (labels) Text(a.label, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.onSecondaryContainer), maxLines = 1)
-            }
-            if (i < acts.lastIndex) Spacer(GlanceModifier.width(2.dp))
+private fun androidx.glance.layout.RowScope.ActPill(context: Context, a: Act, bg: ColorProvider, fg: ColorProvider, label: Boolean) {
+    Column(GlanceModifier.defaultWeight().fillMaxHeight().clickable(openApp(context, a.action)), horizontalAlignment = Alignment.CenterHorizontally) {
+        // 30dp: half of the tallest pill here, so its ends are always fully round.
+        Box(GlanceModifier.fillMaxWidth().defaultWeight().background(bg).cornerRadius(30.dp), contentAlignment = Alignment.Center) {
+            Image(ImageProvider(a.icon), a.label, GlanceModifier.size(24.dp), colorFilter = tint(fg))
         }
+        if (label) Text(a.label, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSurfaceVariant),
+            maxLines = 1, modifier = GlanceModifier.padding(top = 3.dp))
     }
 }

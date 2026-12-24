@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Timer widget (fixed 2x2): the diagonal M3 Pill (drawn from code into @id/bg). Like a weather pill,
+<!-- Timer widget (3x2, resizable): the diagonal M3 Pill (drawn from code into @id/bg). Like a weather pill,
      the content follows the diagonal: label + clock in the upper-right lobe, buttons in the lower-left.
-     The two boxes are sized and placed from code (fractions of the pill's square). -->
+     The two boxes are sized and placed from code (fractions of the pill's box). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"

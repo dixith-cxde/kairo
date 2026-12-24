@@ -105,7 +105,7 @@ fun ListSheet(list: TaskList?, openCount: Int, onDismiss: () -> Unit) {
             TextField(
                 value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("List name") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                shape = RoundedCornerShape(16.dp),
+                shape = CircleShape,
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = k.item, unfocusedContainerColor = k.item,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,

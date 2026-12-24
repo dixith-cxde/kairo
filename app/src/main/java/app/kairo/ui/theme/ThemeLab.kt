@@ -63,6 +63,7 @@ object ThemeLab {
         context.getSharedPreferences("themelab", Context.MODE_PRIVATE).edit().apply {
             if (value == null) clear() else putInt("seed", value.seed).putString("style", value.style.name)
         }.apply()
+        (context.applicationContext as app.kairo.KairoApplication).themeTick.value++ // widgets follow
     }
 
     fun dynamic(p: Pick, dark: Boolean, contrast: Double): DynamicScheme {

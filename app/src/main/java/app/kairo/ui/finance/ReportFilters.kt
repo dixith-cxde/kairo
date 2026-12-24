@@ -22,9 +22,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.kairo.data.db.AccountEntity
+import app.kairo.data.db.CategoryEntity
 import app.kairo.ui.calendar.GroupItem
 import app.kairo.ui.theme.KairoTheme
 import java.time.LocalDate
@@ -47,6 +50,29 @@ data class ReportQuery(
     /** First and last day the report covers. */
     fun range(today: LocalDate = LocalDate.now()): Pair<LocalDate, LocalDate> = period.range(today, from, to)
     fun title(): String = if (period != Period.Custom) period.label else span(from, to)
+
+    /** "All accounts · 3 categories · #trip": every filter that is on. [names] spells the categories out (exports). */
+    fun scope(accs: List<AccountEntity>, cats: List<CategoryEntity>, names: Boolean = false): String = listOfNotNull(
+        if (accounts.isEmpty()) "All accounts" else accs.filter { it.id in accounts }.joinToString { it.name },
+        when {
+            categories.isEmpty() -> "all categories"
+            names -> cats.filter { it.id in categories }.joinToString { it.name }
+            else -> "${categories.size} categor" + if (categories.size == 1) "y" else "ies"
+        },
+        tags.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(" ") { "#$it" },
+    ).joinToString(" · ")
+
+    companion object {
+        /** Keeps the filters when Android rebuilds the screen (a rotation, or while a file is being saved). */
+        val Saver = listSaver<ReportQuery, Any>(
+            save = { listOf(it.income, it.period.name, it.from.toString(), it.to.toString(), it.accounts.toLongArray(), it.categories.toLongArray(), ArrayList(it.tags)) },
+            restore = { l ->
+                @Suppress("UNCHECKED_CAST")
+                ReportQuery(l[0] as Boolean, Period.valueOf(l[1] as String), LocalDate.parse(l[2] as String), LocalDate.parse(l[3] as String),
+                    (l[4] as LongArray).toSet(), (l[5] as LongArray).toSet(), (l[6] as List<String>).toSet())
+            },
+        )
+    }
 }
 
 /** A preset's days; Custom uses [from]–[to], never past today. */
@@ -61,6 +87,9 @@ fun Period.range(today: LocalDate, from: LocalDate, to: LocalDate): Pair<LocalDa
         Period.Custom -> from to minOf(to, today)
     }
 }
+
+/** "3 Oct 2026 – 19 Dec 2026": always with years, for a file kept long after. */
+internal fun fullSpan(a: LocalDate, b: LocalDate): String = if (a == b) a.format(DMonY) else a.format(DMonY) + " – " + b.format(DMonY)
 
 /** "3 – 19 Dec", "3 Oct – 19 Dec", "3 Oct 2025 – 19 Dec 2026": only as much as needed. */
 fun span(a: LocalDate, b: LocalDate): String = when {

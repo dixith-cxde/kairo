@@ -11,6 +11,7 @@ import com.google.android.material.color.utilities.DynamicColor
 import com.google.android.material.color.utilities.DynamicScheme
 import com.google.android.material.color.utilities.Hct
 import com.google.android.material.color.utilities.MaterialDynamicColors
+import com.google.android.material.color.utilities.SchemeExpressive
 import com.google.android.material.color.utilities.SchemeTonalSpot
 import app.kairo.data.settings.AppSettings
 import app.kairo.data.settings.Contrast
@@ -33,8 +34,7 @@ fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
     else if (photo != null) photo else if (s.wallpaperColor && android.os.Build.VERSION.SDK_INT >= 31) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (s.seed == Seed.Default) {
-        // Default: the Google blue/green accents, on tonal surfaces from the blue.
-        base.withSurfaces(SchemeTonalSpot(Hct.fromInt(base.primary.toArgb()), dark, contrast))
+        defaultScheme(dark, contrast)
     } else {
         val v = SeedSchemes.data.getValue(s.seed.name)[if (dark) 1 else 0][s.contrast.ordinal]
         val r = SeedSchemes.ROLES.mapIndexed { i, name -> name to Color(v[i]) }.toMap()
@@ -68,6 +68,15 @@ fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
         errorContainer = turn(accents.errorContainer), onErrorContainer = turn(accents.onErrorContainer),
     )
 }
+
+/**
+ * Kairo's own look (owner, 2026-12-24: the blue was bland): Material's Expressive scheme on a teal
+ * seed, which gives amber accents, teal containers and slate surfaces. Amber stays clear of the
+ * green for money in and the coral for overspending.
+ */
+@android.annotation.SuppressLint("RestrictedApi")
+internal fun defaultScheme(dark: Boolean, contrast: Double = 0.0): ColorScheme =
+    SchemeExpressive(Hct.fromInt(0xFF00666A.toInt()), dark, contrast).let { (if (dark) KairoDarkColors else KairoLightColors).withAccents(it).withSurfaces(it) }
 
 /** This scheme with its surface roles (the tonal ladder) taken from a Material dynamic scheme. */
 @android.annotation.SuppressLint("RestrictedApi")

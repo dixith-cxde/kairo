@@ -2,6 +2,7 @@
 
 package app.kairo.ui.money
 
+import app.kairo.ui.common.PillChip
 import app.kairo.ui.common.KairoSheet
 
 import androidx.compose.foundation.background
@@ -21,8 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -173,12 +172,11 @@ private fun <T> Picker(
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.filter { enabled || id(it) == selected }.forEach { item ->
-            FilterChip(
+            PillChip(
                 selected = id(item) == selected,
                 onClick = { if (enabled) onPick(id(item)) },
                 label = { Text(label(item)) },
                 leadingIcon = { badge(item) },
-                colors = FilterChipDefaults.filterChipColors(),
             )
         }
     }

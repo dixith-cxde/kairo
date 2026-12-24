@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -138,7 +139,7 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { save() }),
-                        modifier = Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+                        modifier = Modifier.fillMaxWidth().background(k.item, RoundedCornerShape(28.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
                         decorationBox = { inner -> Box { if (d.name.isEmpty()) Text("e.g. Stretch for 5 minutes", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
                     )
                     // Details: extra information about the habit (what counts, links, the plan).
@@ -146,7 +147,7 @@ fun HabitSheet(habit: Habit? = null, part: String? = null, onDelete: (() -> Unit
                         d.details, { if (it.length <= 500) d = d.copy(details = it) }, cursorBrush = SolidColor(c.primary), minLines = 2,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.padding(top = 3.dp).fillMaxWidth().background(k.item, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 16.dp),
+                        modifier = Modifier.padding(top = 3.dp).fillMaxWidth().background(k.item, RoundedCornerShape(28.dp)).padding(horizontal = 20.dp, vertical = 16.dp),
                         decorationBox = { inner -> Box { if (d.details.isEmpty()) Text("Details (optional)", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant); inner() } },
                     )
                     if (clash) Row(Modifier.padding(start = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -209,7 +210,7 @@ private fun GoalBody(d: HabitDraft, set: (HabitDraft) -> Unit) {
                     text, { v -> if (v.length <= 6 && v.count { it == '.' } <= 1 && v.all { it.isDigit() || it == '.' }) { text = v; v.toDoubleOrNull()?.takeIf { it > 0 }?.let { set(d.copy(target = it)) } } },
                     singleLine = true, cursorBrush = SolidColor(c.primary), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface, fontFeatureSettings = "tnum"),
-                    modifier = Modifier.width(72.dp).height(40.dp).background(k.chip, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 9.dp),
+                    modifier = Modifier.width(72.dp).height(40.dp).background(k.chip, CircleShape).padding(horizontal = 16.dp, vertical = 9.dp),
                 )
             }) { (u, st) -> set(d.copy(unit = u, step = st)) }
         }

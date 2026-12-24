@@ -2,6 +2,7 @@
 
 package app.kairo.ui.calendar
 
+import app.kairo.ui.common.PillChip
 import app.kairo.ui.common.KairoSheet
 
 import app.kairo.ui.common.rememberKeyboardCloser
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -30,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -87,9 +88,8 @@ internal fun <T> ChipLine(label: String?, options: List<Pair<T, String>>, picked
     if (label != null) Text(label, style = MaterialTheme.typography.labelLarge, color = c.primary, modifier = Modifier.padding(bottom = 4.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { (v, t) ->
-            FilterChip(
+            PillChip(
                 selected = v == picked, onClick = { onPick(v) }, label = { FitText(t) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.secondaryContainer, selectedLabelColor = c.onSecondaryContainer),
             )
         }
     }
@@ -110,7 +110,7 @@ internal fun WhenColumn(label: String, date: String, time: String?, modifier: Mo
 @Composable
 private fun Pill(text: String, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(KairoTheme.colors.bg).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(KairoTheme.colors.bg).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) { Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface, maxLines = 1) }
 }

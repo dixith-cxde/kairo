@@ -168,6 +168,10 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                     }
                 } else {
                     item(key = "spent") { SpentCard(monthName, spent, income, budget, onBudgets) }
+                    // Account and Category sit right under the total they change, above the bills (owner, 2026-12-24).
+                    if (inMonth.isNotEmpty() || filtered) item(key = "scope") {
+                        ActivityFilters(accounts, cats, kind, accOn, catOn, onAcc = { accOn = it }, onCat = { catOn = it })
+                    }
                     if (monthOff == 0 && !filtered) item(key = "bills") {
                         BillsBlock(bills, today, billsOpen, onToggle = { billsOpen = !billsOpen },
                             onPay = { b -> haptic.performHapticFeedback(HapticFeedbackType.ToggleOn); scope.launch { money.pay(b); snackbar.showSnackbar("Paid ${b.name}") } },
@@ -182,7 +186,6 @@ fun FinanceScreen(money: MoneyRepository, onSearch: () -> Unit, onVoice: () -> U
                             exit = androidx.compose.animation.shrinkVertically(motion.defaultSpatialSpec()) + androidx.compose.animation.fadeOut(motion.fastEffectsSpec()),
                         ) {
                             Column {
-                                ActivityFilters(accounts, cats, kind, accOn, catOn, onAcc = { accOn = it }, onCat = { catOn = it })
                                 TypeFilter(kind) { kn ->
                                     kindName = kn?.name
                                     // Keep only categories that fit the new type (Salary stays on Income).
