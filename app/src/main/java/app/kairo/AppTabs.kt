@@ -92,8 +92,13 @@ internal fun AppNav(
         "Expense" to R.drawable.ic_receipt_long, "Event" to R.drawable.ic_event,
         "Habit" to R.drawable.ic_local_fire_department, "Task" to R.drawable.ic_task_alt,
     )
-    val own = when (currentTab) { Tab.Finance -> "Expense"; Tab.Calendar -> "Event"; Tab.Habits -> "Habit"; else -> null }
-    own?.let { o -> items.indexOfFirst { it.first == o }.takeIf { it >= 0 }?.let { items.add(items.removeAt(it)) } }
+    val own = when (currentTab) {
+        Tab.Finance -> listOf("Transfer", "Income", "Expense")
+        Tab.Calendar -> listOf("Event")
+        Tab.Habits -> listOf("Habit")
+        else -> emptyList()
+    }
+    own.forEach { o -> items.indexOfFirst { it.first == o }.takeIf { it >= 0 }?.let { items.add(items.removeAt(it)) } }
     FloatingNavBar(selected = currentTab, onSelect = onSelect, menuOpen = menuOpen, onMenu = onMenu, collapsed = collapsed, modifier = modifier) {
         items.forEach { (label, icon) ->
             FloatingActionButtonMenuItem(

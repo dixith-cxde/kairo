@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairo.R
+import app.kairo.data.db.AccountEntity
 import app.kairo.data.db.RecurringKind
 import app.kairo.data.db.TransactionEntity
 import app.kairo.data.db.TxKind
@@ -89,15 +90,24 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val accounts by money.accounts.collectAsStateWithLifecycle(initialValue = emptyList())
+    val accounts0 by money.accounts.collectAsStateWithLifecycle(initialValue = null)
+    val accounts = accounts0.orEmpty()
     val cats by money.categories.collectAsStateWithLifecycle(initialValue = emptyList())
-    val txs by money.transactions.collectAsStateWithLifecycle(initialValue = emptyList())
+    val txs0 by money.transactions.collectAsStateWithLifecycle(initialValue = null)
+    val txs = txs0.orEmpty()
     val peer = edit?.transferPeerId?.let { id -> txs.firstOrNull { it.id == id } } ?: edit?.let { e -> txs.firstOrNull { it.transferPeerId == e.id } }
     var kind by remember { mutableStateOf(edit?.kind ?: initialKind) }
     var amount by remember { mutableStateOf(edit?.let { Money.format(kotlin.math.abs(it.amountPaise)).filter { ch -> ch.isDigit() || ch == '.' } } ?: "") }
     var title by remember { mutableStateOf(edit?.note ?: "") }
     var catId by remember { mutableStateOf(edit?.categoryId) }
     var accId by remember { mutableStateOf(edit?.accountId) }
+    var defaulted by remember { mutableStateOf(false) }
+    LaunchedEffect(edit, kind, accounts0, txs0) {
+        if (edit == null && !defaulted && kind == TxKind.Expense && accounts0 != null && txs0 != null) {
+            defaulted = true
+            if (accId == null) accId = defaultAccountId(accounts0.orEmpty(), txs0.orEmpty())
+        }
+    }
     var toId by remember { mutableStateOf(peer?.accountId) }
     var date by remember { mutableStateOf(edit?.date ?: LocalDate.now()) }
     var time by remember { mutableStateOf(edit?.time ?: if (edit == null) LocalTime.now().withSecond(0).withNano(0) else null) }
@@ -106,8 +116,8 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
     var desc by remember { mutableStateOf(edit?.description ?: "") }
     var pick by remember { mutableStateOf<String?>(null) } // "date", "category", "account"
     val kindCats = cats.filter { it.income == (kind == TxKind.Income) }
-    // Nothing is picked for you (owner, 2026-11-30): category and account start empty; the smart
-    // line or a past transaction with the same title can fill them.
+    // Category starts empty (the smart line or a past transaction with the same title can fill it).
+    // For expenses, the account defaults to the only account or the most used one.
     val cat = cats.firstOrNull { it.id == catId }?.takeIf { it.income == (kind == TxKind.Income) }
     val acc = accounts.firstOrNull { it.id == accId }
     val to = accounts.firstOrNull { it.id == toId && it.id != acc?.id }
@@ -216,4 +226,11 @@ fun TxSheet(money: MoneyRepository, initialKind: TxKind, edit: TransactionEntity
             scope.launch { money.accounts.first().maxByOrNull { it.id }?.let { a -> if (kind == TxKind.Transfer && acc != null) toId = a.id else accId = a.id } }
         }
     }
+}
+
+/** Default account for a new expense: the only account, or the one used most in transactions. */
+internal fun defaultAccountId(accounts: List<AccountEntity>, txs: List<TransactionEntity>): Long? {
+    if (accounts.size <= 1) return accounts.firstOrNull()?.id
+    val counts = txs.groupingBy { it.accountId }.eachCount()
+    return accounts.maxByOrNull { counts[it.id] ?: 0 }?.id
 }
