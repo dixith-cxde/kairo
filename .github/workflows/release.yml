@@ -9,8 +9,9 @@
 # All other pushes don't build anything, to save free Actions minutes.
 #
 # Bumps from the latest stable vX.Y.Z tag: minor 2.8.0 → 2.9.0 · major → 3.0.0 · patch → 2.8.1.
-# Pre-releases use v<next-minor>-<branch>.N with versionCode = last_stable_code + N (stays above
-# the previous release and below the next stable release).
+# Pre-releases always get a strictly newer X.Y.Z number (starting at next unused minor, then
+# incrementing patch: v2.20.0-<branch>, v2.20.1-<branch>, ...) with matching versionCode so
+# updaters like Obtainium and Android package installs always see an upgrade.
 # Nothing is committed: the version goes to Gradle for this build only (-PkairoVersionName/Code),
 # and a failed build adds no tag or Release.
 #
@@ -70,7 +71,6 @@ jobs:
           last=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
           [ -n "$last" ] || { echo "No stable vX.Y.Z tag to bump from"; exit 1; }
           IFS=. read -r major minor patch <<< "${last#v}"
-          base_code=$((major * 10000 + minor * 100 + patch))
 
           if [ "$REF" = "refs/heads/main" ]; then
             is_pre=false
@@ -91,23 +91,41 @@ jobs:
             echo "Releasing $last → $tag (versionCode $code), $bump bump"
           else
             is_pre=true
-            next_minor="$major.$((minor + 1)).0"
             slug=$(echo "$REF_NAME" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/-\+/-/g; s/^-//; s/-$//')
             [ -n "$slug" ] || slug="pre"
-            last_pre=$(git tag --list "v${next_minor}-${slug}.*" --sort=-v:refname | head -1 || true)
+            # Check highest existing vX.Y.Z-<anything> tag so every pre-release advances X.Y.Z for Obtainium.
+            last_pre=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-' | head -1 || true)
             if [ -n "$last_pre" ]; then
-              pre_n=$(( ${last_pre##*.} + 1 ))
+              pre_ver="${last_pre#v}"
+              pre_suffix="${pre_ver#*-}"
+              pre_ver="${pre_ver%%-*}"
+              IFS=. read -r pmaj pmin ppat <<< "$pre_ver"
             else
-              pre_n=1
+              pre_suffix=""
+              pmaj=0; pmin=0; ppat=0
             fi
-            next="${next_minor}-${slug}.${pre_n}"
+            # If the existing pre-release already sits on a newer minor (and has no dotted .N suffix),
+            # bump its patch version (2.20.0 -> 2.20.1); if it used the old .N format (2.19.0-ui-cherry.2),
+            # jump to the next minor (2.20.0).
+            if [ -n "$last_pre" ] && [[ "$pre_suffix" != *.* ]] && { [ "$pmaj" -gt "$major" ] || { [ "$pmaj" -eq "$major" ] && [ "$pmin" -gt "$minor" ]; }; }; then
+              next_maj=$pmaj
+              next_min=$pmin
+              next_pat=$((ppat + 1))
+            elif [ -n "$last_pre" ] && { [ "$pmaj" -gt "$major" ] || { [ "$pmaj" -eq "$major" ] && [ "$pmin" -gt "$minor" ]; }; }; then
+              next_maj=$pmaj
+              next_min=$((pmin + 1))
+              next_pat=0
+            else
+              next_maj=$major
+              next_min=$((minor + 1))
+              next_pat=0
+            fi
+            base_ver="${next_maj}.${next_min}.${next_pat}"
+            next="${base_ver}-${slug}"
             tag="v$next"
-            # Keep pre-release versionCode strictly above previous stable and below next stable (up to 99 pre-releases).
-            offset=$pre_n
-            if [ "$offset" -gt 99 ]; then offset=99; fi
-            code=$((base_code + offset))
+            code=$((next_maj * 10000 + next_min * 100 + next_pat))
             title="Kairo $next (Pre-release)"
-            echo "Pre-releasing branch $REF_NAME from $last → $tag (versionCode $code)"
+            echo "Pre-releasing branch $REF_NAME from $last (last pre: ${last_pre:-none}) → $tag (versionCode $code)"
           fi
 
           {
