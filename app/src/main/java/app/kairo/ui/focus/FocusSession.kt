@@ -36,7 +36,7 @@ import app.kairo.focus.OUT_DONE
 import app.kairo.focus.OUT_STOPPED
 import app.kairo.ui.common.KairoSheet
 import app.kairo.ui.common.LocalAppSnackbar
-import app.kairo.ui.theme.CherryType
+import app.kairo.ui.theme.KairoTheme
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -63,7 +63,7 @@ fun SessionSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
         shape = FocusCherry.sheetShape,
-        containerColor = c.surfaceContainer,
+        containerColor = KairoTheme.colors.bg,
     ) {
         Column(
             Modifier.padding(horizontal = FocusCherry.ScreenPad).padding(bottom = 16.dp),
@@ -72,7 +72,7 @@ fun SessionSheet(
             Column(Modifier.padding(start = 6.dp)) {
                 Text(
                     item.title,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = CherryType.displayTitleFont),
+                    style = MaterialTheme.typography.headlineSmall,
                     color = c.onSurface,
                 )
                 Text(

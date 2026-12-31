@@ -40,23 +40,31 @@ object TimerAlarm {
         vib(ctx).vibrate(VibrationEffect.createOneShot(120, 255))
     }
 
-    fun ring(context: Context, withTone: Boolean = true) = main.post {
+    fun ring(
+        context: Context,
+        withTone: Boolean = true,
+        uriString: String = "",
+        useMediaVolume: Boolean = false,
+    ) = main.post {
         stopNow()
         val ctx = context.applicationContext
         appContext = ctx
-        val alarm = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        val usage = if (useMediaVolume) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
+        val attrs = AudioAttributes.Builder()
+            .setUsage(usage)
+            .setContentType(if (useMediaVolume) AudioAttributes.CONTENT_TYPE_MUSIC else AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
         if (withTone) runCatching {
-            val uri = RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_ALARM)
+            val uri = uriString.takeIf { it.isNotBlank() }?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+                ?: RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            tone = RingtoneManager.getRingtone(ctx, uri)?.apply { audioAttributes = alarm; isLooping = true; play() }
+            tone = RingtoneManager.getRingtone(ctx, uri)?.apply { audioAttributes = attrs; isLooping = true; play() }
         }
         runCatching {
             val v = vib(ctx)
-            // Four long buzzes, about 4 s in all, then it stops (owner, 2026-11-30: a repeating
-            // pattern felt like a phone call; keep it to 3–5 s). The tone still plays until stopped.
             val wave = VibrationEffect.createWaveform(longArrayOf(0, 800, 300, 800, 300, 800, 300, 900), -1)
             if (android.os.Build.VERSION.SDK_INT >= 33) v.vibrate(wave, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
-            else @Suppress("DEPRECATION") v.vibrate(wave, alarm)
+            else @Suppress("DEPRECATION") v.vibrate(wave, attrs)
             vibrator = v
         }
         screenOff = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = stopNow() }

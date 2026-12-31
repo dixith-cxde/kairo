@@ -45,7 +45,7 @@ fun Tile(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
+    containerColor: Color = app.kairo.ui.theme.KairoTheme.colors.item,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Surface(
@@ -106,13 +106,14 @@ fun StackedItemBar(weights: List<Float>, modifier: Modifier = Modifier) {
 @Composable
 fun ItemBar(item: FocusItem, min: Int, n: Int, share: Float, i: Int, count: Int, on: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val k = app.kairo.ui.theme.KairoTheme.colors
     SegmentedListItem(
         modifier = Modifier.pressBounce(),
         selected = on,
         onClick = onClick,
         shapes = FocusCherry.segmentedListShapes(i, count),
         colors = ListItemDefaults.segmentedColors(
-            containerColor = c.surfaceBright,
+            containerColor = k.item,
             selectedContainerColor = c.primaryContainer,
             selectedContentColor = c.onPrimaryContainer,
         ),
@@ -121,7 +122,7 @@ fun ItemBar(item: FocusItem, min: Int, n: Int, share: Float, i: Int, count: Int,
             LinearWavyProgressIndicator(
                 progress = { share },
                 color = if (on) c.onPrimaryContainer else c.primary,
-                trackColor = if (on) c.surfaceBright.copy(alpha = 0.4f) else c.primaryContainer,
+                trackColor = if (on) k.item.copy(alpha = 0.4f) else c.primaryContainer,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
         },
@@ -149,7 +150,7 @@ fun FilterChipRow(item: FocusItem, onClear: () -> Unit) {
     )
 }
 
-/** One past session: Cherry surfaceBright segmented row matching Tomato list styling. */
+/** One past session: segmented row on KairoTheme.colors.item. */
 @Composable
 fun SessionRow(item: FocusItem, x: FocusSessionEntity, i: Int, n: Int, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -157,7 +158,7 @@ fun SessionRow(item: FocusItem, x: FocusSessionEntity, i: Int, n: Int, onClick: 
         modifier = Modifier.pressBounce(),
         onClick = onClick,
         shapes = FocusCherry.segmentedListShapes(i, n),
-        colors = ListItemDefaults.segmentedColors(containerColor = c.surfaceBright),
+        colors = ListItemDefaults.segmentedColors(containerColor = app.kairo.ui.theme.KairoTheme.colors.item),
         leadingContent = { ItemTile(item) },
         supportingContent = { Text(sessionMeta(x), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {

@@ -72,7 +72,8 @@ fun faceOf(s: FocusState, now: Long): ClockFace {
     val paused = !s.running && !s.waiting && s.done == null
     val phase = when {
         s.waiting -> "Starts " + at(s.startAt)
-        isBreak -> "Break"
+        isBreak && s.isLongBreak -> "Long break"
+        isBreak -> "Short break"
         s.pomodoro -> "Focus · ${s.session} of ${s.sessions}"
         else -> "Focus"
     } + if (paused) " · Paused" else ""
@@ -80,6 +81,8 @@ fun faceOf(s: FocusState, now: Long): ClockFace {
         s.waiting -> "Starts " + at(s.startAt)
         paused -> "Paused"
         s.pomodoro && !isBreak -> "${s.session} of ${s.sessions}"
+        isBreak && s.isLongBreak -> "Long break"
+        isBreak -> "Short break"
         else -> null
     }
     val ends = if (s.waiting) "Until " + at(s.startAt + s.lengthMs) else "Ends " + at(now + left)
@@ -93,15 +96,17 @@ fun faceOf(s: FocusState, now: Long): ClockFace {
     )
 }
 
-/** Tomato-style "Up next" footer readout derived from existing FocusState (no logic changes). */
+/** Tomato-style "Up next" footer readout derived from existing FocusState. */
 data class UpNextInfo(val value: String, val label: String, val isBreak: Boolean)
 
 fun upNextOf(s: FocusState, now: Long): UpNextInfo = when {
     s.mode == FocusMode.Pomodoro && s.phase == Phase.Break ->
-        if (s.session < s.sessions) UpNextInfo(clockText(s.focusMin * 60_000L), "Focus · ${s.session + 1} of ${s.sessions}", false)
-        else UpNextInfo("Done", "Last break", true)
+        if (!s.isLongBreak && s.session < s.sessions) UpNextInfo(clockText(s.focusMin * 60_000L), "Focus · ${s.session + 1} of ${s.sessions}", false)
+        else UpNextInfo("Done", if (s.isLongBreak) "After long break" else "Last break", true)
     s.mode == FocusMode.Pomodoro && s.session < s.sessions ->
-        UpNextInfo(clockText(s.breakMin * 60_000L), "Break", true)
+        UpNextInfo(clockText(s.breakMin * 60_000L), "Short break", true)
+    s.mode == FocusMode.Pomodoro && s.longBreakMin > 0 ->
+        UpNextInfo(clockText(s.longBreakMin * 60_000L), "Long break", true)
     s.mode == FocusMode.Pomodoro ->
         UpNextInfo(at(now + s.leftMs(now)), "Final focus", false)
     s.mode == FocusMode.Range -> {

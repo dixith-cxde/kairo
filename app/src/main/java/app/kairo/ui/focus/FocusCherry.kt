@@ -62,13 +62,13 @@ internal object FocusCherry {
     val sheetShape = RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner)
 }
 
-/** Grouped segmented card on surfaceBright with Tomato-matching 16dp outer / 4dp inner / 2dp gap. */
+/** Grouped segmented card on KairoTheme.colors.item with 16dp outer / 4dp inner / 2dp gap. */
 @Composable
 internal fun FocusCardItem(
     index: Int,
     count: Int,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceBright,
+    color: Color = app.kairo.ui.theme.KairoTheme.colors.item,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(

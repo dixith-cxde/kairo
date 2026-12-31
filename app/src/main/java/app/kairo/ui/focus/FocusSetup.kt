@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,11 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -35,6 +34,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -43,6 +43,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,26 +53,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.kairo.R
 import app.kairo.focus.FocusMode
+import app.kairo.focus.FocusProfileEntity
+import app.kairo.ui.common.FitText
 import app.kairo.ui.theme.CherryType
+import app.kairo.ui.theme.KairoTheme
 
 /**
- * Tomato-style centered bold TopAppBar for the Focus tab. Keeps every existing Kairo action
- * (Search, Voice, App settings, Mode switcher, Focus stats, Focus settings) 1–2 taps away.
+ * Focus tab header matching Kairo's other tabs (TasksHead, CalHeader, FinanceScreen):
+ * left-aligned `headlineLarge` 32sp Medium in `onSurface` (never colored primary/tertiary),
+ * small `onSurfaceVariant` subtitle above, and compact actions on the right.
  */
 @Composable
 fun FocusTopBar(
     title: String,
     subtitle: String,
-    isBreak: Boolean,
     mode: FocusMode,
+    profiles: List<FocusProfileEntity>,
+    activeProfileId: Long,
     canSwitchMode: Boolean,
+    showAodButton: Boolean,
+    onAod: () -> Unit,
     onMode: (FocusMode) -> Unit,
+    onSelectProfile: (FocusProfileEntity) -> Unit,
+    onManageProfiles: () -> Unit,
     onSearch: () -> Unit,
     onVoice: () -> Unit,
     onStats: () -> Unit,
@@ -80,73 +93,52 @@ fun FocusTopBar(
 ) {
     val c = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    val titleColor by animateColorAsState(
-        if (isBreak) c.tertiary else c.primary,
-        motion.slowEffectsSpec(),
-        label = "focusTitleColor",
-    )
     var menuOpen by remember { mutableStateOf(false) }
 
-    CenterAlignedTopAppBar(
+    TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent,
-            scrolledContainerColor = c.surface,
+            scrolledContainerColor = KairoTheme.colors.bg,
         ),
-        navigationIcon = {
-            FilledTonalIconButton(
-                onClick = onSearch,
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = c.surfaceContainerHigh,
-                    contentColor = c.onSurface,
-                ),
-                modifier = Modifier.padding(start = 8.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_search), "Search in focus", Modifier.size(20.dp))
-            }
-        },
         title = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.padding(start = 4.dp)) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = c.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 AnimatedContent(
                     targetState = title,
                     transitionSpec = {
-                        slideInVertically(motion.defaultSpatialSpec()) { (-it * 1.25f).toInt() } togetherWith
-                            slideOutVertically(motion.defaultSpatialSpec()) { (it * 1.25f).toInt() }
+                        slideInVertically(motion.defaultSpatialSpec()) { (-it * 0.8f).toInt() } togetherWith
+                            slideOutVertically(motion.defaultSpatialSpec()) { (it * 0.8f).toInt() }
                     },
-                    label = "focusTitle",
+                    label = "focusHeading",
                 ) { t ->
-                    Text(
+                    FitText(
                         t,
-                        style = CherryType.topBarTitle,
-                        color = titleColor,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                }
-                AnimatedContent(
-                    targetState = subtitle,
-                    label = "focusSubtitle",
-                ) { sub ->
-                    Text(
-                        sub,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = c.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = c.onSurface,
                     )
                 }
             }
         },
         actions = {
-            FilledTonalIconButton(
-                onClick = onStats,
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = c.surfaceContainerHigh,
-                    contentColor = c.onSurface,
-                ),
-            ) {
-                Icon(painterResource(R.drawable.ic_bar_chart), "Focus stats", Modifier.size(20.dp))
+            if (showAodButton) {
+                IconButton(onClick = onAod, shapes = IconButtonDefaults.shapes()) {
+                    Icon(painterResource(R.drawable.ic_aod), "Always-On Display", tint = c.onSurfaceVariant)
+                }
+            }
+            IconButton(onClick = onSearch, shapes = IconButtonDefaults.shapes()) {
+                Icon(painterResource(R.drawable.ic_search), "Search in focus", tint = c.onSurfaceVariant)
+            }
+            IconButton(onClick = onStats, shapes = IconButtonDefaults.shapes()) {
+                Icon(painterResource(R.drawable.ic_bar_chart), "Focus stats", tint = c.onSurfaceVariant)
             }
             Box(Modifier.padding(end = 8.dp)) {
                 FilledTonalIconToggleButton(
@@ -160,7 +152,7 @@ fun FocusTopBar(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                 ) {
-                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 2)) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 3)) {
                         FocusMode.entries.forEachIndexed { i, m ->
                             SelectableDropdownMenuItem(
                                 selected = m == mode,
@@ -173,8 +165,29 @@ fun FocusTopBar(
                             )
                         }
                     }
+                    if (profiles.isNotEmpty()) {
+                        Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 3)) {
+                            profiles.take(4).forEachIndexed { i, p ->
+                                SelectableDropdownMenuItem(
+                                    selected = p.id == activeProfileId,
+                                    enabled = canSwitchMode,
+                                    onClick = { menuOpen = false; onSelectProfile(p) },
+                                    text = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    supportingText = { Text("${p.focusMin}/${p.shortBreakMin}/${p.longBreakMin}m × ${p.sessions}") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_timer), null, Modifier.size(20.dp)) },
+                                    shapes = MenuDefaults.itemShape(i, profiles.take(4).size),
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(2, 3)) {
+                        DropdownMenuItem(
+                            onClick = { menuOpen = false; onManageProfiles() },
+                            text = { Text("Timer profiles") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_timer_filled), null, Modifier.size(20.dp)) },
+                        )
                         DropdownMenuItem(
                             onClick = { menuOpen = false; onSettings() },
                             text = { Text("Focus settings") },
@@ -197,10 +210,7 @@ fun FocusTopBar(
     )
 }
 
-/**
- * Tomato-style expressive 3-button idle control group: Start (128x96 primary pill),
- * Customize / Timer settings (96x96 tonal circle), and Stats (64x96 tonal pill).
- */
+/** Expressive 3-button idle control group: Start (128x96), Customize/Profiles (96x96), Stats (64x96). */
 @Composable
 fun IdleControls(
     startLabel: String,
@@ -317,11 +327,7 @@ fun UpNextFooter(info: UpNextInfo, modifier: Modifier = Modifier) {
         label = "upNextColor",
     )
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            "Up next",
-            style = MaterialTheme.typography.titleSmall,
-            color = c.onSurfaceVariant,
-        )
+        Text("Up next", style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant)
         AnimatedContent(
             targetState = info.value,
             transitionSpec = {
@@ -330,12 +336,7 @@ fun UpNextFooter(info: UpNextInfo, modifier: Modifier = Modifier) {
             },
             label = "upNextVal",
         ) { value ->
-            Text(
-                value,
-                style = CherryType.nextDuration,
-                color = accent,
-                textAlign = TextAlign.Center,
-            )
+            Text(value, style = CherryType.nextDuration, color = accent, textAlign = TextAlign.Center)
         }
         AnimatedContent(
             targetState = info.label,
@@ -345,17 +346,12 @@ fun UpNextFooter(info: UpNextInfo, modifier: Modifier = Modifier) {
             },
             label = "upNextLabel",
         ) { label ->
-            Text(
-                label,
-                style = MaterialTheme.typography.titleSmall,
-                color = c.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            Text(label, style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
 }
 
-/** "Focus on" pill chip (styled with Tomato's soft tonal pill). */
+/** "Focus on" pill chip. */
 @Composable
 fun FocusOnChip(item: FocusItem, onClick: () -> Unit, modifier: Modifier = Modifier, isBreak: Boolean = false) {
     val c = MaterialTheme.colorScheme
@@ -407,15 +403,12 @@ private val FocusMode.icon
         FocusMode.Range -> R.drawable.ic_schedule
     }
 
-/** Focus · break presets, plus Custom (canvas PRE). */
 val PRESETS = listOf(Triple(25, 5, 4), Triple(50, 10, 3), Triple(15, 3, 4))
-
-/** Slider stops: 5–60 by 5, to 3 h by 15, to 10 h by 30 (canvas LENV). */
 val LEN_STOPS: List<Int> = (5..60 step 5) + (75..180 step 15) + (210..600 step 30)
 val FOCUS_STOPS: List<Int> = (5..60 step 5) + (75..300 step 15)
 val BREAK_STOPS: List<Int> = (1..30).toList()
 
-/** An M3 slider over fixed stops (index based, so steps stay even on screen). Public for HabitRemind. */
+/** An M3 slider over fixed stops. Public for HabitRemind. */
 @Composable
 fun StopSlider(stops: List<Int>, value: Int, onValue: (Int) -> Unit, modifier: Modifier = Modifier) {
     val i = stops.indices.minByOrNull { kotlin.math.abs(stops[it] - value) } ?: 0
@@ -432,13 +425,12 @@ fun StopSlider(stops: List<Int>, value: Int, onValue: (Int) -> Unit, modifier: M
     )
 }
 
-/** Timer: length from 5 min to 10 h inside a Tomato-style surfaceBright card. */
 @Composable
 fun TimerLength(min: Int, onMin: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(
         shape = FocusCherry.segmentShape(0, 1),
-        color = c.surfaceBright,
+        color = KairoTheme.colors.item,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -451,17 +443,16 @@ fun TimerLength(min: Int, onMin: (Int) -> Unit) {
     }
 }
 
-/** From -> To time boxes styled after Tomato's grouped MinuteInputField cards (16dp outer / 4dp inner / 2dp gap). */
 @Composable
 fun RangeRow(from: Int, to: Int, error: String?, onFrom: () -> Unit, onTo: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FocusCherry.SegmentGap)) {
-            val leftShape = androidx.compose.foundation.shape.RoundedCornerShape(
+            val leftShape = RoundedCornerShape(
                 topStart = FocusCherry.OuterCorner, bottomStart = FocusCherry.OuterCorner,
                 topEnd = FocusCherry.InnerCorner, bottomEnd = FocusCherry.InnerCorner,
             )
-            val rightShape = androidx.compose.foundation.shape.RoundedCornerShape(
+            val rightShape = RoundedCornerShape(
                 topStart = FocusCherry.InnerCorner, bottomStart = FocusCherry.InnerCorner,
                 topEnd = FocusCherry.OuterCorner, bottomEnd = FocusCherry.OuterCorner,
             )
@@ -478,12 +469,12 @@ fun RangeRow(from: Int, to: Int, error: String?, onFrom: () -> Unit, onTo: () ->
 private fun TimeBox(
     label: String,
     time: String,
-    shape: androidx.compose.ui.graphics.Shape,
+    shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
     val c = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = shape, color = c.surfaceBright, modifier = modifier) {
+    Surface(onClick = onClick, shape = shape, color = KairoTheme.colors.item, modifier = modifier) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
             Text(

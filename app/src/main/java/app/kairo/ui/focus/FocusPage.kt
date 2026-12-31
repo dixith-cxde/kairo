@@ -29,13 +29,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -43,11 +41,13 @@ import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -66,11 +66,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kairo.KairoApplication
 import app.kairo.R
@@ -78,99 +79,121 @@ import app.kairo.focus.Done
 import app.kairo.focus.FocusState
 import app.kairo.focus.Phase
 import app.kairo.ui.common.ExpressiveGroup
-import app.kairo.ui.theme.CherryType
+import app.kairo.ui.common.FitText
+import app.kairo.ui.theme.KairoTheme
 import kotlinx.coroutines.launch
 
 /**
- * Full-screen running session restyled in Cherry (calm `surface` canvas, bold animated mode
- * title, Tomato 16dp ring, expressive 3-button group, "Up next" footer).
+ * Full-screen running session: matches Kairo's dynamic `bg` (`scheme.surface`) and plain
+ * `onSurface` heading, replaces `+5` with Forward/Skip (`focus.skip()`), and supports AOD / Secure AOD.
  */
 @Composable
 fun FocusPage(app: KairoApplication, onBack: () -> Unit) {
     val focus = app.focus
     val s by focus.state.collectAsStateWithLifecycle()
     val prefs by focus.settings.collectAsStateWithLifecycle()
+    val now = rememberFocusNow(s, focus)
     val c = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val isBreak = s.phase == Phase.Break
-    val titleColor by animateColorAsState(
-        if (isBreak) c.tertiary else c.primary,
-        motion.slowEffectsSpec(),
-        label = "pageTitleColor",
-    )
+    var aodActive by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(s.active) { if (!s.active) onBack() }
 
     val view = LocalView.current
-    DisposableEffect(prefs.keepScreen, s.running) {
-        view.keepScreenOn = prefs.keepScreen && s.running
-        onDispose { view.keepScreenOn = false }
+    DisposableEffect(prefs.keepScreen, s.running, aodActive) {
+        view.keepScreenOn = !aodActive && prefs.keepScreen && s.running
+        onDispose { if (!aodActive) view.keepScreenOn = false }
+    }
+
+    val title = when {
+        isBreak && s.isLongBreak -> "Long break"
+        isBreak -> "Short break"
+        else -> "Focus"
     }
 
     CompositionLocalProvider(LocalContentColor provides c.onSurface) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(c.surface)
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-        ) {
-            CenterAlignedTopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                navigationIcon = {
-                    FilledTonalIconButton(
-                        onClick = onBack,
-                        shapes = IconButtonDefaults.shapes(),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = c.surfaceContainerHigh,
-                            contentColor = c.onSurface,
-                        ),
-                        modifier = Modifier.padding(start = 8.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_keyboard_arrow_down), "Hide", Modifier.size(22.dp))
-                    }
-                },
-                title = {
-                    AnimatedContent(
-                        targetState = if (isBreak) "Break" else "Focus",
-                        transitionSpec = {
-                            slideInVertically(motion.defaultSpatialSpec()) { (-it * 1.25f).toInt() } togetherWith
-                                slideOutVertically(motion.defaultSpatialSpec()) { (it * 1.25f).toInt() }
-                        },
-                        label = "runTitle",
-                    ) { t ->
-                        Text(t, style = CherryType.topBarTitle, color = titleColor, textAlign = TextAlign.Center)
-                    }
-                },
-            )
+        Box(Modifier.fillMaxSize().background(KairoTheme.colors.bg)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .then(
+                        if (prefs.aod) Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { aodActive = true } else Modifier,
+                    ),
+            ) {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    navigationIcon = {
+                        IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+                            Icon(painterResource(R.drawable.ic_keyboard_arrow_down), "Hide")
+                        }
+                    },
+                    title = {
+                        AnimatedContent(
+                            targetState = title,
+                            transitionSpec = {
+                                slideInVertically(motion.defaultSpatialSpec()) { (-it * 0.8f).toInt() } togetherWith
+                                    slideOutVertically(motion.defaultSpatialSpec()) { (it * 0.8f).toInt() }
+                            },
+                            label = "runTitle",
+                        ) { t ->
+                            FitText(
+                                t,
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = c.onSurface,
+                            )
+                        }
+                    },
+                    actions = {
+                        if (prefs.aod) {
+                            IconButton(onClick = { aodActive = true }, shapes = IconButtonDefaults.shapes()) {
+                                Icon(painterResource(R.drawable.ic_aod), "Always-On Display", tint = c.onSurfaceVariant)
+                            }
+                        }
+                    },
+                )
 
-            if (s.done == null) {
-                Box(
-                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    contentAlignment = Alignment.Center,
+                if (s.done == null) {
+                    Box(Modifier.fillMaxWidth().padding(bottom = 4.dp), contentAlignment = Alignment.Center) {
+                        ExpressiveGroup(
+                            ClockView.entries,
+                            { it.name == prefs.view },
+                            { focus.setPrefs(prefs.copy(view = it.name)) },
+                            Modifier.width(184.dp),
+                            height = 40.dp,
+                        ) { v, _ -> Icon(painterResource(v.icon), v.label, Modifier.size(20.dp)) }
+                    }
+                }
+
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = FocusCherry.ScreenPad),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    ExpressiveGroup(
-                        ClockView.entries,
-                        { it.name == prefs.view },
-                        { focus.setPrefs(prefs.copy(view = it.name)) },
-                        Modifier.width(184.dp),
-                        height = 40.dp,
-                    ) { v, _ -> Icon(painterResource(v.icon), v.label, Modifier.size(20.dp)) }
+                    Box(Modifier.widthIn(max = FocusCherry.PaneMaxWidth), contentAlignment = Alignment.Center) {
+                        RunningSession(app, now, 320.dp)
+                    }
                 }
             }
 
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = FocusCherry.ScreenPad),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Box(Modifier.widthIn(max = FocusCherry.PaneMaxWidth), contentAlignment = Alignment.Center) {
-                    RunningSession(app, rememberFocusNow(s, focus), 320.dp)
-                }
+            if (aodActive) {
+                FocusAodOverlay(
+                    face = faceOf(s, now),
+                    secureAod = prefs.secureAod,
+                    onExit = { aodActive = false },
+                )
             }
         }
     }
@@ -233,7 +256,7 @@ internal fun RunningSession(
                         waiting = s.waiting,
                         isBreak = isBreak,
                         onStop = {
-                            if (s.phase == Phase.Break) focus.nextFocus()
+                            if (s.phase == Phase.Break) focus.skip()
                             else if (s.waiting) focus.stopByUser()
                             else {
                                 wasRunning = s.running
@@ -242,7 +265,7 @@ internal fun RunningSession(
                             }
                         },
                         onToggle = focus::toggle,
-                        onPlus5 = focus::addFive,
+                        onSkip = focus::skip,
                     )
                     Spacer(Modifier.height(28.dp))
                     UpNextFooter(upNextOf(s, now))
@@ -266,8 +289,8 @@ internal fun RunningSession(
 }
 
 /**
- * Tomato-style expressive ButtonGroup: Play/Pause toggle (128x96, round paused <-> 28dp running),
- * Stop (96x96 tonal), and +5 min (64x96 tonal) with animated Focus <-> Break color transitions.
+ * Expressive ButtonGroup: Play/Pause (128x96 toggle), Stop (96x96 tonal), and
+ * Forward / Skip (64x96 tonal) moving straight to the break / next session.
  */
 @Composable
 private fun Controls(
@@ -276,7 +299,7 @@ private fun Controls(
     isBreak: Boolean,
     onStop: () -> Unit,
     onToggle: () -> Unit,
-    onPlus5: () -> Unit,
+    onSkip: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
@@ -285,6 +308,7 @@ private fun Controls(
     val subColor by animateColorAsState(if (isBreak) c.tertiaryContainer else c.secondaryContainer, motion.slowEffectsSpec(), label = "ctlSub")
     val onSubColor by animateColorAsState(if (isBreak) c.onTertiaryContainer else c.onSecondaryContainer, motion.slowEffectsSpec(), label = "ctlOnSub")
     val interactionSources = remember { List(3) { MutableInteractionSource() } }
+    val skipLabel = if (isBreak) "Skip break" else "Skip to break"
 
     ButtonGroup(
         overflowIndicator = { state ->
@@ -365,7 +389,7 @@ private fun Controls(
         customItem(
             buttonGroupContent = {
                 FilledTonalIconButton(
-                    onClick = onPlus5,
+                    onClick = onSkip,
                     enabled = !waiting,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = subColor,
@@ -377,33 +401,21 @@ private fun Controls(
                         .size(width = 64.dp, height = 96.dp)
                         .animateWidth(interactionSources[2]),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp))
-                        Text(
-                            "5",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = CherryType.roundedBoldFont,
-                                lineHeightStyle = LineHeightStyle(
-                                    LineHeightStyle.Alignment.Center,
-                                    LineHeightStyle.Trim.Both,
-                                ),
-                            ),
-                        )
-                    }
+                    Icon(painterResource(R.drawable.ic_skip_next), skipLabel, Modifier.size(32.dp))
                 }
             },
             menuContent = { state ->
                 DropdownMenuItem(
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_add), null) },
-                    text = { Text("Add 5 minutes") },
-                    onClick = { onPlus5(); state.dismiss() },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_skip_next), null) },
+                    text = { Text(skipLabel) },
+                    onClick = { onSkip(); state.dismiss() },
                 )
             },
         )
     }
 }
 
-/** Phase-complete screen restyled in Cherry with Arch hero and Tomato-style stacked action buttons. */
+/** Phase-complete screen supporting short & long breaks cleanly. */
 @Composable
 private fun FocusDone(app: KairoApplication, s: FocusState, item: FocusItem, done: Done) {
     val c = MaterialTheme.colorScheme
@@ -411,7 +423,11 @@ private fun FocusDone(app: KairoApplication, s: FocusState, item: FocusItem, don
     val heroBg = if (done == Done.Focus) c.tertiaryContainer else c.primaryContainer
     val heroFg = if (done == Done.Focus) c.onTertiaryContainer else c.onPrimaryContainer
     val (icon, title, text) = when (done) {
-        Done.Focus -> Triple(R.drawable.ic_local_cafe, "Time for a break", "Session ${s.session} of ${s.sessions} done")
+        Done.Focus -> Triple(
+            R.drawable.ic_local_cafe,
+            if (s.isLongBreak) "Time for a long break" else "Time for a break",
+            "Session ${s.session} of ${s.sessions} done",
+        )
         Done.Break -> Triple(R.drawable.ic_bolt, "Break over", "Next: session ${s.session + 1} of ${s.sessions}")
         Done.All -> Triple(
             R.drawable.ic_celebration,
@@ -435,7 +451,7 @@ private fun FocusDone(app: KairoApplication, s: FocusState, item: FocusItem, don
         Spacer(Modifier.height(20.dp))
         Text(
             title,
-            style = MaterialTheme.typography.headlineMediumEmphasized.copy(fontFamily = CherryType.displayTitleFont),
+            style = MaterialTheme.typography.headlineMediumEmphasized,
             color = c.onSurface,
             textAlign = TextAlign.Center,
         )
@@ -447,11 +463,22 @@ private fun FocusDone(app: KairoApplication, s: FocusState, item: FocusItem, don
         Column(verticalArrangement = Arrangement.spacedBy(FocusCherry.SegmentGap + 2.dp)) {
             when (done) {
                 Done.Focus -> {
-                    StackedAction("Start ${s.breakMin} min break", R.drawable.ic_local_cafe, true, 0, 2) { focus.startBreak() }
-                    StackedAction("Skip break", null, false, 1, 2) { focus.nextFocus() }
+                    val mins = if (s.isLongBreak) s.longBreakMin else s.breakMin
+                    StackedAction(
+                        if (s.isLongBreak) "Start $mins min long break" else "Start $mins min break",
+                        R.drawable.ic_local_cafe,
+                        true,
+                        0,
+                        2,
+                    ) { focus.startBreak(long = s.isLongBreak) }
+                    StackedAction(if (s.isLongBreak) "Finish session" else "Skip break", null, false, 1, 2) {
+                        if (s.isLongBreak) focus.stop() else focus.nextFocus()
+                    }
                 }
                 Done.Break -> {
-                    StackedAction("Start focus ${s.session + 1} of ${s.sessions}", R.drawable.ic_play_arrow_filled, true, 0, 1) { focus.nextFocus() }
+                    StackedAction("Start focus ${s.session + 1} of ${s.sessions}", R.drawable.ic_play_arrow_filled, true, 0, 1) {
+                        focus.nextFocus()
+                    }
                 }
                 Done.All -> {
                     val task = if (item.kind == ItemKind.Task) item else null
@@ -487,9 +514,6 @@ private fun StackedAction(
         Text(label, style = MaterialTheme.typography.titleMedium)
     }
     val mod = Modifier.fillMaxWidth().height(56.dp)
-    if (filled) {
-        Button(onClick = onClick, shape = shape, modifier = mod, content = content)
-    } else {
-        FilledTonalButton(onClick = onClick, shape = shape, modifier = mod, content = content)
-    }
+    if (filled) Button(onClick = onClick, shape = shape, modifier = mod, content = content)
+    else FilledTonalButton(onClick = onClick, shape = shape, modifier = mod, content = content)
 }

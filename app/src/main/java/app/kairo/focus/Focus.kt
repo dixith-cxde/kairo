@@ -9,17 +9,16 @@ import app.kairo.widgets.updateTimerWidget
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * The focus timer (canvas Focus boards): Pomodoro, a set length, or From–To. The state is just
- * "when does this phase end", saved to SharedPreferences, so it survives the app being closed. An
- * exact alarm ends each phase (or starts a From–To later today), and the notification counts down
- * by itself (Chronometer): no foreground service, no polling. Every session is kept with how it
- * ended (finished, stopped early, gave up) for Focus stats.
+ * The focus timer: Pomodoro (with short & long breaks + reusable profiles), Timer, or From–To.
+ * Persists state to SharedPreferences, uses exact alarms + Chronometer notification, saves both
+ * focus and break sessions to Room for stats, and safely manages DND across focus/break/pause/stop.
  */
 class FocusController(private val app: KairoApplication) {
     private val prefs = app.getSharedPreferences("focus", Context.MODE_PRIVATE)
@@ -30,10 +29,16 @@ class FocusController(private val app: KairoApplication) {
     private var phaseStartedAt = prefs.getLong("phaseStartedAt", 0)
     private val notify = FocusNotify(app)
 
-    // An app update or a restart clears every alarm Kairo set; a running (or waiting) timer re-arms
-    // its alarm and notification when the app starts again. Posted, not called: set() redraws the
-    // widget, which reads app.focus, still being created here.
-    init { android.os.Handler(android.os.Looper.getMainLooper()).post { _state.value.takeIf { it.running || it.waiting }?.let { set(it) } } }
+    val profiles: Flow<List<FocusProfileEntity>> get() = app.database.focusProfiles().all()
+
+    init {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            _state.value.takeIf { it.running || it.waiting }?.let { set(it) }
+        }
+        app.appScope.launch {
+            runCatching { app.database.focusProfiles().insert(FocusProfileEntity.default()) }
+        }
+    }
 
     // ── what to focus on, and how ──
 
@@ -43,16 +48,69 @@ class FocusController(private val app: KairoApplication) {
     fun setMode(m: FocusMode) = set(_state.value.copy(mode = m))
     fun setTimer(min: Int) = set(_state.value.copy(timerMin = min))
     fun setRange(from: Int, to: Int) = set(_state.value.copy(fromMin = from, toMin = to))
+
     /** Pomodoro timing; while paused the current phase restarts with the new length. */
-    fun configure(focusMin: Int, breakMin: Int, sessions: Int) {
-        val s = _state.value.copy(focusMin = focusMin, breakMin = breakMin, sessions = sessions.coerceAtLeast(_state.value.session))
+    fun configure(focusMin: Int, breakMin: Int, sessions: Int, longBreakMin: Int = _state.value.longBreakMin) {
+        val s = _state.value.copy(
+            focusMin = focusMin.coerceIn(1, 300),
+            breakMin = breakMin.coerceIn(1, 60),
+            longBreakMin = longBreakMin.coerceIn(0, 90),
+            sessions = sessions.coerceAtLeast(_state.value.session).coerceIn(1, 10),
+        )
         set(if (!s.running && s.active && s.done == null && !s.waiting) s.copy(remainingMs = s.phaseMs, totalMs = s.phaseMs) else s)
     }
-    fun setPrefs(p: FocusPrefs) { _settings.value = p; savePrefs(prefs, p); set(_state.value) }
+
+    fun applyProfile(profile: FocusProfileEntity) {
+        val cur = _state.value
+        if (cur.active) return
+        val nextPrefs = _settings.value.copy(autoBreak = profile.autoStart, dnd = profile.dnd)
+        _settings.value = nextPrefs
+        savePrefs(prefs, nextPrefs)
+        set(
+            cur.copy(
+                profileId = profile.id,
+                focusMin = profile.focusMin.coerceIn(1, 300),
+                breakMin = profile.shortBreakMin.coerceIn(1, 60),
+                longBreakMin = profile.longBreakMin.coerceIn(0, 90),
+                sessions = profile.sessions.coerceIn(1, 10),
+            ),
+        )
+    }
+
+    fun saveProfile(profile: FocusProfileEntity, selectAfter: Boolean = false) {
+        app.appScope.launch {
+            val dao = app.database.focusProfiles()
+            val savedId = if (profile.id == 0L) {
+                dao.insert(profile).takeIf { it > 0 } ?: profile.id
+            } else {
+                dao.update(profile)
+                profile.id
+            }
+            if (savedId > 0 && !_state.value.active && (selectAfter || _state.value.profileId == savedId)) {
+                applyProfile(profile.copy(id = savedId))
+            }
+        }
+    }
+
+    fun deleteProfile(profile: FocusProfileEntity) {
+        if (profile.id == FocusProfileEntity.DEFAULT_ID) return
+        app.appScope.launch {
+            val dao = app.database.focusProfiles()
+            dao.delete(profile.id)
+            if (_state.value.profileId == profile.id && !_state.value.active) {
+                dao.get(FocusProfileEntity.DEFAULT_ID)?.let { applyProfile(it) }
+            }
+        }
+    }
+
+    fun setPrefs(p: FocusPrefs) {
+        _settings.value = p
+        savePrefs(prefs, p)
+        set(_state.value)
+    }
 
     // ── the clock ──
 
-    /** Start (idle), resume (paused), or start a waiting From–To now. */
     fun start() {
         val s = _state.value
         when {
@@ -68,27 +126,28 @@ class FocusController(private val app: KairoApplication) {
     }
 
     private fun begin(s: FocusState) {
-        TimerAlarm.buzz(app); TimerAlarm.stop() // start: a firm buzz (owner, 2026-11-30)
+        TimerAlarm.buzz(app); TimerAlarm.stop()
         val now = System.currentTimeMillis()
-        val fresh = s.copy(phase = Phase.Focus, session = 1, done = null, pauses = "", pausedAt = 0)
+        val fresh = s.copy(phase = Phase.Focus, isLongBreak = false, session = 1, done = null, pauses = "", pausedAt = 0)
         if (s.mode == FocusMode.Range) {
             val nowMin = LocalTime.now().let { it.hour * 60 + it.minute }
             val (from, to) = s.range(nowMin)
-            if (from > nowMin) { // later today: wait for it (canvas "Start at 3:00 PM")
+            if (from > nowMin) {
                 val at = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + from * 60_000L
                 val len = rangeLength(from, to) * 60_000L
-                set(fresh.copy(running = false, startAt = at, remainingMs = len, totalMs = len)); return
+                set(fresh.copy(running = false, startAt = at, remainingMs = len, totalMs = len))
+                return
             }
             val len = rangeLength(nowMin, to) * 60_000L
             phaseStartedAt = now
-            set(fresh.copy(running = true, endAt = now + len, remainingMs = 0, totalMs = len, startAt = 0)); return
+            set(fresh.copy(running = true, endAt = now + len, remainingMs = 0, totalMs = len, startAt = 0))
+            return
         }
         phaseStartedAt = now
         val len = fresh.phaseMs
         set(fresh.copy(running = true, endAt = now + len, remainingMs = 0, totalMs = len, startAt = 0))
     }
 
-    /** A waiting From–To starts now and still ends at its To. */
     private fun beginNow(s: FocusState) {
         val now = System.currentTimeMillis()
         val nowMin = LocalTime.now().let { it.hour * 60 + it.minute }
@@ -108,37 +167,52 @@ class FocusController(private val app: KairoApplication) {
     fun addFive() {
         val s = _state.value
         if (s.done != null || s.waiting) return
-        val more = s.copy(totalMs = s.lengthMs + 5 * 60_000) // so a saved session counts the extra five
+        val more = s.copy(totalMs = s.lengthMs + 5 * 60_000)
         if (s.running) set(more.copy(endAt = s.endAt + 5 * 60_000)) else if (s.active) set(more.copy(remainingMs = s.remainingMs + 5 * 60_000))
     }
 
-    /** Stop button with time on the clock: keep the minutes (from 5 min), as "stopped early". */
     fun stopAndSave() {
         val s = _state.value
-        if (s.canSave()) save(s, (s.focusedMs() / 60_000).toInt(), OUT_STOPPED)
+        if (s.canSave()) saveFocus(s, (s.focusedMs() / 60_000).toInt(), OUT_STOPPED)
         TimerAlarm.buzz(app); TimerAlarm.stop(); stop()
     }
 
-    /** Give up: kept in the history, not counted. */
     fun giveUp() {
         val s = _state.value
         val min = (s.focusedMs() / 60_000).toInt()
-        if (min >= 1) save(s, min, OUT_GAVE_UP)
+        if (min >= 1) saveFocus(s, min, OUT_GAVE_UP)
         TimerAlarm.buzz(app); TimerAlarm.stop(); stop()
     }
 
-    /** Stop with nothing to keep (or from the widget): a firm buzz, silence any alarm, back to idle. */
     fun stopByUser() { TimerAlarm.buzz(app); TimerAlarm.stop(); stop() }
 
     fun stop() {
         val s = _state.value
-        set(FocusState(sessions = s.sessions, focusMin = s.focusMin, breakMin = s.breakMin, taskId = s.taskId, habitId = s.habitId,
-            eventId = s.eventId, eventTitle = s.eventTitle, mode = s.mode, timerMin = s.timerMin, fromMin = s.fromMin, toMin = s.toMin))
+        set(
+            FocusState(
+                sessions = s.sessions,
+                focusMin = s.focusMin,
+                breakMin = s.breakMin,
+                longBreakMin = s.longBreakMin,
+                profileId = s.profileId,
+                taskId = s.taskId,
+                habitId = s.habitId,
+                eventId = s.eventId,
+                eventTitle = s.eventTitle,
+                mode = s.mode,
+                timerMin = s.timerMin,
+                fromMin = s.fromMin,
+                toMin = s.toMin,
+            ),
+        )
     }
 
     /**
-     * Skip (owner, 2026-12-01). In focus: keep the minutes so far (from 5 min) and start the break
-     * now, or end the round on the last session. In a break: start the next focus session now.
+     * Skip / Forward:
+     * - In Focus: saves focused minutes (if >= 5 min), then moves to Short Break (or Long Break
+     *   on the last Pomodoro session if longBreakMin > 0), or ends the round cleanly.
+     * - In Break: saves elapsed break minutes (if >= 1 min), then starts next Focus (or ends
+     *   after a long break).
      */
     fun skip() {
         val s = _state.value
@@ -146,81 +220,173 @@ class FocusController(private val app: KairoApplication) {
         when {
             s.phase == Phase.Idle || s.waiting -> return
             s.phase == Phase.Focus -> {
-                if (s.canSave()) save(s, (s.focusedMs() / 60_000).toInt(), OUT_STOPPED)
-                if (!s.pomodoro || s.session >= s.sessions) stop() else startBreak()
+                if (s.canSave()) saveFocus(s, (s.focusedMs() / 60_000).toInt(), OUT_STOPPED)
+                when {
+                    !s.pomodoro -> stop()
+                    s.session < s.sessions -> startBreak(long = false)
+                    s.longBreakMin > 0 -> startBreak(long = true)
+                    else -> stop()
+                }
             }
-            else -> nextFocus()
+            else -> {
+                val elapsed = ((s.lengthMs - s.leftMs()).coerceAtLeast(0) / 60_000).toInt()
+                if (elapsed >= 1) saveBreak(s, elapsed)
+                if (s.isLongBreak || s.session >= s.sessions) stop() else nextFocus()
+            }
         }
     }
 
-    /** After a focus session (auto, or "Start 5 min break"). */
-    fun startBreak() {
-        val s = _state.value; val now = System.currentTimeMillis()
-        TimerAlarm.stop(); phaseStartedAt = now
-        set(s.copy(phase = Phase.Break, running = true, done = null, endAt = now + s.breakMin * 60_000L, remainingMs = 0, totalMs = s.breakMin * 60_000L, pausedAt = 0))
+    fun startBreak(long: Boolean = false, silenceAlarm: Boolean = true) {
+        val s = _state.value
+        val now = System.currentTimeMillis()
+        val mins = if (long) s.longBreakMin.coerceAtLeast(1) else s.breakMin.coerceAtLeast(1)
+        if (silenceAlarm) TimerAlarm.stop()
+        phaseStartedAt = now
+        set(
+            s.copy(
+                phase = Phase.Break,
+                isLongBreak = long,
+                running = true,
+                done = null,
+                endAt = now + mins * 60_000L,
+                remainingMs = 0,
+                totalMs = mins * 60_000L,
+                pausedAt = 0,
+            ),
+        )
     }
 
-    /** "Skip break" / "Start focus 2 of 4". */
-    fun nextFocus() {
-        val s = _state.value; val now = System.currentTimeMillis()
-        TimerAlarm.stop(); phaseStartedAt = now
-        set(s.copy(phase = Phase.Focus, running = true, done = null, endAt = now + s.focusMin * 60_000L, remainingMs = 0,
-            totalMs = s.focusMin * 60_000L, session = (s.session + 1).coerceAtMost(s.sessions), pauses = "", pausedAt = 0))
+    fun nextFocus(silenceAlarm: Boolean = true) {
+        val s = _state.value
+        val now = System.currentTimeMillis()
+        if (silenceAlarm) TimerAlarm.stop()
+        phaseStartedAt = now
+        set(
+            s.copy(
+                phase = Phase.Focus,
+                isLongBreak = false,
+                running = true,
+                done = null,
+                endAt = now + s.focusMin * 60_000L,
+                remainingMs = 0,
+                totalMs = s.focusMin * 60_000L,
+                session = (s.session + 1).coerceAtMost(s.sessions),
+                pauses = "",
+                pausedAt = 0,
+            ),
+        )
     }
 
-    /** Done: the same again. */
     fun anotherRound() { TimerAlarm.stop(); stop(); begin(_state.value) }
 
-    /** Phase time is up (alarm fired, or the screen noticed), or a waiting From–To reached its start. */
     fun finishPhase() {
         val s = _state.value
         val now = System.currentTimeMillis()
         if (s.phase == Phase.Idle || s.done != null) return
-        if (s.waiting) { if (now >= s.startAt - 1000) { TimerAlarm.buzz(app); beginNow(s) }; return }
-        if (!s.running || s.endAt > now + 1000) return // not actually done
-        val sound = _settings.value.sound
+        if (s.waiting) {
+            if (now >= s.startAt - 1000) { TimerAlarm.buzz(app); beginNow(s) }
+            return
+        }
+        if (!s.running || s.endAt > now + 1000) return
+        val curPrefs = _settings.value
         if (s.phase == Phase.Focus) {
-            save(s, (s.lengthMs / 60_000).toInt(), OUT_DONE) // the full length, +5s included
+            saveFocus(s, (s.lengthMs / 60_000).toInt(), OUT_DONE)
+            val isLast = !s.pomodoro || s.session >= s.sessions
             when {
-                !s.pomodoro || s.session >= s.sessions -> {
-                    notify.done(if (s.pomodoro) "All ${s.sessions} sessions done" else "Focus done", "Nice work.", sound)
+                isLast && s.pomodoro && s.longBreakMin > 0 -> {
+                    if (curPrefs.autoBreak) {
+                        notify.done("Final focus done", "Time for a ${s.longBreakMin}-minute long break", curPrefs)
+                        startBreak(long = true, silenceAlarm = false)
+                    } else {
+                        notify.done("Final focus done", "Time for a long break", curPrefs)
+                        set(s.copy(running = false, remainingMs = 0, isLongBreak = true, done = Done.Focus))
+                    }
+                }
+                isLast -> {
+                    notify.done(if (s.pomodoro) "All ${s.sessions} sessions done" else "Focus done", "Nice work.", curPrefs)
                     set(s.copy(running = false, remainingMs = 0, done = Done.All))
                 }
-                _settings.value.autoBreak -> { notify.done("Focus session ${s.session} done", "Time for a ${s.breakMin}-minute break", sound); startBreak() }
-                else -> { notify.done("Focus session ${s.session} done", "Time for a break", sound); set(s.copy(running = false, remainingMs = 0, done = Done.Focus)) }
+                curPrefs.autoBreak -> {
+                    notify.done("Focus session ${s.session} done", "Time for a ${s.breakMin}-minute break", curPrefs)
+                    startBreak(long = false, silenceAlarm = false)
+                }
+                else -> {
+                    notify.done("Focus session ${s.session} done", "Time for a break", curPrefs)
+                    set(s.copy(running = false, remainingMs = 0, isLongBreak = false, done = Done.Focus))
+                }
             }
         } else {
-            notify.done("Break's over", "Ready for session ${s.session + 1}?", sound)
-            set(s.copy(running = false, remainingMs = 0, done = Done.Break))
+            saveBreak(s, (s.lengthMs / 60_000).toInt())
+            when {
+                s.isLongBreak || s.session >= s.sessions -> {
+                    notify.done("All ${s.sessions} sessions done", "Nice work.", curPrefs)
+                    set(s.copy(running = false, remainingMs = 0, done = Done.All))
+                }
+                curPrefs.autoBreak -> {
+                    notify.done("Break's over", "Starting session ${s.session + 1}", curPrefs)
+                    nextFocus(silenceAlarm = false)
+                }
+                else -> {
+                    notify.done("Break's over", "Ready for session ${s.session + 1}?", curPrefs)
+                    set(s.copy(running = false, remainingMs = 0, done = Done.Break))
+                }
+            }
         }
     }
 
-    /** One focus row: counts for "Today" and stats, and for the linked habit. */
-    private fun save(s: FocusState, minutes: Int, outcome: String) {
+    private fun saveFocus(s: FocusState, minutes: Int, outcome: String) {
         if (minutes <= 0) return
         val now = System.currentTimeMillis()
         val started = phaseStartedAt.takeIf { it > 0 } ?: (now - minutes * 60_000L)
         val pauses = if (s.pausedAt > 0) logPause(s.pauses, s.pausedAt, now) else s.pauses
         app.appScope.launch {
-            app.database.focus().insert(FocusSessionEntity(taskId = s.taskId, habitId = s.habitId, startedAt = started, minutes = minutes,
-                outcome = outcome, plan = (s.lengthMs / 60_000).toInt(), pauses = pauses, eventId = s.eventId, title = s.eventTitle))
+            app.database.focus().insert(
+                FocusSessionEntity(
+                    taskId = s.taskId,
+                    habitId = s.habitId,
+                    startedAt = started,
+                    minutes = minutes,
+                    outcome = outcome,
+                    plan = (s.lengthMs / 60_000).toInt(),
+                    pauses = pauses,
+                    eventId = s.eventId,
+                    title = s.eventTitle,
+                    kind = KIND_FOCUS,
+                    profileId = s.profileId,
+                ),
+            )
             if (outcome != OUT_GAVE_UP) s.habitId?.let { app.habits.addFocus(it, minutes) }
         }
     }
 
-    // ── persistence, alarm, notifications ──
+    private fun saveBreak(s: FocusState, minutes: Int) {
+        if (minutes <= 0) return
+        val now = System.currentTimeMillis()
+        val started = phaseStartedAt.takeIf { it > 0 } ?: (now - minutes * 60_000L)
+        app.appScope.launch {
+            app.database.focus().insert(
+                FocusSessionEntity(
+                    startedAt = started,
+                    minutes = minutes,
+                    outcome = OUT_DONE,
+                    plan = (s.lengthMs / 60_000).toInt(),
+                    kind = KIND_BREAK,
+                    profileId = s.profileId,
+                ),
+            )
+        }
+    }
 
     private fun set(s: FocusState) {
         _state.value = s
         saveState(prefs, s, phaseStartedAt)
-        runCatching { updateTimerWidget(app) } // instant RemoteViews redraw (no Glance)
+        runCatching { updateTimerWidget(app) }
         val alarms = app.getSystemService(AlarmManager::class.java)
         val at = if (s.waiting) s.startAt else if (s.running) s.endAt else 0L
         if (at > 0) {
             if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, notify.alarmIntent())
             else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, notify.alarmIntent())
         } else alarms.cancel(notify.alarmIntent())
-        // The notification stays while paused too, so Resume and Skip work from the shade and lock screen.
         if (s.active && s.done == null) notify.running(s) else notify.cancelRunning()
         FocusDnd.apply(app, prefs, _settings.value.dnd && s.phase == Phase.Focus && s.running && s.done == null)
     }
@@ -235,17 +401,14 @@ class FocusController(private val app: KairoApplication) {
 
 private fun logPause(log: String, from: Long, to: Long) = (if (log.isEmpty()) "" else "$log,") + "$from:${(to - from).coerceAtLeast(0)}"
 
-/** From–To in minutes of the day; unset means "next quarter hour after now + 5, for 2½ h" (canvas). */
 fun FocusState.range(nowMin: Int): Pair<Int, Int> {
     val from = if (fromMin >= 0) fromMin else ((nowMin + 5 + 14) / 15 * 15) % 1440
     val to = if (toMin >= 0) toMin else (from + 150) % 1440
     return from to to
 }
 
-/** Minutes from a to b, past midnight if b is earlier. */
 fun rangeLength(a: Int, b: Int) = if (b > a) b - a else b + 1440 - a
 
-/** The phase's exact alarm, and the running notification's Pause/Resume and Skip. */
 class FocusReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val focus = (context.applicationContext as KairoApplication).focus

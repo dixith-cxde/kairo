@@ -69,12 +69,12 @@ fun FocusPickSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
         shape = FocusCherry.sheetShape,
-        containerColor = c.surfaceContainer,
+        containerColor = app.kairo.ui.theme.KairoTheme.colors.bg,
     ) {
         Column(Modifier.padding(horizontal = FocusCherry.ScreenPad)) {
             Text(
                 "Focus on",
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = CherryType.displayTitleFont),
+                style = MaterialTheme.typography.headlineSmall,
                 color = c.onSurface,
                 modifier = Modifier.padding(start = 6.dp, bottom = 14.dp),
             )
@@ -86,8 +86,8 @@ fun FocusPickSheet(
                 leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                 shape = CircleShape,
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = c.surfaceBright,
-                    unfocusedContainerColor = c.surfaceBright,
+                    focusedContainerColor = app.kairo.ui.theme.KairoTheme.colors.item,
+                    unfocusedContainerColor = app.kairo.ui.theme.KairoTheme.colors.item,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
@@ -111,7 +111,7 @@ fun FocusPickSheet(
                                 onClick = { pick(it) },
                                 shapes = FocusCherry.segmentedListShapes(i, rows.size),
                                 colors = ListItemDefaults.segmentedColors(
-                                    containerColor = c.surfaceBright,
+                                    containerColor = app.kairo.ui.theme.KairoTheme.colors.item,
                                     selectedContainerColor = c.primaryContainer,
                                     selectedContentColor = c.onPrimaryContainer,
                                 ),
