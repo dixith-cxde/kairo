@@ -30,10 +30,13 @@ import java.time.ZoneId
  * Full-screen alerts (owner, 2026-12-23): a task or event with Medium or High priority opens a whole
  * page when its time comes, like Samsung Reminder's high-priority reminders, even with the app closed.
  *
- * How it stays cheap: one exact alarm per item (AlarmManager), nothing polls. When the alarm fires,
- * Kairo posts a notification with a full-screen intent: Android opens [AlertActivity] over the lock
- * screen, or as a heads-up while the phone is in use. If "Display over other apps" is allowed, Kairo
- * also opens the page directly while the phone is in use (Android blocks that otherwise).
+ * How it stays cheap: one exact alarm per item (AlarmManager), nothing polls. When the alarm fires
+ * and the phone is idle (locked/screen-off, or on Home/Kairo) with "Display over other apps" allowed,
+ * Kairo opens [AlertActivity] directly without showing a notification first; if the user dismisses
+ * that page without acting, [AlertActivity] posts a quiet fallback notification. If overlay access
+ * is off while locked/screen-off, Android requires a notification with a full-screen intent to open
+ * the page, which [AlertActivity] clears once visible. When another app is open, only a heads-up
+ * notification is posted.
  */
 object PriorityAlerts {
     const val CHANNEL = "alerts"
@@ -43,6 +46,7 @@ object PriorityAlerts {
     const val EXTRA_TEXT = "text"
     const val EXTRA_PRIORITY = "priority"
     const val EXTRA_BEGIN = "begin"
+    const val EXTRA_PRIVATE = "private"
     const val KIND_TASK = "task"
     const val KIND_EVENT = "event"
 
@@ -107,43 +111,87 @@ object PriorityAlerts {
     }
 
     fun show(context: Context, kind: String, id: Long, title: String, text: String, priority: Priority, begin: Long = 0, private: Boolean = false) {
-        val code = if (kind == KIND_EVENT) eventCode(id) else id.toInt()
-        val page = Intent(context, AlertActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-            .putExtra(EXTRA_KIND, kind).putExtra(EXTRA_ID, id).putExtra(EXTRA_TITLE, title)
-            .putExtra(EXTRA_TEXT, text).putExtra(EXTRA_PRIORITY, priority.name).putExtra(EXTRA_BEGIN, begin)
-        val pi = PendingIntent.getActivity(context, code, page, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val allowed = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (allowed) {
-            val builder = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(if (private) "Priority reminder" else title)
-                .setContentText(if (private) "Unlock to see it" else text)
-                .setCategory(if (kind == KIND_EVENT) NotificationCompat.CATEGORY_EVENT else NotificationCompat.CATEGORY_REMINDER)
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setContentIntent(pi)
-                .setFullScreenIntent(pi, true)
-                .setAutoCancel(true)
-            if (kind == KIND_TASK) {
-                fun action(a: String) = PendingIntent.getBroadcast(
-                    context, (id * 10 + a.length).toInt(),
-                    Intent(context, ReminderActionReceiver::class.java).setAction(a).putExtra(ReminderScheduler.EXTRA_TASK, id),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-                builder.addAction(0, "Done", action(ReminderScheduler.ACTION_DONE))
-                builder.addAction(0, "Snooze 10 min", action(ReminderScheduler.ACTION_SNOOZE))
-            }
-            NotificationManagerCompat.from(context).notify(code, builder.build())
-        }
+        val page = alertIntent(context, kind, id, title, text, priority, begin, private)
         val interactive = context.getSystemService(PowerManager::class.java).isInteractive
         val locked = context.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
-        val shouldOpenDirectly = when {
-            !interactive || locked -> !allowed // fullScreenIntent handles locked/screen-off when notifications are allowed
-            else -> isHomeOrKairo(context)     // unlocked: only open full-screen when on Home/Kairo, never over another app
+        val canFullScreenNow = !interactive || locked || isHomeOrKairo(context)
+        if (canFullScreenNow && canOverlay(context)) {
+            val launched = runCatching { context.startActivity(page) }.isSuccess
+            if (launched) return
         }
-        if (shouldOpenDirectly && canOverlay(context)) runCatching { context.startActivity(page) }
+        // Locked/screen-off without overlay permission: Android requires a notification with a
+        // full-screen intent to open AlertActivity (AlertActivity clears it once visible).
+        // Unlocked inside another app (or without Usage access): post a regular heads-up notification.
+        postNotification(
+            context, kind, id, title, text, priority, begin, private,
+            fullScreen = !interactive || locked,
+        )
     }
+
+    /**
+     * Posts the priority alert as a notification. When [fullScreen] is false (used when another
+     * app is open or when the user dismissed [AlertActivity]), it stays in the shade instead of
+     * re-opening the full-screen page. [silent] skips re-ringing/buzzing for post-dismissal notices.
+     */
+    fun postNotification(
+        context: Context,
+        kind: String,
+        id: Long,
+        title: String,
+        text: String,
+        priority: Priority,
+        begin: Long = 0,
+        private: Boolean = false,
+        fullScreen: Boolean = false,
+        silent: Boolean = false,
+    ): Boolean {
+        val allowed = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!allowed) return false
+        val code = if (kind == KIND_EVENT) eventCode(id) else id.toInt()
+        val page = alertIntent(context, kind, id, title, text, priority, begin, private)
+        val pi = PendingIntent.getActivity(context, code, page, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val builder = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (private) "Priority reminder" else title)
+            .setContentText(if (private) "Unlock to see it" else text)
+            .setCategory(if (kind == KIND_EVENT) NotificationCompat.CATEGORY_EVENT else NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(if (silent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_MAX)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+        if (fullScreen) builder.setFullScreenIntent(pi, true)
+        if (silent) builder.setSilent(true)
+        if (kind == KIND_TASK) {
+            fun action(a: String) = PendingIntent.getBroadcast(
+                context, (id * 10 + a.length).toInt(),
+                Intent(context, ReminderActionReceiver::class.java).setAction(a).putExtra(ReminderScheduler.EXTRA_TASK, id),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(0, "Done", action(ReminderScheduler.ACTION_DONE))
+            builder.addAction(0, "Snooze 10 min", action(ReminderScheduler.ACTION_SNOOZE))
+        }
+        NotificationManagerCompat.from(context).notify(code, builder.build())
+        return true
+    }
+
+    private fun alertIntent(
+        context: Context,
+        kind: String,
+        id: Long,
+        title: String,
+        text: String,
+        priority: Priority,
+        begin: Long,
+        private: Boolean,
+    ): Intent = Intent(context, AlertActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        .putExtra(EXTRA_KIND, kind)
+        .putExtra(EXTRA_ID, id)
+        .putExtra(EXTRA_TITLE, title)
+        .putExtra(EXTRA_TEXT, text)
+        .putExtra(EXTRA_PRIORITY, priority.name)
+        .putExtra(EXTRA_BEGIN, begin)
+        .putExtra(EXTRA_PRIVATE, private)
 
     fun dismiss(context: Context, kind: String, id: Long) =
         NotificationManagerCompat.from(context).cancel(if (kind == KIND_EVENT) eventCode(id) else id.toInt())

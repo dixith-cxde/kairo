@@ -73,7 +73,7 @@ internal fun RemindersSection(catchUp: Boolean, exact: Boolean, onCatchUp: (Bool
             !full -> "Off · tap to allow full-screen notifications"
             !over -> "Lock screen only · tap to allow display over other apps"
             !usage -> "Heads-up when unlocked · tap to allow Usage access (full screen on Home)"
-            else -> "Full screen when locked or on Home · heads-up in other apps"
+            else -> "Full screen when locked or on Home · notification if dismissed or in other apps"
         }) },
         trailingContent = if (full && over && usage) { { Icon(painterResource(R.drawable.ic_task_alt), null, tint = c.tertiary) } } else null,
     ) { Text("Full-screen alerts") }
