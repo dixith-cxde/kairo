@@ -5,6 +5,7 @@ package app.kairo.reminders
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -12,6 +13,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,10 +57,21 @@ import java.time.LocalDateTime
 
 /**
  * The full-screen alert page for a Medium or High priority task or event. Opens over the lock
- * screen and turns the screen on. Task: Done · Snooze 10 min · Open. Event: Dismiss · Snooze · Open.
- * With the app lock on, the page doesn't show the name (same as the notification).
+ * screen and turns the screen on. Task: Done · Snooze 10 min · Dismiss · Open. Event: Dismiss ·
+ * Snooze · Open. Dismissing without acting (Dismiss, Back, leaving the screen) posts it as a
+ * quiet notification so it isn't lost. With the app lock on, the page hides the name.
  */
 class AlertActivity : ComponentActivity() {
+    private var kind = PriorityAlerts.KIND_TASK
+    private var id = -1L
+    private var title = ""
+    private var text = ""
+    private var prio = Priority.High
+    private var begin = 0L
+    private var isPrivate = false
+    private var handled = false
+    private var notificationPosted = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
@@ -68,31 +82,86 @@ class AlertActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val newKind = intent.getStringExtra(PriorityAlerts.EXTRA_KIND) ?: PriorityAlerts.KIND_TASK
+        val newId = intent.getLongExtra(PriorityAlerts.EXTRA_ID, -1)
+        if (id != -1L && (newKind != kind || newId != id) && !handled && !notificationPosted) {
+            postFallbackNotification()
+        }
+        handled = false
+        notificationPosted = false
         setIntent(intent)
         show(intent)
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!handled && !notificationPosted) dismissToNotification()
+    }
+
+    override fun onDestroy() {
+        if (!handled && !notificationPosted && !isChangingConfigurations) {
+            postFallbackNotification()
+        }
+        super.onDestroy()
+    }
+
+    private fun postFallbackNotification() {
+        if (notificationPosted || id == -1L) return
+        notificationPosted = true
+        PriorityAlerts.postNotification(
+            applicationContext, kind, id, title, text, prio, begin,
+            private = isPrivate,
+            fullScreen = false,
+            silent = true,
+        )
+    }
+
+    private fun dismissToNotification() {
+        handled = true
+        postFallbackNotification()
+        finish()
+    }
+
     private fun show(intent: Intent) {
         val app = application as KairoApplication
-        val kind = intent.getStringExtra(PriorityAlerts.EXTRA_KIND) ?: PriorityAlerts.KIND_TASK
-        val id = intent.getLongExtra(PriorityAlerts.EXTRA_ID, -1)
-        val title = intent.getStringExtra(PriorityAlerts.EXTRA_TITLE).orEmpty()
-        val text = intent.getStringExtra(PriorityAlerts.EXTRA_TEXT).orEmpty()
-        val prio = runCatching { Priority.valueOf(intent.getStringExtra(PriorityAlerts.EXTRA_PRIORITY)!!) }.getOrDefault(Priority.High)
+        kind = intent.getStringExtra(PriorityAlerts.EXTRA_KIND) ?: PriorityAlerts.KIND_TASK
+        id = intent.getLongExtra(PriorityAlerts.EXTRA_ID, -1)
+        title = intent.getStringExtra(PriorityAlerts.EXTRA_TITLE).orEmpty()
+        text = intent.getStringExtra(PriorityAlerts.EXTRA_TEXT).orEmpty()
+        prio = runCatching { Priority.valueOf(intent.getStringExtra(PriorityAlerts.EXTRA_PRIORITY)!!) }.getOrDefault(Priority.High)
+        begin = intent.getLongExtra(PriorityAlerts.EXTRA_BEGIN, 0L)
+        isPrivate = intent.getBooleanExtra(PriorityAlerts.EXTRA_PRIVATE, false)
         val task = kind == PriorityAlerts.KIND_TASK
 
-        fun close() { PriorityAlerts.dismiss(this, kind, id); finish() }
+        // Keep the shade clean while the full-screen alert is displayed (also clears the
+        // full-screen-intent notification when overlay permission is unavailable on lock screen).
+        if (id != -1L) PriorityAlerts.dismiss(this, kind, id)
+
         fun snooze() {
+            handled = true
             val at = LocalDateTime.now().plusMinutes(10)
             if (task) app.reminders.schedule(id, at) else EventAlertScheduler(this).schedule(id, at)
-            close()
+            PriorityAlerts.dismiss(this, kind, id)
+            finish()
         }
-        fun done() { app.appScope.launch { app.repository.task(id).first()?.let { app.repository.setDone(it, true) } }; close() }
-        fun open() { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close() }
+        fun done() {
+            handled = true
+            PriorityAlerts.dismiss(this, kind, id)
+            app.appScope.launch { app.repository.task(id).first()?.let { app.repository.setDone(it, true) } }
+            finish()
+        }
+        fun open() {
+            handled = true
+            PriorityAlerts.dismiss(this, kind, id)
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+        }
 
         setContent {
             val s by app.settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val settings = s ?: return@setContent
+            LaunchedEffect(settings.appLock) { isPrivate = settings.appLock }
+            BackHandler { dismissToNotification() }
             val dark = when (settings.theme) { ThemeMode.System -> isSystemInDarkTheme(); ThemeMode.Light -> false; ThemeMode.Dark -> true }
             val ctx = LocalContext.current
             KairoTheme(darkTheme = dark, colorScheme = remember(settings, dark) { kairoScheme(ctx, settings, dark) }) {
@@ -115,15 +184,26 @@ class AlertActivity : ComponentActivity() {
                     }
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm) // rule 9: complete
-                            if (task) done() else close()
+                            if (task) {
+                                haptic.performHapticFeedback(HapticFeedbackType.Confirm) // rule 9: complete
+                                done()
+                            } else {
+                                dismissToNotification()
+                            }
                         }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(64.dp)) {
                             Text(if (task) "Done" else "Dismiss", style = MaterialTheme.typography.titleMedium)
                         }
                         FilledTonalButton(onClick = ::snooze, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(56.dp)) {
                             Text("Snooze 10 min", style = MaterialTheme.typography.titleMedium)
                         }
-                        TextButton(onClick = ::open, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) { Text("Open Kairo") }
+                        if (task) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = ::dismissToNotification, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) { Text("Dismiss") }
+                                TextButton(onClick = ::open, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) { Text("Open Kairo") }
+                            }
+                        } else {
+                            TextButton(onClick = ::open, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) { Text("Open Kairo") }
+                        }
                         Spacer(Modifier.height(8.dp))
                     }
                 }

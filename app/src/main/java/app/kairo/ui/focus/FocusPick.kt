@@ -2,24 +2,18 @@
 
 package app.kairo.ui.focus
 
-import app.kairo.ui.common.pressBounce
-import app.kairo.ui.common.KairoSheet
-
-import app.kairo.ui.shapes.Segmented
-
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -37,19 +31,24 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kairo.R
+import app.kairo.ui.common.KairoSheet
+import app.kairo.ui.common.pressBounce
 import app.kairo.ui.common.rememberKeyboardCloser
-import app.kairo.ui.common.selectableRowColors
-import app.kairo.ui.theme.KairoTheme
+import app.kairo.ui.theme.CherryType
 import kotlinx.coroutines.launch
 
 /**
- * "Focus on" drawer (canvas "focus pick"): search, then No item / Events today / Tasks / Habits as
- * selectable segmented lists. The picked row shows in primaryContainer (no check mark, owner 2026-12-04).
+ * "Focus on" drawer restyled in Cherry: 28dp sheet on `surfaceContainer`, pill search bar,
+ * `surfaceBright` segmented lists with Tomato's 16/4dp corners, 2dp gap, and 32dp morphing.
  */
 @Composable
-fun FocusPickSheet(items: FocusItems, selected: String, onDismiss: () -> Unit, onPick: (FocusItem) -> Unit) {
+fun FocusPickSheet(
+    items: FocusItems,
+    selected: String,
+    onDismiss: () -> Unit,
+    onPick: (FocusItem) -> Unit,
+) {
     val c = MaterialTheme.colorScheme
-    val k = KairoTheme.colors
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val closeKeyboard = rememberKeyboardCloser()
@@ -62,33 +61,66 @@ fun FocusPickSheet(items: FocusItems, selected: String, onDismiss: () -> Unit, o
             if (rows.isNotEmpty()) add(title to rows)
         }
     }
-    fun pick(it: FocusItem) { closeKeyboard(); scope.launch { sheet.hide() }.invokeOnCompletion { _ -> onPick(it); onDismiss() } }
-    KairoSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            Text("Focus on", style = MaterialTheme.typography.headlineSmall, color = c.onSurface, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
+    fun pick(it: FocusItem) {
+        closeKeyboard()
+        scope.launch { sheet.hide() }.invokeOnCompletion { _ -> onPick(it); onDismiss() }
+    }
+    KairoSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheet,
+        shape = FocusCherry.sheetShape,
+        containerColor = app.kairo.ui.theme.KairoTheme.colors.bg,
+    ) {
+        Column(Modifier.padding(horizontal = FocusCherry.ScreenPad)) {
+            Text(
+                "Focus on",
+                style = MaterialTheme.typography.headlineSmall,
+                color = c.onSurface,
+                modifier = Modifier.padding(start = 6.dp, bottom = 14.dp),
+            )
             TextField(
-                q, { q = it }, singleLine = true, placeholder = { Text("Search tasks, events, habits") },
+                value = q,
+                onValueChange = { q = it },
+                singleLine = true,
+                placeholder = { Text("Search tasks, events, habits") },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-                shape = RoundedCornerShape(28.dp),
-                colors = TextFieldDefaults.colors(focusedContainerColor = k.item, unfocusedContainerColor = k.item,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                shape = CircleShape,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = app.kairo.ui.theme.KairoTheme.colors.item,
+                    unfocusedContainerColor = app.kairo.ui.theme.KairoTheme.colors.item,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
             LazyColumn(Modifier.fillMaxWidth()) {
                 groups.forEach { (title, rows) ->
                     item(key = "h:$title") {
-                        Text(title, style = MaterialTheme.typography.titleSmall, color = c.primary, modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp))
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = c.primary,
+                            modifier = Modifier.padding(start = 6.dp, top = 18.dp, bottom = 8.dp),
+                        )
                     }
                     rows.forEachIndexed { i, it ->
                         item(key = it.key) {
-                            SegmentedListItem(modifier = Modifier.pressBounce(), 
-                                selected = it.key == selected, onClick = { pick(it) },
-                                shapes = Segmented.shapes(i, rows.size),
-                                colors = selectableRowColors(),
+                            SegmentedListItem(
+                                modifier = Modifier.pressBounce(),
+                                selected = it.key == selected,
+                                onClick = { pick(it) },
+                                shapes = FocusCherry.segmentedListShapes(i, rows.size),
+                                colors = ListItemDefaults.segmentedColors(
+                                    containerColor = app.kairo.ui.theme.KairoTheme.colors.item,
+                                    selectedContainerColor = c.primaryContainer,
+                                    selectedContentColor = c.onPrimaryContainer,
+                                ),
                                 leadingContent = { ItemTile(it) },
-                                supportingContent = if (it.meta.isNotEmpty()) { { Text(it.meta, maxLines = 1, overflow = TextOverflow.Ellipsis) } } else null,
+                                supportingContent = if (it.meta.isNotEmpty()) {
+                                    { Text(it.meta, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                } else null,
                             ) { Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            if (i < rows.lastIndex) Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
+                            if (i < rows.lastIndex) Spacer(Modifier.height(FocusCherry.SegmentGap))
                         }
                     }
                 }

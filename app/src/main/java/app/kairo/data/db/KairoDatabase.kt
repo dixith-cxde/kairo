@@ -12,10 +12,11 @@ import androidx.room.TypeConverters
         ListEntity::class, TaskEntity::class,
         AccountEntity::class, CategoryEntity::class, TransactionEntity::class, BudgetEntity::class, RecurringEntity::class,
         app.kairo.focus.FocusSessionEntity::class,
+        app.kairo.focus.FocusProfileEntity::class,
         app.kairo.habits.HabitEntity::class, app.kairo.habits.HabitCheckEntity::class, app.kairo.habits.HabitNoteEntity::class,
         EventPriorityEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // v2 adds the Money tables
@@ -33,6 +34,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 13, to = 14), // v14 adds habits.remindEvery and habits.remindUntil (reminders through the day)
         AutoMigration(from = 14, to = 15), // v15 adds focus_sessions outcome, plan, pauses, eventId and title (Focus stats)
         AutoMigration(from = 15, to = 16), // v16 adds tasks.subtasks and event_priority (full-screen alerts)
+        AutoMigration(from = 16, to = 17), // v17 adds focus_profiles and focus_sessions kind/profileId
     ],
 )
 @TypeConverters(Converters::class)
@@ -41,6 +43,7 @@ abstract class KairoDatabase : RoomDatabase() {
     abstract fun lists(): ListDao
     abstract fun money(): MoneyDao
     abstract fun focus(): app.kairo.focus.FocusDao
+    abstract fun focusProfiles(): app.kairo.focus.FocusProfileDao
     abstract fun habits(): app.kairo.habits.HabitDao
     abstract fun eventPriority(): EventPriorityDao
 

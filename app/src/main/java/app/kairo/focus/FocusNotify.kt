@@ -15,7 +15,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** The focus notifications and the intents behind them. */
+/** The focus notifications, safe DND filter restoration, and prefs/state persistence. */
 internal class FocusNotify(private val app: KairoApplication) {
 
     fun alarmIntent(): PendingIntent = PendingIntent.getBroadcast(
@@ -39,12 +39,12 @@ internal class FocusNotify(private val app: KairoApplication) {
 
     private fun canNotify() = NotificationManagerCompat.from(app).areNotificationsEnabled()
 
-    /** Ongoing notification: the clock counts down on its own while running; Pause/Resume and Skip. */
     fun running(s: FocusState) {
         if (!canNotify()) return
         val left = s.leftMs()
         val title = when {
-            s.phase == Phase.Break -> "Break"
+            s.phase == Phase.Break && s.isLongBreak -> "Long break"
+            s.phase == Phase.Break -> "Short break"
             s.pomodoro -> "Focus · session ${s.session} of ${s.sessions}"
             else -> "Focus"
         }
@@ -70,19 +70,18 @@ internal class FocusNotify(private val app: KairoApplication) {
 
     fun cancelRunning() = NotificationManagerCompat.from(app).cancel(RUNNING_ID)
 
-    /** Time's up: Chime (alarm tone + buzz), Vibrate, or Silent (settings "When time is up"). */
-    fun done(title: String, text: String, sound: String) {
+    fun done(title: String, text: String, prefs: FocusPrefs) {
         cancelRunning()
-        when (sound) {
-            "Chime" -> TimerAlarm.ring(app)
+        when (prefs.sound) {
+            "Chime" -> TimerAlarm.ring(app, withTone = true, uriString = prefs.alarmUri, useMediaVolume = prefs.mediaVolume)
             "Vibrate" -> TimerAlarm.ring(app, withTone = false)
         }
         if (!canNotify()) return
         val n = NotificationCompat.Builder(app, DONE_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(title).setContentText(text)
             .setAutoCancel(true).setContentIntent(openApp()).setPriority(NotificationCompat.PRIORITY_HIGH)
-            .apply { if (sound == "Chime") addAction(R.drawable.ic_close, "Stop", stopAlarm()).setDeleteIntent(stopAlarm()) }
-            .setSilent(true) // the alarm tone plays; the notification itself makes no sound
+            .apply { if (prefs.sound == "Chime") addAction(R.drawable.ic_close, "Stop", stopAlarm()).setDeleteIntent(stopAlarm()) }
+            .setSilent(true)
             .build()
         runCatching { NotificationManagerCompat.from(app).notify(DONE_ID, n) }
     }
@@ -102,22 +101,29 @@ internal class FocusNotify(private val app: KairoApplication) {
 }
 
 /**
- * Do not disturb while focusing (settings switch). Needs the user to allow Kairo in
- * "Do not disturb access"; without it nothing changes. Kairo only turns off what it turned on.
+ * Do Not Disturb while focusing. Remembers and restores the user's previous interruption filter
+ * so we never turn off DND the user enabled manually.
  */
 object FocusDnd {
+    private const val KEY_SET = "dndSet"
+    private const val KEY_PREV = "dndPrevFilter"
+
     fun granted(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
 
     fun apply(ctx: Context, prefs: SharedPreferences, want: Boolean) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!nm.isNotificationPolicyAccessGranted) return
-        val mine = prefs.getBoolean("dndSet", false)
-        if (want && !mine && nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL) {
-            runCatching { nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY) }
-            prefs.edit().putBoolean("dndSet", true).apply()
+        val mine = prefs.getBoolean(KEY_SET, false)
+        if (want && !mine) {
+            val current = nm.currentInterruptionFilter
+            if (current == NotificationManager.INTERRUPTION_FILTER_ALL) {
+                runCatching { nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY) }
+                prefs.edit().putBoolean(KEY_SET, true).putInt(KEY_PREV, current).apply()
+            }
         } else if (!want && mine) {
-            runCatching { nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL) }
-            prefs.edit().putBoolean("dndSet", false).apply()
+            val prev = prefs.getInt(KEY_PREV, NotificationManager.INTERRUPTION_FILTER_ALL)
+            runCatching { nm.setInterruptionFilter(prev) }
+            prefs.edit().putBoolean(KEY_SET, false).remove(KEY_PREV).apply()
         }
     }
 
@@ -127,7 +133,10 @@ object FocusDnd {
 internal fun saveState(prefs: SharedPreferences, s: FocusState, phaseStartedAt: Long) = prefs.edit()
     .putString("phase", s.phase.name).putBoolean("running", s.running).putLong("endAt", s.endAt)
     .putLong("remainingMs", s.remainingMs).putInt("session", s.session).putInt("sessions", s.sessions)
-    .putInt("focusMin", s.focusMin).putInt("breakMin", s.breakMin).putLong("taskId", s.taskId ?: -1).putLong("habitId", s.habitId ?: -1)
+    .putInt("focusMin", s.focusMin).putInt("breakMin", s.breakMin)
+    .putInt("longBreakMin", s.longBreakMin).putBoolean("isLongBreak", s.isLongBreak)
+    .putLong("profileId", s.profileId)
+    .putLong("taskId", s.taskId ?: -1).putLong("habitId", s.habitId ?: -1)
     .putLong("eventId", s.eventId ?: -1).putString("eventTitle", s.eventTitle).putLong("totalMs", s.totalMs)
     .putString("mode", s.mode.name).putInt("timerMin", s.timerMin).putInt("fromMin", s.fromMin).putInt("toMin", s.toMin)
     .putLong("startAt", s.startAt).putString("done", s.done?.name).putString("pauses", s.pauses).putLong("pausedAt", s.pausedAt)
@@ -135,29 +144,54 @@ internal fun saveState(prefs: SharedPreferences, s: FocusState, phaseStartedAt: 
     .apply()
 
 internal fun loadState(prefs: SharedPreferences) = FocusState(
-    phase = Phase.valueOf(prefs.getString("phase", Phase.Idle.name)!!),
+    phase = runCatching { Phase.valueOf(prefs.getString("phase", Phase.Idle.name) ?: Phase.Idle.name) }.getOrDefault(Phase.Idle),
     running = prefs.getBoolean("running", false),
-    endAt = prefs.getLong("endAt", 0), remainingMs = prefs.getLong("remainingMs", 0),
-    session = prefs.getInt("session", 1), sessions = prefs.getInt("sessions", 4),
-    focusMin = prefs.getInt("focusMin", 25), breakMin = prefs.getInt("breakMin", 5),
+    endAt = prefs.getLong("endAt", 0),
+    remainingMs = prefs.getLong("remainingMs", 0),
+    session = prefs.getInt("session", 1),
+    sessions = prefs.getInt("sessions", 4),
+    focusMin = prefs.getInt("focusMin", 25),
+    breakMin = prefs.getInt("breakMin", 5),
+    longBreakMin = prefs.getInt("longBreakMin", 15),
+    isLongBreak = prefs.getBoolean("isLongBreak", false),
+    profileId = prefs.getLong("profileId", FocusProfileEntity.DEFAULT_ID),
     taskId = prefs.getLong("taskId", -1).takeIf { it >= 0 },
     habitId = prefs.getLong("habitId", -1).takeIf { it >= 0 },
     eventId = prefs.getLong("eventId", -1).takeIf { it >= 0 },
-    eventTitle = prefs.getString("eventTitle", "")!!,
+    eventTitle = prefs.getString("eventTitle", "") ?: "",
     totalMs = prefs.getLong("totalMs", 0),
-    mode = runCatching { FocusMode.valueOf(prefs.getString("mode", "Pomodoro")!!) }.getOrDefault(FocusMode.Pomodoro),
-    timerMin = prefs.getInt("timerMin", 90), fromMin = prefs.getInt("fromMin", -1), toMin = prefs.getInt("toMin", -1),
+    mode = runCatching { FocusMode.valueOf(prefs.getString("mode", "Pomodoro") ?: "Pomodoro") }.getOrDefault(FocusMode.Pomodoro),
+    timerMin = prefs.getInt("timerMin", 90),
+    fromMin = prefs.getInt("fromMin", -1),
+    toMin = prefs.getInt("toMin", -1),
     startAt = prefs.getLong("startAt", 0),
     done = prefs.getString("done", null)?.let { runCatching { Done.valueOf(it) }.getOrNull() },
-    pauses = prefs.getString("pauses", "")!!, pausedAt = prefs.getLong("pausedAt", 0),
+    pauses = prefs.getString("pauses", "") ?: "",
+    pausedAt = prefs.getLong("pausedAt", 0),
 )
 
 internal fun loadPrefs(prefs: SharedPreferences) = FocusPrefs(
-    goalMin = prefs.getInt("goalMin", 120), autoBreak = prefs.getBoolean("autoBreak", true),
-    dnd = prefs.getBoolean("dnd", false), keepScreen = prefs.getBoolean("keepScreen", false),
-    sound = prefs.getString("sound", "Chime")!!, view = prefs.getString("view", "Ring")!!,
+    goalMin = prefs.getInt("goalMin", 120),
+    autoBreak = prefs.getBoolean("autoBreak", true),
+    dnd = prefs.getBoolean("dnd", false),
+    keepScreen = prefs.getBoolean("keepScreen", false),
+    sound = prefs.getString("sound", "Chime") ?: "Chime",
+    view = prefs.getString("view", "Ring") ?: "Ring",
+    aod = prefs.getBoolean("aod", false),
+    secureAod = prefs.getBoolean("secureAod", true),
+    mediaVolume = prefs.getBoolean("mediaVolume", false),
+    alarmUri = prefs.getString("alarmUri", "") ?: "",
 )
 
 internal fun savePrefs(prefs: SharedPreferences, p: FocusPrefs) = prefs.edit()
-    .putInt("goalMin", p.goalMin).putBoolean("autoBreak", p.autoBreak).putBoolean("dnd", p.dnd)
-    .putBoolean("keepScreen", p.keepScreen).putString("sound", p.sound).putString("view", p.view).apply()
+    .putInt("goalMin", p.goalMin)
+    .putBoolean("autoBreak", p.autoBreak)
+    .putBoolean("dnd", p.dnd)
+    .putBoolean("keepScreen", p.keepScreen)
+    .putString("sound", p.sound)
+    .putString("view", p.view)
+    .putBoolean("aod", p.aod)
+    .putBoolean("secureAod", p.secureAod)
+    .putBoolean("mediaVolume", p.mediaVolume)
+    .putString("alarmUri", p.alarmUri)
+    .apply()

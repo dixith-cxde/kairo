@@ -53,13 +53,18 @@ internal fun RemindersSection(catchUp: Boolean, exact: Boolean, onCatchUp: (Bool
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose {} }
     val full = remember(tick) { app.kairo.reminders.PriorityAlerts.canFullScreen(context) }
     val over = remember(tick) { app.kairo.reminders.PriorityAlerts.canOverlay(context) }
+    val usage = remember(tick) { app.kairo.reminders.PriorityAlerts.canUsageStats(context) }
     SegmentedListItem(modifier = Modifier.pressBounce(),
         onClick = {
-            val i = when {
-                !full && android.os.Build.VERSION.SDK_INT >= 34 -> Intent(AndroidSettings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
-                else -> Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+            when {
+                !full && android.os.Build.VERSION.SDK_INT >= 34 ->
+                    runCatching { context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))) }
+                !over ->
+                    runCatching { context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }
+                else ->
+                    runCatching { context.startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
+                        .onFailure { runCatching { context.startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)) } }
             }
-            runCatching { context.startActivity(i) }
         },
         shapes = Segmented.shapes(1, 3),
         colors = ListItemDefaults.segmentedColors(containerColor = k.item),
@@ -67,9 +72,10 @@ internal fun RemindersSection(catchUp: Boolean, exact: Boolean, onCatchUp: (Bool
         supportingContent = { Text(when {
             !full -> "Off · tap to allow full-screen notifications"
             !over -> "Lock screen only · tap to allow display over other apps"
-            else -> "Medium and high priority open full screen"
+            !usage -> "Heads-up when unlocked · tap to allow Usage access (full screen on Home)"
+            else -> "Full screen when locked or on Home · notification if dismissed or in other apps"
         }) },
-        trailingContent = if (full && over) { { Icon(painterResource(R.drawable.ic_task_alt), null, tint = c.tertiary) } } else null,
+        trailingContent = if (full && over && usage) { { Icon(painterResource(R.drawable.ic_task_alt), null, tint = c.tertiary) } } else null,
     ) { Text("Full-screen alerts") }
     Gap()
     SegmentedListItem(modifier = Modifier.pressBounce(), 

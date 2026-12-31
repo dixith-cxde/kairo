@@ -1,14 +1,19 @@
 # Build a signed release APK on GitHub, bump the version, tag it and publish a GitHub Release.
 #
 # How to start a release:
-#   - Actions tab → "Release" → Run workflow → pick the bump (minor is the default), or
-#   - push to main with "[release]" in the commit message (minor) or "[major]" (major).
-# Other pushes don't build anything, to save the free Actions minutes.
+#   - On main: push with "[release]" (minor) or "[major]" (major) in the commit message,
+#     or Actions tab → "Release" → Run workflow → pick the bump (minor is the default).
+#   - On any other branch: push with "[pre-release]" in the commit message (publishes a
+#     GitHub pre-release tagged vX.Y.Z-<branch>.N with signing & APK attached).
+# Main only produces full releases; other branches only produce pre-releases.
+# All other pushes don't build anything, to save free Actions minutes.
 #
-# Bumps from the latest vX.Y.Z tag: minor 2.8.0 → 2.9.0 · major → 3.0.0 · patch → 2.8.1.
+# Bumps from the latest stable vX.Y.Z tag: minor 2.8.0 → 2.9.0 · major → 3.0.0 · patch → 2.8.1.
+# Pre-releases always get a strictly newer X.Y.Z number (starting at next unused minor, then
+# incrementing patch: v2.20.0-<branch>, v2.20.1-<branch>, ...) with matching versionCode so
+# updaters like Obtainium and Android package installs always see an upgrade.
 # Nothing is committed: the version goes to Gradle for this build only (-PkairoVersionName/Code),
-# versionCode = major*10000 + minor*100 + patch (always higher than the last), and the only
-# things added on GitHub are the tag and the Release with the APK. A failed build adds nothing.
+# and a failed build adds no tag or Release.
 #
 # Needs four repository secrets (Settings → Secrets and variables → Actions), see docs/build/release.md:
 #   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
@@ -23,21 +28,23 @@ on:
         options: [minor, major, patch]
         default: minor
   push:
-    branches: [main]
+    branches: ['**']
 
 permissions:
   contents: write
 
 concurrency:
-  group: release
+  group: release-${{ github.ref == 'refs/heads/main' && 'main' || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      contains(github.event.head_commit.message, '[release]') ||
-      contains(github.event.head_commit.message, '[major]')
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+        (contains(github.event.head_commit.message, '[release]') || contains(github.event.head_commit.message, '[major]'))) ||
+      (github.event_name == 'push' && github.ref != 'refs/heads/main' &&
+        contains(github.event.head_commit.message, '[pre-release]'))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -57,26 +64,88 @@ jobs:
         env:
           INPUT_BUMP: ${{ github.event.inputs.bump }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
-          [ -n "$last" ] || { echo "No vX.Y.Z tag to bump from"; exit 1; }
-          bump="${INPUT_BUMP:-}"
-          if [ -z "$bump" ]; then
-            case "$COMMIT_MSG" in *"[major]"*) bump=major ;; *) bump=minor ;; esac
-          fi
+          last=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          [ -n "$last" ] || { echo "No stable vX.Y.Z tag to bump from"; exit 1; }
           IFS=. read -r major minor patch <<< "${last#v}"
-          case "$bump" in
-            major) major=$((major + 1)); minor=0; patch=0 ;;
-            minor) minor=$((minor + 1)); patch=0 ;;
-            patch) patch=$((patch + 1)) ;;
-            *) echo "Unknown bump: $bump"; exit 1 ;;
-          esac
-          next="$major.$minor.$patch"
-          code=$((major * 10000 + minor * 100 + patch))
-          echo "name=$next" >> "$GITHUB_OUTPUT"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "Releasing $last → v$next (versionCode $code), $bump bump"
+
+          # Also check highest existing vX.Y.Z-<anything> pre-release tag so both main releases
+          # and pre-releases always advance strictly past prior builds (for Android & Obtainium).
+          last_pre=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-' | head -1 || true)
+          if [ -n "$last_pre" ]; then
+            pre_ver="${last_pre#v}"
+            pre_suffix="${pre_ver#*-}"
+            pre_ver="${pre_ver%%-*}"
+            IFS=. read -r pmaj pmin ppat <<< "$pre_ver"
+          else
+            pre_suffix=""
+            pmaj=0; pmin=0; ppat=0
+          fi
+
+          if [ "$REF" = "refs/heads/main" ]; then
+            is_pre=false
+            bump="${INPUT_BUMP:-}"
+            if [ -z "$bump" ]; then
+              case "$COMMIT_MSG" in *"[major]"*) bump=major ;; *) bump=minor ;; esac
+            fi
+            case "$bump" in
+              major)
+                if [ -n "$last_pre" ] && [ "$pmaj" -gt "$major" ]; then
+                  major=$pmaj
+                fi
+                major=$((major + 1)); minor=0; patch=0 ;;
+              minor)
+                if [ -n "$last_pre" ] && { [ "$pmaj" -gt "$major" ] || { [ "$pmaj" -eq "$major" ] && [ "$pmin" -gt "$minor" ]; }; }; then
+                  major=$pmaj
+                  minor=$pmin
+                fi
+                minor=$((minor + 1)); patch=0 ;;
+              patch) patch=$((patch + 1)) ;;
+              *) echo "Unknown bump: $bump"; exit 1 ;;
+            esac
+            next="$major.$minor.$patch"
+            tag="v$next"
+            code=$((major * 10000 + minor * 100 + patch))
+            title="Kairo $next"
+            echo "Releasing $last (last pre: ${last_pre:-none}) → $tag (versionCode $code), $bump bump"
+          else
+            is_pre=true
+            slug=$(echo "$REF_NAME" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/-\+/-/g; s/^-//; s/-$//')
+            [ -n "$slug" ] || slug="pre"
+            # If the existing pre-release already sits on a newer minor (and has no dotted .N suffix),
+            # bump its patch version (2.20.0 -> 2.20.1); if it used the old .N format (2.19.0-ui-cherry.2),
+            # jump to the next minor (2.20.0).
+            if [ -n "$last_pre" ] && [[ "$pre_suffix" != *.* ]] && { [ "$pmaj" -gt "$major" ] || { [ "$pmaj" -eq "$major" ] && [ "$pmin" -gt "$minor" ]; }; }; then
+              next_maj=$pmaj
+              next_min=$pmin
+              next_pat=$((ppat + 1))
+            elif [ -n "$last_pre" ] && { [ "$pmaj" -gt "$major" ] || { [ "$pmaj" -eq "$major" ] && [ "$pmin" -gt "$minor" ]; }; }; then
+              next_maj=$pmaj
+              next_min=$((pmin + 1))
+              next_pat=0
+            else
+              next_maj=$major
+              next_min=$((minor + 1))
+              next_pat=0
+            fi
+            base_ver="${next_maj}.${next_min}.${next_pat}"
+            next="${base_ver}-${slug}"
+            tag="v$next"
+            code=$((next_maj * 10000 + next_min * 100 + next_pat))
+            title="Kairo $next (Pre-release)"
+            echo "Pre-releasing branch $REF_NAME from $last (last pre: ${last_pre:-none}) → $tag (versionCode $code)"
+          fi
+
+          {
+            echo "is_pre=$is_pre"
+            echo "name=$next"
+            echo "tag=$tag"
+            echo "code=$code"
+            echo "title=$title"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Signing key
         env:
@@ -112,10 +181,17 @@ jobs:
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          TITLE: ${{ steps.version.outputs.title }}
+          NAME: ${{ steps.version.outputs.name }}
+          IS_PRE: ${{ steps.version.outputs.is_pre }}
         run: |
           # Creates the tag on the commit that was built; no commit is made.
-          gh release create "v${{ steps.version.outputs.name }}" "kairo-${{ steps.version.outputs.name }}.apk" \
-            --target "$GITHUB_SHA" --title "Kairo ${{ steps.version.outputs.name }}" --generate-notes
+          args=("$TAG" "kairo-${NAME}.apk" --target "$GITHUB_SHA" --title "$TITLE" --generate-notes)
+          if [ "$IS_PRE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          gh release create "${args[@]}"
 
       - name: Clean up the key
         if: always()

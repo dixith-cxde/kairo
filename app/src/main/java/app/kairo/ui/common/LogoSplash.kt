@@ -63,11 +63,18 @@ fun LogoSplash(coldStart: Boolean, onGone: () -> Unit = {}) {
                     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
-                        // The mark spans x 25–83 of its 108 canvas; the pen tip moves across that.
-                        val tip = size.width * (25f + 58f * pen.value) / 108f
+                        // The mark spans x 24.73–83.53 of its 108 canvas. Sweep the feathered edge
+                        // from 24 (fully hidden) to 85 + soft (opaque edge past the rightmost tip).
+                        val markStart = size.width * (24f / 108f)
+                        val markEnd = size.width * (85f / 108f)
                         val soft = 10.dp.toPx()
+                        val lead = markStart + (markEnd + soft - markStart) * pen.value
                         drawRect(
-                            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = tip - soft, endX = tip + 0.01f),
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(Color.Black, Color.Transparent),
+                                startX = lead - soft,
+                                endX = lead,
+                            ),
                             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
                         )
                     },

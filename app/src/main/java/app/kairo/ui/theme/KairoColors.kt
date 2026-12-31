@@ -60,11 +60,16 @@ data class KairoColors(
         fun tones(t: Int) = pal.mapValues { Color(it.value.tone(t)) }
         val acc = tones(if (dark) 80 else 40)
         return copy(
-            // Design-system surface ladder (color.md §3-4): screen = surface, grouped rows and the
-            // floating nav = surfaceContainer, raised/nested = High, chips/pressed = Highest.
-            bg = scheme.surface, item = scheme.surfaceContainer, itemHigh = scheme.surfaceContainerHigh,
-            navBg = scheme.surfaceContainer, chip = scheme.surfaceContainerHighest,
-            searchBg = scheme.surfaceContainerHigh, itemPress = scheme.surfaceContainerHighest,
+            // Darker dynamic surface ladder matching the Focus tab across all screens:
+            // screen = scheme.surface, cards/segmented rows = surfaceContainer (dark) / Lowest (light),
+            // raised/nested = High (dark) / Low (light), chips/pressed = Highest.
+            bg = scheme.surface,
+            item = if (dark) scheme.surfaceContainer else scheme.surfaceContainerLowest,
+            itemHigh = if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLow,
+            navBg = scheme.surfaceContainer,
+            chip = scheme.surfaceContainerHighest,
+            searchBg = scheme.surfaceContainerHigh,
+            itemPress = scheme.surfaceContainerHighest,
             chartBlue = scheme.primary, chartGreen = acc.getValue(ListColor.Green),
             prioHigh = turn(prioHigh), prioMed = turn(prioMed), prioLow = turn(prioLow),
             accents = acc, containers = tones(if (dark) 30 else 90), onContainers = tones(if (dark) 90 else 10),

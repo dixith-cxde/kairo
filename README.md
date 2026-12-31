@@ -40,3 +40,9 @@ The reference images that started this are in `../resources/`.
 - **v1:** Today, tasks + lists, reminders, calendar, stats/graphs, **Money** (accounts, income, expenses, transfers, budgets, insights, recurring bills), widgets.
 - **Phase 2:** Focus (pomodoro) and Habits.
 - **Later:** alarms and timers.
+
+## Releases & branches
+
+- **`main`:** push with `[release]` (minor) or `[major]` to publish a full GitHub Release.
+- **Other branches (e.g. `ui-cherry`):** push with `[pre-release]` to publish a signed GitHub pre-release with a strictly newer `vX.Y.Z-<branch>` tag (e.g. `v2.20.0-ui-cherry`, `v2.20.1-ui-cherry`).
+

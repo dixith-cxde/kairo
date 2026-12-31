@@ -19,11 +19,11 @@ fun KairoTheme(
 ) {
     CompositionLocalProvider(
         LocalKairoColors provides androidx.compose.runtime.remember(colorScheme, darkTheme) {
-            (if (darkTheme) KairoDarkColorTokens else KairoLightColorTokens).themed(colorScheme ?: if (darkTheme) KairoDarkColors else KairoLightColors, darkTheme)
+            (if (darkTheme) KairoDarkColorTokens else KairoLightColorTokens).themed(colorScheme ?: if (darkTheme) CherryDarkColors else CherryLightColors, darkTheme)
         },
     ) {
         MaterialExpressiveTheme(
-            colorScheme = colorScheme ?: if (darkTheme) KairoDarkColors else KairoLightColors,
+            colorScheme = colorScheme ?: if (darkTheme) CherryDarkColors else CherryLightColors,
             motionScheme = MotionScheme.expressive(),
             typography = KairoTypography,
             shapes = KairoShapes,
