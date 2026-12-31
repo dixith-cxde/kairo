@@ -5,22 +5,26 @@ package app.kairo.ui.focus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +42,7 @@ import app.kairo.focus.OUT_DONE
 import app.kairo.focus.OUT_GAVE_UP
 import app.kairo.focus.OUT_STOPPED
 import app.kairo.ui.common.ConnectedGroup
-import app.kairo.ui.theme.KairoTheme
+import app.kairo.ui.theme.CherryType
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -50,8 +54,9 @@ private val zone get() = ZoneId.systemDefault()
 fun FocusSessionEntity.day(): LocalDate = Instant.ofEpochMilli(startedAt).atZone(zone).toLocalDate()
 
 /**
- * Focus stats (canvas "focus stats"): this week or the last 30 days; a bar a day against the goal;
- * finished / stopped / gave up; when you focus; by item (tap to filter the history); history by day.
+ * Focus stats restyled in Cherry matching Tomato's stats visual hierarchy: `surfaceContainer` bg,
+ * bold display title, 20dp tinted summary tiles, `surfaceBright` pill-bar chart card, 40dp
+ * horizontal stacked breakdown bar, and segmented history rows.
  */
 @Composable
 fun FocusStatsPage(app: KairoApplication, onBack: () -> Unit) {
@@ -72,11 +77,13 @@ fun FocusStatsPage(app: KairoApplication, onBack: () -> Unit) {
     val byDay = (0 until days).map { i -> inRange.filter { it.counted && it.day() == start.plusDays(i.toLong()) }.sumOf { it.minutes } }
     val shownDays = if (week) (today.toEpochDay() - start.toEpochDay() + 1).toInt() else days
     val pick = picked ?: (today.toEpochDay() - start.toEpochDay()).toInt()
-    // Streak: days in a row with counted focus, up to today (today may still be empty).
     val streak = run {
         var n = 0; var d = today
         while (all.any { it.counted && it.day() == d }) { n++; d = d.minusDays(1) }
-        if (n == 0) { d = today.minusDays(1); while (all.any { it.counted && it.day() == d }) { n++; d = d.minusDays(1) } }
+        if (n == 0) {
+            d = today.minusDays(1)
+            while (all.any { it.counted && it.day() == d }) { n++; d = d.minusDays(1) }
+        }
         n
     }
     val hours = (0 until 12).map { b -> inRange.filter { it.counted && Instant.ofEpochMilli(it.startedAt).atZone(zone).hour / 2 == b }.sumOf { it.minutes } }
@@ -84,67 +91,166 @@ fun FocusStatsPage(app: KairoApplication, onBack: () -> Unit) {
         .map { (k, xs) -> Triple(k, xs.sumOf { it.minutes }, xs) }.sortedByDescending { it.second }.take(6)
     val history = inRange.filter { filter == null || keyOf(it.taskId, it.habitId, it.eventId) == filter }.take(40).groupBy { it.day() }
 
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides c.onSurface) {
-    LazyColumn(Modifier.fillMaxSize().background(KairoTheme.colors.bg).statusBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp)) {
-        item(key = "top") {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
-                Text("Focus", style = MaterialTheme.typography.titleLarge, color = c.onSurface)
+    CompositionLocalProvider(LocalContentColor provides c.onSurface) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(c.surfaceContainer)
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(start = FocusCherry.ScreenPad, end = FocusCherry.ScreenPad, bottom = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item(key = "top") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.widthIn(max = FocusCherry.PaneMaxWidth).fillMaxWidth().padding(top = 12.dp, bottom = 14.dp),
+                ) {
+                    FilledTonalIconButton(
+                        onClick = onBack,
+                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = c.surfaceBright,
+                            contentColor = c.onSurface,
+                        ),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), "Back", Modifier.size(20.dp))
+                    }
+                    Column {
+                        Text("Focus stats", style = CherryType.topBarTitle, color = c.onSurface)
+                        Text(if (week) "This week" else "Last 30 days", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                    }
+                }
             }
-        }
-        item(key = "range") {
-            ConnectedGroup(listOf(true, false), week, { if (it) "This week" else "Last 30 days" }, Modifier.padding(bottom = 12.dp)) { week = it; picked = null }
-        }
-        item(key = "hero") {
-            DaysCard(
-                label = if (week) "This week" else "Last 30 days", total = byDay.sum(),
-                sub = "${inRange.size} ${if (inRange.size == 1) "session" else "sessions"} · goal met on ${byDay.count { it >= prefs.goalMin }} of $shownDays days",
-                byDay = byDay, goal = prefs.goalMin, start = start, week = week, picked = pick, onPick = { picked = it },
-            )
-        }
-        item(key = "tiles") {
-            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tile(R.drawable.ic_celebration, c.primary, "${inRange.count { it.outcome == OUT_DONE }}", "Finished", Modifier.weight(1f))
-                Tile(R.drawable.ic_stop_circle, c.onSurfaceVariant, "${inRange.count { it.outcome == OUT_STOPPED }}", "Stopped early", Modifier.weight(1f))
-                Tile(R.drawable.ic_flag, c.error, "${inRange.count { it.outcome == OUT_GAVE_UP }}", "Gave up", Modifier.weight(1f))
+            item(key = "range") {
+                ConnectedGroup(
+                    listOf(true, false),
+                    week,
+                    { if (it) "This week" else "Last 30 days" },
+                    Modifier.widthIn(max = FocusCherry.PaneMaxWidth).fillMaxWidth().padding(bottom = 14.dp),
+                ) { week = it; picked = null }
             }
-        }
-        item(key = "when") { WhenCard(hours, streak, inRange.filter { it.counted }.maxOfOrNull { it.minutes } ?: 0) }
-        if (byItem.isNotEmpty()) {
-            item(key = "byh") { Header("By item") }
-            byItem.forEachIndexed { i, (k, min, xs) ->
-                item(key = "bi:$k") {
-                    ItemBar(items.of(xs.first()), min, xs.size, min / byItem.first().second.toFloat(), i, byItem.size, filter == k) { filter = if (filter == k) null else k }
+            item(key = "hero") {
+                DaysCard(
+                    label = if (week) "This week" else "Last 30 days",
+                    total = byDay.sum(),
+                    sub = "${inRange.size} ${if (inRange.size == 1) "session" else "sessions"} · goal met on ${byDay.count { it >= prefs.goalMin }} of $shownDays days",
+                    byDay = byDay,
+                    goal = prefs.goalMin,
+                    start = start,
+                    week = week,
+                    picked = pick,
+                    onPick = { picked = it },
+                )
+            }
+            item(key = "tiles") {
+                Row(
+                    Modifier.widthIn(max = FocusCherry.PaneMaxWidth).fillMaxWidth().padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Tile(
+                        icon = R.drawable.ic_celebration,
+                        tint = c.onPrimaryContainer,
+                        value = "${inRange.count { it.outcome == OUT_DONE }}",
+                        label = "Finished",
+                        modifier = Modifier.weight(1f),
+                        containerColor = c.primaryContainer,
+                        contentColor = c.onPrimaryContainer,
+                    )
+                    Tile(
+                        icon = R.drawable.ic_stop_circle,
+                        tint = c.onTertiaryContainer,
+                        value = "${inRange.count { it.outcome == OUT_STOPPED }}",
+                        label = "Stopped early",
+                        modifier = Modifier.weight(1f),
+                        containerColor = c.tertiaryContainer,
+                        contentColor = c.onTertiaryContainer,
+                    )
+                    Tile(
+                        icon = R.drawable.ic_flag,
+                        tint = c.onErrorContainer,
+                        value = "${inRange.count { it.outcome == OUT_GAVE_UP }}",
+                        label = "Gave up",
+                        modifier = Modifier.weight(1f),
+                        containerColor = c.errorContainer,
+                        contentColor = c.onErrorContainer,
+                    )
+                }
+            }
+            item(key = "when") {
+                WhenCard(hours, streak, inRange.filter { it.counted }.maxOfOrNull { it.minutes } ?: 0)
+            }
+            if (byItem.isNotEmpty()) {
+                item(key = "byh") { Header("By item") }
+                item(key = "bystack") {
+                    StackedItemBar(
+                        weights = byItem.map { it.second.toFloat() },
+                        modifier = Modifier.widthIn(max = FocusCherry.PaneMaxWidth).fillMaxWidth().padding(bottom = 10.dp),
+                    )
+                }
+                byItem.forEachIndexed { i, (k, min, xs) ->
+                    item(key = "bi:$k") {
+                        Column(Modifier.widthIn(max = FocusCherry.PaneMaxWidth).fillMaxWidth()) {
+                            ItemBar(items.of(xs.first()), min, xs.size, min / byItem.first().second.toFloat(), i, byItem.size, filter == k) {
+                                filter = if (filter == k) null else k
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "hh") { Header("History") }
+            if (filter != null) {
+                item(key = "chip") {
+                    Row(Modifier.widthIn(max = FocusCherry.PaneMaxWidth).fillMaxWidth()) {
+                        FilterChipRow(items.of(filter!!)) { filter = null }
+                    }
+                }
+            }
+            history.forEach { (d, rows) ->
+                item(key = "d:$d") {
+                    Row(Modifier.widthIn(max = FocusCherry.PaneMaxWidth).fillMaxWidth().padding(start = 6.dp, top = 12.dp, bottom = 8.dp)) {
+                        Text(dayTitle(d, today), style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text(
+                            minText(rows.filter { it.counted }.sumOf { it.minutes }),
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            color = c.onSurfaceVariant,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                    }
+                }
+                rows.forEachIndexed { i, x ->
+                    item(key = "s:${x.id}") {
+                        Column(Modifier.widthIn(max = FocusCherry.PaneMaxWidth).fillMaxWidth()) {
+                            SessionRow(items.of(x), x, i, rows.size) { open = x }
+                            if (i < rows.lastIndex) Spacer(Modifier.height(FocusCherry.SegmentGap))
+                        }
+                    }
+                }
+            }
+            if (history.isEmpty()) {
+                item(key = "empty") {
+                    FocusCardItem(0, 1, Modifier.widthIn(max = FocusCherry.PaneMaxWidth).padding(top = 8.dp)) {
+                        Text(
+                            "No focus sessions yet",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = c.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        )
+                    }
                 }
             }
         }
-        item(key = "hh") { Header("History") }
-        if (filter != null) item(key = "chip") { FilterChipRow(items.of(filter!!)) { filter = null } }
-        history.forEach { (d, rows) ->
-            item(key = "d:$d") {
-                Row(Modifier.padding(start = 8.dp, top = 12.dp, bottom = 8.dp)) {
-                    Text(dayTitle(d, today), style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text(minText(rows.filter { it.counted }.sumOf { it.minutes }), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), color = c.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
-                }
-            }
-            rows.forEachIndexed { i, x ->
-                item(key = "s:${x.id}") {
-                    SessionRow(items.of(x), x, i, rows.size) { open = x }
-                    if (i < rows.lastIndex) Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
-                }
-            }
-        }
-        if (history.isEmpty()) item(key = "empty") {
-            Text("No focus sessions yet", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(24.dp))
-        }
-    }
     }
     open?.let { x -> SessionSheet(app, x, items.of(x), today, onDismiss = { open = null }, onAgain = onBack) }
 }
 
 @Composable
-private fun Header(text: String) = Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-    modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp))
+private fun Header(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.titleMedium,
+    color = MaterialTheme.colorScheme.onSurface,
+    modifier = Modifier.widthIn(max = FocusCherry.PaneMaxWidth).fillMaxWidth().padding(start = 6.dp, top = 20.dp, bottom = 8.dp),
+)
 
 fun dayTitle(d: LocalDate, today: LocalDate): String = when (d) {
     today -> "Today"

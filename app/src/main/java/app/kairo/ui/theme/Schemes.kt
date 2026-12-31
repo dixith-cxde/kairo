@@ -70,13 +70,15 @@ fun kairoScheme(context: Context, s: AppSettings, dark: Boolean): ColorScheme {
 }
 
 /**
- * Kairo's own look (owner, 2026-12-24: the blue was bland): Material's Expressive scheme on a teal
- * seed, which gives amber accents, teal containers and slate surfaces. Amber stays clear of the
- * green for money in and the coral for overspending.
+ * Cherry default look: Ripe Bing Cherry & Cool Slate Blue with crisp elevated cards on tinted
+ * porcelain/obsidian-plum surfaces. Elevated contrast derives from the same Cherry seed.
  */
 @android.annotation.SuppressLint("RestrictedApi")
-internal fun defaultScheme(dark: Boolean, contrast: Double = 0.0): ColorScheme =
-    SchemeExpressive(Hct.fromInt(0xFF00666A.toInt()), dark, contrast).let { (if (dark) KairoDarkColors else KairoLightColors).withAccents(it).withSurfaces(it) }
+internal fun defaultScheme(dark: Boolean, contrast: Double = 0.0): ColorScheme {
+    val base = if (dark) CherryDarkColors else CherryLightColors
+    return if (contrast == 0.0) base
+    else SchemeTonalSpot(Hct.fromInt(0xFF8E244D.toInt()), dark, contrast).let { base.withAccents(it).withSurfaces(it) }
+}
 
 /** This scheme with its surface roles (the tonal ladder) taken from a Material dynamic scheme. */
 @android.annotation.SuppressLint("RestrictedApi")

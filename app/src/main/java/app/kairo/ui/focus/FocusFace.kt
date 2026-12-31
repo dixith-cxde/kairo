@@ -59,16 +59,58 @@ fun faceOf(s: FocusState, now: Long): ClockFace {
             FocusMode.Range -> if (from <= n) "Starts now" else "Starts " + timeOfDay(from)
             FocusMode.Timer -> "Focus"
         }
+        val badge = when (s.mode) {
+            FocusMode.Pomodoro -> "${s.session} of ${s.sessions}"
+            FocusMode.Range -> if (from > n) "Starts " + timeOfDay(from) else null
+            FocusMode.Timer -> null
+        }
         val ends = if (s.mode == FocusMode.Range) "Until " + timeOfDay(to) else "Ends " + at(now + plan * 60_000L)
-        return ClockFace(1f, clockText(plan * 60_000L), phase, ends)
+        return ClockFace(1f, clockText(plan * 60_000L), phase, ends, isBreak = false, badge = badge)
     }
     val left = s.leftMs(now)
+    val isBreak = s.phase == Phase.Break
+    val paused = !s.running && !s.waiting && s.done == null
     val phase = when {
         s.waiting -> "Starts " + at(s.startAt)
-        s.phase == Phase.Break -> "Break"
+        isBreak -> "Break"
         s.pomodoro -> "Focus · ${s.session} of ${s.sessions}"
         else -> "Focus"
-    } + if (!s.running && !s.waiting && s.done == null) " · Paused" else ""
+    } + if (paused) " · Paused" else ""
+    val badge = when {
+        s.waiting -> "Starts " + at(s.startAt)
+        paused -> "Paused"
+        s.pomodoro && !isBreak -> "${s.session} of ${s.sessions}"
+        else -> null
+    }
     val ends = if (s.waiting) "Until " + at(s.startAt + s.lengthMs) else "Ends " + at(now + left)
-    return ClockFace((left / s.lengthMs.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f), clockText(if (s.waiting) s.lengthMs else left), phase, ends)
+    return ClockFace(
+        left = (left / s.lengthMs.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f),
+        time = clockText(if (s.waiting) s.lengthMs else left),
+        phase = phase,
+        ends = ends,
+        isBreak = isBreak,
+        badge = badge,
+    )
 }
+
+/** Tomato-style "Up next" footer readout derived from existing FocusState (no logic changes). */
+data class UpNextInfo(val value: String, val label: String, val isBreak: Boolean)
+
+fun upNextOf(s: FocusState, now: Long): UpNextInfo = when {
+    s.mode == FocusMode.Pomodoro && s.phase == Phase.Break ->
+        if (s.session < s.sessions) UpNextInfo(clockText(s.focusMin * 60_000L), "Focus · ${s.session + 1} of ${s.sessions}", false)
+        else UpNextInfo("Done", "Last break", true)
+    s.mode == FocusMode.Pomodoro && s.session < s.sessions ->
+        UpNextInfo(clockText(s.breakMin * 60_000L), "Break", true)
+    s.mode == FocusMode.Pomodoro ->
+        UpNextInfo(at(now + s.leftMs(now)), "Final focus", false)
+    s.mode == FocusMode.Range -> {
+        val n = nowMin(); val (_, to) = s.range(n)
+        UpNextInfo(timeOfDay(to), "Until", false)
+    }
+    else -> {
+        val ms = if (s.phase == Phase.Idle) s.timerMin * 60_000L else s.leftMs(now)
+        UpNextInfo(at(now + ms), "Ends at", false)
+    }
+}
+

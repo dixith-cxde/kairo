@@ -108,3 +108,57 @@ fun rememberFlexFont(weight: Int, width: Float, round: Float = 100f): FontFamily
         ),
     ))
 }
+
+/**
+ * Cherry typography roles matching Tomato's typographic proportions on the bundled Google Sans Flex
+ * variable font (zero new font assets, tabular numerals preserved).
+ */
+object CherryType {
+    val displayTitleFont = FontFamily(
+        Font(
+            resId = R.font.google_sans_flex,
+            weight = FontWeight.Black,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(900),
+                FontVariation.width(112.5f),
+                FontVariation.Setting("ROND", 35f),
+            ),
+        )
+    )
+
+    val roundedBoldFont = FontFamily(
+        Font(
+            resId = R.font.google_sans_flex,
+            weight = FontWeight.SemiBold,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(600),
+                FontVariation.Setting("ROND", 100f),
+            ),
+        )
+    )
+
+    val topBarTitle = TextStyle(
+        fontFamily = displayTitleFont,
+        fontWeight = FontWeight.Black,
+        fontSize = 32.sp,
+        lineHeight = 32.sp,
+    )
+
+    val nextDuration = TextStyle(
+        fontFamily = roundedBoldFont,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        fontFeatureSettings = "tnum",
+    )
+
+    val minuteInput = TextStyle(
+        fontFamily = roundedBoldFont,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 48.sp,
+        lineHeight = 56.sp,
+        letterSpacing = (-1).sp,
+        fontFeatureSettings = "tnum",
+    )
+}
+

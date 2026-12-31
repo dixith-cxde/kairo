@@ -60,9 +60,10 @@ data class KairoColors(
         fun tones(t: Int) = pal.mapValues { Color(it.value.tone(t)) }
         val acc = tones(if (dark) 80 else 40)
         return copy(
-            // Design-system surface ladder (color.md §3-4): screen = surface, grouped rows and the
-            // floating nav = surfaceContainer, raised/nested = High, chips/pressed = Highest.
-            bg = scheme.surface, item = scheme.surfaceContainer, itemHigh = scheme.surfaceContainerHigh,
+            // Cherry surface ladder (matching Tomato's elevated card contrast):
+            // list/stats/settings screen = surfaceContainer, cards & segmented rows = surfaceBright,
+            // raised/nested = High, chips/pressed = Highest. Focus screen uses calm `surface` directly.
+            bg = scheme.surfaceContainer, item = scheme.surfaceBright, itemHigh = scheme.surfaceContainerHigh,
             navBg = scheme.surfaceContainer, chip = scheme.surfaceContainerHighest,
             searchBg = scheme.surfaceContainerHigh, itemPress = scheme.surfaceContainerHighest,
             chartBlue = scheme.primary, chartGreen = acc.getValue(ListColor.Green),
