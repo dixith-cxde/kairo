@@ -65,6 +65,47 @@ object PriorityAlerts {
 
     fun canOverlay(context: Context) = Settings.canDrawOverlays(context)
 
+    /** Has the user granted Usage access so Kairo can tell Home screen apart from other apps? */
+    fun canUsageStats(context: Context): Boolean {
+        val appOps = context.getSystemService(android.app.AppOpsManager::class.java)
+        val mode = appOps.unsafeCheckOpNoThrow(
+            android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            context.packageName,
+        )
+        return mode == android.app.AppOpsManager.MODE_ALLOWED
+    }
+
+    /**
+     * Returns true when no third-party app is currently in the foreground (Home launcher, Kairo
+     * itself, or no recent app resumed). Requires Usage access; returns false safely otherwise so
+     * other apps are never interrupted.
+     */
+    private fun isHomeOrKairo(context: Context): Boolean {
+        if (!canUsageStats(context)) return false
+        return runCatching {
+            val usm = context.getSystemService(android.app.usage.UsageStatsManager::class.java)
+            val now = System.currentTimeMillis()
+            val events = usm.queryEvents(now - 60 * 60_000L, now)
+            val event = android.app.usage.UsageEvents.Event()
+            var lastPkg: String? = null
+            var lastTs = -1L
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                if (event.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED && event.timeStamp >= lastTs) {
+                    lastTs = event.timeStamp
+                    lastPkg = event.packageName
+                }
+            }
+            if (lastPkg == null || lastPkg == context.packageName) return@runCatching true
+            val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val homePkgs = context.packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .mapNotNull { it.activityInfo?.packageName }
+                .toSet()
+            lastPkg in homePkgs
+        }.getOrDefault(false)
+    }
+
     fun show(context: Context, kind: String, id: Long, title: String, text: String, priority: Priority, begin: Long = 0, private: Boolean = false) {
         val code = if (kind == KIND_EVENT) eventCode(id) else id.toInt()
         val page = Intent(context, AlertActivity::class.java)
@@ -75,7 +116,7 @@ object PriorityAlerts {
         val allowed = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (allowed) {
-            val n = NotificationCompat.Builder(context, CHANNEL)
+            val builder = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(if (private) "Priority reminder" else title)
                 .setContentText(if (private) "Unlock to see it" else text)
@@ -84,12 +125,24 @@ object PriorityAlerts {
                 .setContentIntent(pi)
                 .setFullScreenIntent(pi, true)
                 .setAutoCancel(true)
-                .build()
-            NotificationManagerCompat.from(context).notify(code, n)
+            if (kind == KIND_TASK) {
+                fun action(a: String) = PendingIntent.getBroadcast(
+                    context, (id * 10 + a.length).toInt(),
+                    Intent(context, ReminderActionReceiver::class.java).setAction(a).putExtra(ReminderScheduler.EXTRA_TASK, id),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                builder.addAction(0, "Done", action(ReminderScheduler.ACTION_DONE))
+                builder.addAction(0, "Snooze 10 min", action(ReminderScheduler.ACTION_SNOOZE))
+            }
+            NotificationManagerCompat.from(context).notify(code, builder.build())
         }
-        // In use, with overlay permission: open the page straight away (else the heads-up above).
         val interactive = context.getSystemService(PowerManager::class.java).isInteractive
-        if ((interactive || !allowed) && canOverlay(context)) runCatching { context.startActivity(page) }
+        val locked = context.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+        val shouldOpenDirectly = when {
+            !interactive || locked -> !allowed // fullScreenIntent handles locked/screen-off when notifications are allowed
+            else -> isHomeOrKairo(context)     // unlocked: only open full-screen when on Home/Kairo, never over another app
+        }
+        if (shouldOpenDirectly && canOverlay(context)) runCatching { context.startActivity(page) }
     }
 
     fun dismiss(context: Context, kind: String, id: Long) =

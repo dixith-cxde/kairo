@@ -97,72 +97,83 @@ fun RangeChartCard(
                 color = c.onSurface,
             )
             Text(sub, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-            Box(Modifier.fillMaxWidth().padding(top = 20.dp).height(chartH)) {
-                val endPad = if (showEndSpace) 38.dp else 0.dp
-                Row(
-                    Modifier.fillMaxSize().padding(end = endPad),
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    buckets.forEachIndexed { i, b ->
-                        val h by animateFloatAsState(
-                            (b.minutes / max).coerceIn(0.05f, 1f),
-                            MaterialTheme.motionScheme.slowSpatialSpec(),
-                            label = "rangeBar",
-                        )
-                        val barColor = when {
-                            b.minutes == 0 -> c.surfaceVariant
-                            i == safePicked || (goal != null && goal > 0 && b.minutes >= goal) -> c.primary
-                            else -> c.secondary.copy(alpha = 0.72f)
-                        }
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight(h)
-                                .background(barColor, CircleShape)
-                                .clickable { onPick(i) }
-                                .semantics { contentDescription = "${b.caption}, ${minText(b.minutes)}" },
-                        )
-                    }
-                }
-                if (showEndSpace) {
-                    val y = chartH * (1 - (goal / max).coerceIn(0f, 1f))
-                    val line = c.primary.copy(alpha = 0.7f)
-                    Canvas(Modifier.fillMaxWidth().height(1.dp).offset(y = y)) {
-                        drawLine(
-                            line,
-                            Offset(0f, 0f),
-                            Offset(size.width - 36.dp.toPx(), 0f),
-                            1.5.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
-                        )
-                    }
-                    Text(
-                        minShort(goal),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontFeatureSettings = "tnum"),
-                        color = c.primary,
-                        modifier = Modifier.align(Alignment.TopEnd).offset(y = y - 7.dp),
-                    )
-                }
-            }
-            val endPad = if (showEndSpace) 38.dp else 0.dp
-            Row(
-                Modifier.fillMaxWidth().padding(end = endPad, top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(gap),
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                Modifier.fillMaxWidth().padding(top = 20.dp),
             ) {
-                buckets.forEachIndexed { i, b ->
-                    val show = buckets.size <= 12 || i % 5 == 4 || i == safePicked || i == 0 || i == buckets.lastIndex
-                    Text(
-                        if (show) b.shortLabel else "",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (i == safePicked) FontWeight.Bold else FontWeight.Normal,
-                        ),
-                        color = if (i == safePicked) c.primary else c.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                    )
+                val endPad = if (showEndSpace) 38.dp else 0.dp
+                val availableW = (maxWidth - endPad).coerceAtLeast(1.dp)
+                val maxBarW = 36.dp
+                val totalGaps = gap * (buckets.size - 1).coerceAtLeast(0)
+                val naturalW = if (buckets.isEmpty()) maxBarW else (availableW - totalGaps) / buckets.size
+                val barW = minOf(naturalW, maxBarW).coerceAtLeast(2.dp)
+
+                Column(Modifier.fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth().height(chartH)) {
+                        Row(
+                            Modifier.fillMaxSize().padding(end = endPad),
+                            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.Start),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            buckets.forEachIndexed { i, b ->
+                                val h by animateFloatAsState(
+                                    (b.minutes / max).coerceIn(0.05f, 1f),
+                                    MaterialTheme.motionScheme.slowSpatialSpec(),
+                                    label = "rangeBar",
+                                )
+                                val barColor = when {
+                                    b.minutes == 0 -> c.surfaceVariant
+                                    i == safePicked || (goal != null && goal > 0 && b.minutes >= goal) -> c.primary
+                                    else -> c.secondary.copy(alpha = 0.72f)
+                                }
+                                Box(
+                                    Modifier
+                                        .width(barW)
+                                        .fillMaxHeight(h)
+                                        .background(barColor, CircleShape)
+                                        .clickable { onPick(i) }
+                                        .semantics { contentDescription = "${b.caption}, ${minText(b.minutes)}" },
+                                )
+                            }
+                        }
+                        if (showEndSpace) {
+                            val y = chartH * (1 - (goal / max).coerceIn(0f, 1f))
+                            val line = c.primary.copy(alpha = 0.7f)
+                            Canvas(Modifier.fillMaxWidth().height(1.dp).offset(y = y)) {
+                                drawLine(
+                                    line,
+                                    Offset(0f, 0f),
+                                    Offset(size.width - 36.dp.toPx(), 0f),
+                                    1.5.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
+                                )
+                            }
+                            Text(
+                                minShort(goal),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontFeatureSettings = "tnum"),
+                                color = c.primary,
+                                modifier = Modifier.align(Alignment.TopEnd).offset(y = y - 7.dp),
+                            )
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(end = endPad, top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.Start),
+                    ) {
+                        buckets.forEachIndexed { i, b ->
+                            val show = buckets.size <= 12 || i % 5 == 4 || i == safePicked || i == 0 || i == buckets.lastIndex
+                            Text(
+                                if (show) b.shortLabel else "",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (i == safePicked) FontWeight.Bold else FontWeight.Normal,
+                                ),
+                                color = if (i == safePicked) c.primary else c.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.width(barW),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
             }
             val selected = buckets.getOrNull(safePicked)
